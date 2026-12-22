@@ -1,0 +1,136 @@
+// Tes antrean upload kiosk (kiosk/js/uploader.js) terhadap kode gas/ di layanan tiruan.
+import { createRequire } from 'node:module'
+const { store, gas, call } = createRequire(import.meta.url)('./gas-mock.js')
+
+const results = []
+const check = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? '  → ' + extra : ''}`)
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+async function until(fn, ms = 1500) {
+  const end = Date.now() + ms
+  while (Date.now() < end) { if (await fn()) return true; await sleep(10) }
+  return false
+}
+
+/* ---------- browser tiruan ---------- */
+const ls = new Map()
+globalThis.localStorage = { getItem: k => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, String(v)), removeItem: k => ls.delete(k) }
+globalThis.window = { addEventListener() {} }
+globalThis.setInterval = () => 0 // cek berkala tiap 60 dtk tidak dibutuhkan di sini
+
+const stores = { outbox: new Map(), kv: new Map() }
+globalThis.indexedDB = {
+  open() {
+    const req = {}
+    const db = {
+      transaction() {
+        const tx = {
+          objectStore: name => ({
+            put: (v, k) => { stores[name].set(k ?? v.sessionId, structuredClone(v)); return {} },
+            get: k => ({ result: structuredClone(stores[name].get(k)) }),
+            getAll: () => ({ result: [...stores[name].values()].map(v => structuredClone(v)) }),
+            delete: k => { stores[name].delete(k); return {} }
+          })
+        }
+        queueMicrotask(() => tx.oncomplete())
+        return tx
+      }
+    }
+    queueMicrotask(() => { req.result = db; req.onsuccess() })
+    return req
+  }
+}
+
+let intercept = null // (body) => kode error | 'putus' | undefined
+globalThis.fetch = async (_, { body }) => {
+  const parsed = JSON.parse(body)
+  await sleep(1)
+  const code = intercept && await intercept(parsed)
+  if (code === 'putus') throw new Error('offline')
+  const text = code ? JSON.stringify({ ok: false, error: { code, message: code } }) : gas.doPost({ postData: { contents: body } }).text
+  return { json: async () => JSON.parse(text) }
+}
+
+/* ---------- persiapan ---------- */
+gas.setup()
+store.props.ADMIN_PASSWORD = 'rahasia-admin'
+const adminToken = call('adminLogin', { password: 'rahasia-admin' }).data.adminToken
+const pair = () => call('pairDevice', { code: call('createPairingCode', { adminToken }).data.code }).data
+const { setDevice } = await import('../kiosk/js/device.js')
+const { outbox } = await import('../kiosk/js/db.js')
+const uploader = await import('../kiosk/js/uploader.js')
+
+const jpg = 'data:image/jpeg;base64,' + Buffer.from('x').toString('base64')
+let seq = 0
+function newItem(id) {
+  return {
+    sessionId: id, downloadToken: `${id}-token-`.padEnd(32, 'x'), templateId: '',
+    createdAt: new Date(Date.now() + ++seq).toISOString(),
+    photos: [jpg, jpg], final: jpg, created: false, uploaded: [false, false], finalUploaded: false, failed: false, lastError: null
+  }
+}
+const download = item => call('getDownload', { token: item.downloadToken }).data.status
+const idle = () => until(() => !uploader.getUploadState().uploading)
+
+const first = pair()
+setDevice(first.deviceToken, first.name)
+
+/* ---------- 1. alur normal ---------- */
+const normal = newItem('normal-01')
+await outbox.put(normal)
+uploader.kick()
+check('sesi terkirim lengkap', await until(() => download(normal) === 'complete'))
+check('dihapus dari perangkat setelah terkirim', await until(async () => !(await outbox.get(normal.sessionId))))
+await idle()
+
+/* ---------- 2. satu sesi bermasalah tidak menahan sesi lain ---------- */
+const stuck = newItem('macet-001')
+const next = newItem('lancar-01')
+await outbox.put(stuck)
+await outbox.put(next)
+intercept = b => (b.sessionId === stuck.sessionId ? 'internal' : undefined)
+uploader.kick()
+await until(() => uploader.getUploadState().lastError)
+await idle()
+uploader.kick()
+check('sesi lain tetap terkirim walau sesi pertama gagal terus', await until(() => download(next) === 'complete'))
+check('sesi yang gagal tetap tersimpan', !!(await outbox.get(stuck.sessionId)))
+await idle()
+intercept = null
+uploader.kick()
+check('sesi yang tadi gagal akhirnya terkirim', await until(() => download(stuck) === 'complete'))
+await idle()
+
+/* ---------- 3. sesi hilang di server → dibuat ulang ---------- */
+const lost = newItem('hilang-01')
+lost.created = true
+lost.uploaded = [true, false]
+await outbox.put(lost)
+uploader.kick()
+await until(() => uploader.getUploadState().lastError)
+await idle()
+uploader.kick()
+check('sesi yang hilang di server dibuat ulang & lengkap', await until(() => download(lost) === 'complete'))
+await idle()
+
+/* ---------- 4. sesi baru saat upload lain berjalan ---------- */
+const running = newItem('jalan-001')
+const late = newItem('susulan-1')
+await outbox.put(running)
+let added = false
+intercept = async b => {
+  if (b.action !== 'uploadFile' || added) return
+  added = true
+  await outbox.put(late)
+  uploader.kick()
+  await sleep(50)
+}
+uploader.kick()
+check('sesi baru langsung menyusul, tidak menunggu cek berkala', await until(() => download(late) === 'complete'))
+await idle()
+intercept = null
+
+/* ---------- hasil ---------- */
+console.log(results.join('\n'))
+const fails = results.filter(r => r.startsWith('FAIL'))
+console.log(`\n${results.length - fails.length}/${results.length} lolos (uploader)`)
+process.exit(fails.length ? 1 : 0)

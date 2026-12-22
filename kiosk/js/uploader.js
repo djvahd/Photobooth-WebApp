@@ -35,6 +35,8 @@ let state = { pending: 0, failed: 0, uploading: false, lastError: null, unauthor
 let running = false
 let timer = null
 let attempt = 0
+let rerun = false            // ada sesi baru saat antrian sedang berjalan
+const tries = new Map()      // sessionId → berapa kali gagal; yang sering gagal dikerjakan belakangan
 
 export function onUploadState(fn) {
   listeners.add(fn)
@@ -78,20 +80,26 @@ export async function retryFailed() {
 }
 
 async function run() {
-  if (running) return
+  if (running) {
+    rerun = true
+    return
+  }
   running = true
+  rerun = false
   // reset status "dicabut" (mis. setelah pairing ulang); diset lagi kalau masih ditolak
   emit({ uploading: true, unauthorized: false })
 
   try {
     const items = (await outbox.all())
       .filter(i => !i.failed)
-      .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
+      // sesi yang pernah gagal di belakang, supaya satu sesi bermasalah tidak menahan yang lain
+      .sort((a, b) => (tries.get(a.sessionId) || 0) - (tries.get(b.sessionId) || 0) || (a.createdAt < b.createdAt ? -1 : 1))
 
     for (const item of items) await uploadItem(item)
 
     attempt = 0
     emit({ lastError: null, unauthorized: false })
+    if (rerun) kick(0)
   } catch (err) {
     if (err.code === 'unauthorized') {
       // kiosk dicabut aksesnya: berhenti, data tetap aman di perangkat
@@ -143,6 +151,7 @@ async function uploadItem(item) {
     await runPool(tasks, UPLOAD_CONCURRENCY)
 
     await outbox.remove(item.sessionId)
+    tries.delete(item.sessionId)
   } catch (err) {
     if (PERMANENT_ERRORS.indexOf(err.code) !== -1) {
       item.failed = true
@@ -150,6 +159,14 @@ async function uploadItem(item) {
       await outbox.put(item)
       return
     }
+    if (err.code === 'not_found') {
+      // sesi tidak ada (lagi) di server: kirim ulang dari awal, datanya masih lengkap di sini
+      item.created = false
+      item.finalUploaded = false
+      item.uploaded = item.photos.map(() => false)
+      await outbox.put(item)
+    }
+    tries.set(item.sessionId, (tries.get(item.sessionId) || 0) + 1)
     throw err
   }
 }
