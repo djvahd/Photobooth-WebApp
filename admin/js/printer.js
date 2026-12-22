@@ -109,9 +109,10 @@ async function reportPrinted() {
   const jobId = localStorage.getItem(PRINTED_KEY)
   if (!jobId) return true
   try {
-    await adminApi('updatePrintJob', { jobId, status: 'done' })
+    await adminApi('updatePrintJob', { jobId, status: 'done', expect: 'printing' })
   } catch (err) {
-    if (err.code !== 'not_found') return false
+    // conflict = status sudah diubah (mis. operator menekan Cetak ulang): jangan ditimpa
+    if (err.code !== 'not_found' && err.code !== 'conflict') return false
   }
   localStorage.removeItem(PRINTED_KEY)
   return true
@@ -135,10 +136,11 @@ async function tick() {
   try {
     // laporan "selesai" yang tertunda didahulukan, supaya foto itu tidak dicetak dua kali
     if (!await reportPrinted()) return
-    const jobs = await adminApi('listPrintJobs', { status: 'queued', limit: 1 }, { timeoutMs: 30000 })
-    if (!jobs.length || station.paused || !station.enabled) return
-    await adminApi('updatePrintJob', { jobId: jobs[0].id, status: 'printing', expect: 'queued' })
-    currentJob = jobs[0]
+    const jobs = await adminApi('listPrintJobs', { status: 'queued', limit: 20 }, { timeoutMs: 30000 })
+    const next = jobs.find(j => j.final) // tanpa foto final = upload belum tuntas, tunggu giliran berikutnya
+    if (!next || station.paused || !station.enabled) return
+    await adminApi('updatePrintJob', { jobId: next.id, status: 'printing', expect: 'queued' })
+    currentJob = next
   } catch (err) {
     return // server tidak terjangkau, atau job sudah diambil stasiun lain
   } finally {
@@ -150,7 +152,6 @@ async function tick() {
   emit()
 
   try {
-    if (!job.final) throw new Error('Foto final tidak ditemukan')
     await printImage(job.final.view, job.copies)
     localStorage.setItem(PRINTED_KEY, job.id)
     lastError = await reportPrinted() ? null : 'Foto sudah dicetak, laporan ke server menyusul'

@@ -152,6 +152,20 @@ check('kiosk lain tanpa token sesi tetap ditolak', !other.ok && other.error.code
 const wrong = call('uploadFile', { deviceToken: pair().deviceToken, sessionId: half.sessionId, downloadToken: 'z'.repeat(32), kind: 'final', data: jpg })
 check('token sesi yang salah tetap ditolak', !wrong.ok && wrong.error.code === 'forbidden')
 
+/* ---------- 6. server ternyata kehilangan satu foto ---------- */
+const hole = newItem('bolong-01')
+hole.created = true
+hole.uploaded = [true, false] // kiosk mengira foto 1 sudah masuk, padahal server tidak mencatatnya
+call('createSession', { deviceToken: second.deviceToken, sessionId: hole.sessionId, downloadToken: hole.downloadToken, photoCount: 2 })
+await outbox.put(hole)
+uploader.kick()
+await until(() => uploader.getUploadState().lastError)
+await idle()
+check('foto tidak dihapus sebelum server menyatakan lengkap', !!(await outbox.get(hole.sessionId)))
+uploader.kick()
+check('foto yang hilang di server dikirim ulang', await until(() => download(hole) === 'complete'))
+await idle()
+
 /* ---------- hasil ---------- */
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))

@@ -253,7 +253,7 @@ async function openCamera(indices) {
   // selama kamera menyala hanya tampil "Menyalakan kamera…"; tombol Mulai baru muncul setelah siap
   $('camera-actions').hidden = true
   $('camera-loading').hidden = false
-  $('shot-progress').textContent = indices.length === 1 && total > 1
+  $('shot-progress').textContent = session.photos[indices[0]]
     ? `Ulangi foto ${indices[0] + 1}`
     : `Foto ${indices[0] + 1} dari ${total}`
 

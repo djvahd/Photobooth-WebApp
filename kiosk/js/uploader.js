@@ -108,13 +108,19 @@ async function run() {
       const wait = RETRY_SECONDS[Math.min(attempt, RETRY_SECONDS.length - 1)]
       attempt++
       emit({ lastError: err.message })
-      kick(wait * 1000)
+      kick(rerun ? 0 : wait * 1000) // sesi baru tidak perlu ikut menunggu jeda
     }
   } finally {
     running = false
     emit({ uploading: false })
     await refreshCounts()
   }
+}
+
+// kirim ulang semua file; yang sudah ada di server dijawab "alreadyUploaded"
+function resetProgress(item) {
+  item.finalUploaded = false
+  item.uploaded = item.photos.map(() => false)
 }
 
 async function uploadItem(item) {
@@ -133,9 +139,17 @@ async function uploadItem(item) {
 
     // final dulu (yang dilihat tamu), lalu foto satuan; beberapa file sekaligus
     const tasks = []
+    let complete = false
+    const uploadFile = async file => {
+      const result = await kioskApi('uploadFile', Object.assign({ sessionId: item.sessionId, downloadToken: item.downloadToken }, file), { timeoutMs: 120000 })
+      if (result.status === 'complete') complete = true
+    }
+    // semua tercatat terkirim tapi sesi masih di sini: pastikan lagi ke server
+    if (item.finalUploaded && item.uploaded.every(Boolean)) resetProgress(item)
+
     if (!item.finalUploaded) {
       tasks.push(async () => {
-        await kioskApi('uploadFile', { sessionId: item.sessionId, downloadToken: item.downloadToken, kind: 'final', data: item.final }, { timeoutMs: 120000 })
+        await uploadFile({ kind: 'final', data: item.final })
         item.finalUploaded = true
         await outbox.put(item)
       })
@@ -143,12 +157,19 @@ async function uploadItem(item) {
     for (let i = 0; i < item.photos.length; i++) {
       if (item.uploaded[i]) continue
       tasks.push(async () => {
-        await kioskApi('uploadFile', { sessionId: item.sessionId, downloadToken: item.downloadToken, kind: 'photo', index: i, data: item.photos[i] }, { timeoutMs: 120000 })
+        await uploadFile({ kind: 'photo', index: i, data: item.photos[i] })
         item.uploaded[i] = true
         await outbox.put(item)
       })
     }
     await runPool(tasks, UPLOAD_CONCURRENCY)
+
+    // foto di perangkat baru dihapus kalau server menyatakan sesinya lengkap
+    if (!complete) {
+      resetProgress(item)
+      await outbox.put(item)
+      throw new Error('Server belum mencatat semua foto')
+    }
 
     await outbox.remove(item.sessionId)
     tries.delete(item.sessionId)
@@ -162,8 +183,7 @@ async function uploadItem(item) {
     if (err.code === 'not_found') {
       // sesi tidak ada (lagi) di server: kirim ulang dari awal, datanya masih lengkap di sini
       item.created = false
-      item.finalUploaded = false
-      item.uploaded = item.photos.map(() => false)
+      resetProgress(item)
       await outbox.put(item)
     }
     tries.set(item.sessionId, (tries.get(item.sessionId) || 0) + 1)
