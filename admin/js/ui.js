@@ -56,11 +56,11 @@ export function toast(message, type = 'info') {
 ========================= */
 
 // openModal({ title, body: Node, actions: [Node], wide }) → { dialog, close }
-export function openModal({ title, body, actions = [], wide = false, onClose }) {
+export function openModal({ title, body, actions = [], wide = false, onClose, canClose }) {
   const dialog = el('dialog', { class: `modal${wide ? ' modal-wide' : ''}` },
     el('div', { class: 'modal-head' },
       el('h2', { text: title }),
-      el('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Tutup', text: '✕', onclick: () => close() })
+      el('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Tutup', text: '✕', onclick: () => tryClose() })
     ),
     el('div', { class: 'modal-body' }, body),
     actions.length ? el('div', { class: 'modal-actions' }, actions) : null
@@ -70,13 +70,25 @@ export function openModal({ title, body, actions = [], wide = false, onClose }) 
     if (dialog.open) dialog.close()
   }
 
+  // tombol tutup & Esc: canClose boleh menahan (mis. ada perubahan yang belum disimpan)
+  async function tryClose() {
+    if (!canClose || await canClose()) close()
+  }
+
+  if (canClose) {
+    dialog.addEventListener('cancel', e => {
+      e.preventDefault()
+      tryClose()
+    })
+  }
+
   dialog.addEventListener('close', () => {
     dialog.remove()
     if (onClose) onClose()
   })
   document.body.append(dialog)
   dialog.showModal()
-  return { dialog, close }
+  return { dialog, close, tryClose }
 }
 
 export function closeAllModals() {
@@ -95,7 +107,7 @@ export function confirmDialog(message, { okText = 'Ya', danger = false } = {}) {
       title: 'Konfirmasi',
       body: el('p', { text: message }),
       actions: [
-        el('button', { class: 'btn btn-outline', type: 'button', text: 'Batal', onclick: () => finish(false) }),
+        el('button', { class: 'btn btn-outline', type: 'button', text: 'Tidak jadi', onclick: () => finish(false) }),
         el('button', { class: `btn ${danger ? 'btn-danger' : 'btn-primary'}`, type: 'button', text: okText, onclick: () => finish(true) })
       ],
       onClose: () => { if (!answered) resolve(false) }

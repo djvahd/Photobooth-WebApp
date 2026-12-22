@@ -8,7 +8,7 @@
 import { adminApi } from '../auth.js'
 import { detectSlots } from '../../../shared/detect-slots.js'
 import { composeImage } from '../../../kiosk/js/compose.js'
-import { el, toast, openModal } from '../ui.js'
+import { el, toast, openModal, confirmDialog } from '../ui.js'
 
 const MAX_FRAME_MB = 15
 const MIN_SLOT = 20
@@ -25,8 +25,19 @@ export function openEditor(template, frameSrc, onSaved) {
     selected: 0
   }
 
+  const snapshot = () => JSON.stringify([state.name, state.active, state.config, state.newFrameData && state.newFrameData.length])
+  const saved = snapshot()
+
   /* ---------- elemen ---------- */
-  const fileInput = el('input', { type: 'file', accept: 'image/png', hidden: true, onchange: e => pickFile(e.target.files[0]) })
+  const fileInput = el('input', { type: 'file', accept: 'image/png', hidden: true, onchange: async e => {
+    const file = e.target.files[0]
+    e.target.value = '' // file yang sama bisa dipilih lagi setelah gagal
+    try {
+      await pickFile(file)
+    } catch (err) {
+      toast('Gambar tidak bisa dibaca. Pastikan file PNG-nya tidak rusak.', 'bad')
+    }
+  } })
   const frameImg = el('img', { class: 'editor-frame', alt: '', draggable: 'false' })
   const slotLayer = el('div', { class: 'editor-slots' })
   const stage = el('div', { class: 'editor-stage' }, frameImg, slotLayer)
@@ -74,9 +85,10 @@ export function openEditor(template, frameSrc, onSaved) {
     body,
     wide: true,
     actions: [
-      el('button', { class: 'btn btn-outline', type: 'button', text: 'Batal', onclick: () => modal.close() }),
+      el('button', { class: 'btn btn-outline', type: 'button', text: 'Batal', onclick: () => modal.tryClose() }),
       saveBtn
     ],
+    canClose: () => snapshot() === saved || confirmDialog('Perubahan frame belum disimpan. Tutup tanpa menyimpan?', { okText: 'Tutup tanpa menyimpan', danger: true }),
     onClose: () => window.removeEventListener('resize', layout)
   })
 

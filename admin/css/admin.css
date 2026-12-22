@@ -769,6 +769,6 @@ select.input { padding-right: 2rem; }
   .alert-banner { margin-left: 16px; margin-right: 16px; }
 
   .detail-main,
-  .editor { grid-template-columns: 1fr; }
+  .editor { grid-template-columns: minmax(0, 1fr); }
   .editor-canvas { height: 55vh; }
 }
