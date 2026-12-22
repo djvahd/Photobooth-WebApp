@@ -204,7 +204,11 @@ check('hapus template', delTpl.ok && call('listTemplates', { adminToken: A }).da
 
 /* ---------- 5. sesi & upload ---------- */
 const S1 = 'S20261006-abcdef12', T1 = tok()
-const cs = call('createSession', { deviceToken: K, sessionId: S1, downloadToken: T1, templateId: tpl.data.id, photoCount: 3, createdAt: '2026-10-06T10:00:00.000Z' })
+// Kemarin 20:00 UTC = hari ini 03:00 WIB: tanggal folder harus ikut WIB, bukan UTC.
+// Relatif terhadap hari ini karena backend menolak createdAt yang selisihnya > 7 hari.
+const todayUtc = new Date().toISOString().slice(0, 10)
+const s1CreatedAt = new Date(Date.parse(todayUtc) - 4 * 3600e3).toISOString()
+const cs = call('createSession', { deviceToken: K, sessionId: S1, downloadToken: T1, templateId: tpl.data.id, photoCount: 3, createdAt: s1CreatedAt })
 check('createSession', cs.ok && cs.data.status === 'uploading', JSON.stringify(cs.error || ''))
 check('createSession diulang (idempoten)', call('createSession', { deviceToken: K, sessionId: S1, downloadToken: T1, templateId: tpl.data.id, photoCount: 3 }).ok && ss.getSheetByName('Sessions').getLastRow() === 2)
 check('ID sesi dipakai kiosk lain → conflict', err(call('createSession', { deviceToken: K2, sessionId: S1, downloadToken: tok(), photoCount: 3 })) === 'conflict')
@@ -225,7 +229,7 @@ check('download complete: 3 foto + final', dl.status === 'complete' && dl.photos
 check('URL gambar: small w400, medium w1080, view w2000 (cetak)', /sz=w400$/.test(dl.final.small) && /sz=w1080$/.test(dl.final.medium) && /sz=w2000$/.test(dl.final.view))
 check('download complete di-cache (jawaban kedua sama)', store.cache.has('dl_' + T1) && JSON.stringify(call('getDownload', { token: T1 }).data) === JSON.stringify(dl))
 const sessFolder = store.folders.get(store.files.get(dl.final.id).parent)
-check('folder per tanggal (WIB) + nama file', store.folders.get(sessFolder.parent).name === '2026-10-06' && [...store.files.values()].filter(f => f.parent === sessFolder.id).map(f => f.name).sort().join(',') === 'final.png,photo-1.jpg,photo-2.jpg,photo-3.jpg')
+check('folder per tanggal (WIB) + nama file', store.folders.get(sessFolder.parent).name === todayUtc && [...store.files.values()].filter(f => f.parent === sessFolder.id).map(f => f.name).sort().join(',') === 'final.png,photo-1.jpg,photo-2.jpg,photo-3.jpg')
 check('file di-share publik (view)', store.files.get(dl.final.id).sharing === 'ANYONE_WITH_LINK:VIEW')
 check('token download palsu → processing (tidak bocor)', call('getDownload', { token: tok() }).data.status === 'processing')
 check('tanggal disimpan sebagai teks', typeof ss.getSheetByName('Sessions').data[1][1] === 'string')

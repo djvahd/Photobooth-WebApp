@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "ask": [
+      "Bash(npm run gas:push:*)",
+      "Bash(npm run gas:pull:*)",
+      "PowerShell(npm run gas:push:*)",
+      "PowerShell(npm run gas:pull:*)"
+    ]
+  }
+}
