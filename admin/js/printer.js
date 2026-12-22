@@ -54,6 +54,7 @@ function emit() {
 export function setStationEnabled(on) {
   localStorage.setItem(STATION_KEY, on ? '1' : '0')
   startStation()
+  if (!on) sendHeartbeat(true) // supaya admin lain langsung tahu stasiun ini berhenti
   emit()
 }
 
@@ -84,9 +85,20 @@ export function stopStation() {
 }
 
 // Job "printing" yang ditinggalkan → kembalikan ke antrean supaya tidak macet selamanya.
-// Milik tab ini (halaman di-refresh di tengah cetak): langsung. Milik stasiun lain: hanya
-// kalau sudah lama, karena bisa jadi memang sedang dicetak di sana.
-async function recoverStaleJobs(starting) {
+// Milik tab ini (halaman di-refresh sebelum sempat mencetak): langsung diantrekan lagi.
+// Milik stasiun lain yang sudah lama diam: ditandai gagal, bukan dicetak ulang otomatis,
+// karena fotonya mungkin sudah tercetak di sana. Operator yang memutuskan.
+const recoverStaleJobs = starting => exclusive(() => recover(starting))
+const tick = () => exclusive(printNext)
+
+// Dua tab admin di laptop yang sama = dua stasiun dengan printer yang sama.
+// Hanya satu yang boleh bekerja pada satu waktu; tab lain melewati gilirannya.
+function exclusive(fn) {
+  if (!navigator.locks) return fn()
+  return navigator.locks.request('pb-print-station', { ifAvailable: true }, lock => (lock ? fn() : undefined))
+}
+
+async function recover(starting) {
   if (!station.enabled || busy) return
   try {
     const own = starting ? sessionStorage.getItem(CURRENT_KEY) : null
@@ -94,9 +106,11 @@ async function recoverStaleJobs(starting) {
     const printing = await adminApi('listPrintJobs', { status: 'printing', limit: 50 })
     for (const job of printing) {
       if (job.id === printed || (currentJob && job.id === currentJob.id)) continue
-      const stale = Date.now() - new Date(job.updatedAt).getTime() > STALE_JOB_MS
-      if (job.id === own || stale) {
+      const age = job.ageMs !== undefined ? job.ageMs : Date.now() - new Date(job.updatedAt).getTime()
+      if (job.id === own) {
         await adminApi('updatePrintJob', { jobId: job.id, status: 'queued', expect: 'printing' })
+      } else if (age > STALE_JOB_MS) {
+        await adminApi('updatePrintJob', { jobId: job.id, status: 'failed', error: 'Stasiun cetak terputus. Cek dulu apakah foto ini sudah tercetak.', expect: 'printing' })
       }
     }
   } catch (err) {
@@ -108,28 +122,33 @@ async function recoverStaleJobs(starting) {
 async function reportPrinted() {
   const jobId = localStorage.getItem(PRINTED_KEY)
   if (!jobId) return true
-  try {
-    await adminApi('updatePrintJob', { jobId, status: 'done', expect: 'printing' })
-  } catch (err) {
-    // conflict = status sudah diubah (mis. operator menekan Cetak ulang): jangan ditimpa
-    if (err.code !== 'not_found' && err.code !== 'conflict') return false
+  // 'failed' = sempat dianggap terputus oleh stasiun lain. Status selain itu berarti sudah
+  // diubah operator (mis. Cetak ulang) dan tidak boleh ditimpa.
+  for (const expect of ['printing', 'failed']) {
+    try {
+      await adminApi('updatePrintJob', { jobId, status: 'done', expect })
+      break
+    } catch (err) {
+      if (err.code === 'not_found') break
+      if (err.code !== 'conflict') return false
+    }
   }
   localStorage.removeItem(PRINTED_KEY)
   return true
 }
 
-async function sendHeartbeat() {
-  if (!station.enabled) return
+async function sendHeartbeat(stopping = false) {
+  if (!station.enabled && !stopping) return
   try {
     await adminApi('heartbeat', {
-      info: { printStation: true, paused: station.paused, busy: station.busy, lastError }
+      info: { printStation: station.enabled, paused: station.paused, busy: station.busy, lastError }
     }, { timeoutMs: 20000 })
   } catch (err) {
     // diabaikan; dicoba lagi di heartbeat berikutnya
   }
 }
 
-async function tick() {
+async function printNext() {
   if (!station.enabled || station.paused || busy) return
   busy = true // dari awal, supaya dua putaran tidak mengambil job bersamaan
 

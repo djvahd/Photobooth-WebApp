@@ -65,9 +65,12 @@ function listPrintJobs_(body) {
   if (statuses) jobs = jobs.filter(j => statuses.indexOf(j.status) !== -1)
   // antrian: yang paling lama dicetak duluan
   jobs.sort((a, b) => (a.createdAt > b.createdAt ? 1 : -1))
+  // riwayat: ambil yang terbaru, urutan tetap lama → baru
+  if (body.newest) jobs = jobs.slice(-limit)
 
   return jobs.slice(0, limit).map(j => Object.assign(clean_(j), {
-    final: fileUrls_(finalBySession[j.sessionId])
+    final: fileUrls_(finalBySession[j.sessionId]),
+    ageMs: Date.now() - new Date(j.updatedAt).getTime() // dihitung di sini: jam laptop bisa meleset
   }))
 }
 
