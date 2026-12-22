@@ -8,7 +8,7 @@ const crypto = require('crypto')
 const GAS_DIR = path.join(__dirname, '..', 'gas')
 
 /* ---------- mock Google services ---------- */
-const store = { props: {}, cache: new Map(), folders: new Map(), files: new Map(), sheets: new Map(), logs: [] }
+const store = { props: {}, cache: new Map(), folders: new Map(), files: new Map(), sheets: new Map(), logs: [], unflushed: false, unsafeReleases: 0 }
 let idSeq = 0
 const newId = p => `${p}${++idSeq}`
 
@@ -66,6 +66,7 @@ function makeSheet(name) {
         setNumberFormat() { return this }, setFontWeight() { return this },
         setValues(vals) {
           if (vals.length !== nr || vals[0].length !== nc) throw new Error('setValues dimension mismatch')
+          store.unflushed = true
           vals.forEach((row, i) => {
             while (data.length < r + i) data.push([])
             row.forEach((v, j) => { data[r - 1 + i][c - 1 + j] = v })
@@ -103,7 +104,8 @@ const fromSigned = arr => Buffer.from(arr.map(b => (b + 256) % 256))
 const services = {
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => store.props[k] ?? null, setProperty: (k, v) => { store.props[k] = String(v) } }) },
   CacheService: { getScriptCache: () => ({ get: k => store.cache.get(k) ?? null, put: (k, v) => store.cache.set(k, v), remove: k => store.cache.delete(k) }) },
-  LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
+  // tulisan Sheets baru terlihat eksekusi lain setelah flush → lepas lock sebelum flush = bug
+  LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => { if (store.unflushed) store.unsafeReleases++ } }) },
   Utilities: {
     getUuid: () => crypto.randomUUID(),
     base64Decode: s => { if (!/^[A-Za-z0-9+/=]*$/.test(s)) throw new Error('bad b64'); return toSigned(Buffer.from(s, 'base64')) },
@@ -126,6 +128,7 @@ const services = {
     getFileById: id => { const f = store.files.get(id); if (!f) throw new Error('No file ' + id); return f }
   },
   SpreadsheetApp: {
+    flush: () => { store.unflushed = false },
     create: n => makeSpreadsheet(n),
     openById: id => { const s = store.sheets.get(id); if (!s) throw new Error('No ss'); return s }
   },

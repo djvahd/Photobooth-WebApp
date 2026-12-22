@@ -234,8 +234,24 @@ check('error tak terduga → "internal" tanpa detail', err(r4) === 'internal' &&
   const claims = [claim(), claim()]
   check('job yang sama hanya bisa diambil satu stasiun', claims[0].ok && err(claims[1]) === 'conflict')
   check('tanpa expect (admin versi lama) tetap jalan', call('updatePrintJob', { adminToken, jobId, status: 'done' }).ok)
+
+  // upload terakhir masuk persis di antara pembacaan dua sheet oleh stasiun cetak
+  newSession('cetak-selip1')
+  const sheets = ['Sessions', 'PrintJobs'].map(n => ss.getSheetByName(n))
+  const originals = sheets.map(s => s.getLastRow)
+  let reads = 0
+  sheets.forEach((s, i) => {
+    s.getLastRow = function () {
+      if (++reads === 2) call('uploadFile', { deviceToken, sessionId: 'cetak-selip1', kind: 'final', data: jpg })
+      return originals[i].call(this)
+    }
+  })
+  const seen = call('listPrintJobs', { adminToken, status: 'queued' }).data
+  sheets.forEach((s, i) => { s.getLastRow = originals[i] })
+  check('job cetak tidak pernah terlihat tanpa foto final', seen.every(j => j.final) && jobsOf('cetak-selip1').length === 1)
   call('saveSettings', { adminToken, settings: { autoPrint: false, autoPrintCopies: 1 } })
 }
+check('tulisan Sheets selalu di-flush sebelum lock dilepas', store.unsafeReleases === 0, String(store.unsafeReleases))
 
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))

@@ -56,10 +56,12 @@ function listPrintJobs_(body) {
     })
   }
 
+  // job dibaca SEBELUM sesi: job dibuat bersamaan dengan foto final, jadi urutan
+  // sebaliknya bisa menampilkan job baru tanpa fotonya
+  let jobs = table_('PrintJobs').all()
   const finalBySession = {}
   table_('Sessions').all().forEach(s => { finalBySession[s.id] = s.finalFileId })
 
-  let jobs = table_('PrintJobs').all()
   if (statuses) jobs = jobs.filter(j => statuses.indexOf(j.status) !== -1)
   // antrian: yang paling lama dicetak duluan
   jobs.sort((a, b) => (a.createdAt > b.createdAt ? 1 : -1))

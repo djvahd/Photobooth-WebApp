@@ -131,7 +131,13 @@ function withLock_(fn) {
   try {
     return fn()
   } finally {
-    lock.releaseLock()
+    // Sheets menunda tulisan; tanpa flush, pemegang lock berikutnya membaca data lama
+    // lalu menimpanya (foto yang baru dicatat bisa hilang)
+    try {
+      SpreadsheetApp.flush()
+    } finally {
+      lock.releaseLock()
+    }
   }
 }
 
