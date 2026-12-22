@@ -109,7 +109,7 @@ Alur tamu: **Mulai → pilih frame → foto (hitung mundur, otomatis) → review
 - **Tahan internet putus:** setiap sesi disimpan dulu di perangkat (IndexedDB), lalu diupload di
   belakang layar. QR langsung muncul; kalau internet putus atau halaman di-refresh, upload melanjutkan sendiri.
 - **Pengaturan tersembunyi:** tekan lama 2 detik pada judul di halaman awal → status upload,
-  coba upload lagi, layar penuh, putuskan kiosk.
+  coba upload lagi, layar penuh. Memutus kiosk dilakukan dari admin: **Perangkat → Cabut akses**.
 - **Ubah durasi hitung mundur, kualitas foto, dll.:** `kiosk/js/config.js`. Nama acara dan logo (`shared/logo.svg`): `shared/brand.js`.
 - Kalau belum ada template di admin, kiosk memakai frame bawaan `kiosk/assets/frame.png`.
 - Foto **tidak di-mirror**: yang terlihat di layar sama dengan hasil foto.
@@ -134,7 +134,8 @@ Dibuka dari QR di kiosk. Menampilkan foto dengan frame + foto satu per satu, mas
 
 ## Admin (`/admin`)
 
-Login dengan password `ADMIN_PASSWORD` (Script Properties di Apps Script). Menu:
+Login dengan password `ADMIN_PASSWORD` (Script Properties di Apps Script). Pakai password panjang dan acak.
+Kalau muncul "Terlalu banyak percobaan", tunggu 5 menit atau jalankan fungsi **bukaKunciLogin** dari editor Apps Script (file **Auth.gs**). Menu:
 
 | Menu | Isi |
 |---|---|

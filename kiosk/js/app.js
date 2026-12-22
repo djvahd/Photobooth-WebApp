@@ -89,6 +89,7 @@ $('pair-form').addEventListener('submit', async e => {
   btn.textContent = 'Menghubungkan…'
   try {
     const result = await api('pairDevice', { code, name })
+    revoked = false
     setDevice(result.deviceToken, result.name)
     retryFailed() // termasuk sesi lama yang ditolak sebelum pairing ulang
     sendHeartbeat()
@@ -102,7 +103,14 @@ $('pair-form').addEventListener('submit', async e => {
   }
 })
 
+let revoked = false // akses dicabut saat tamu sedang berfoto; pairing menunggu sesinya selesai
+
 function handleUnauthorized() {
+  if (session && session.photos.some(Boolean)) {
+    revoked = true
+    return
+  }
+  revoked = false
   clearDevice()
   showPair('Akses kiosk ini dicabut atau belum terdaftar. Hubungkan ulang dengan kode baru dari admin.')
 }
@@ -140,6 +148,7 @@ function goHome() {
   if (!getDevice()) return showPair()
   stopCamera(video)
   session = null
+  if (revoked) return handleUnauthorized()
   show('home')
 
   // siapkan template di belakang layar supaya layar berikutnya cepat
@@ -566,12 +575,6 @@ function setupSettings() {
   $('set-close').addEventListener('click', () => dialog.close())
   $('set-retry').addEventListener('click', () => { retryFailed(); dialog.close() })
   $('set-fullscreen').addEventListener('click', () => { enterFullscreen(); dialog.close() })
-  $('set-unpair').addEventListener('click', () => {
-    if (!confirm('Putuskan kiosk ini? Foto yang belum terupload tetap tersimpan di perangkat.')) return
-    dialog.close()
-    clearDevice()
-    showPair()
-  })
 }
 
 /* =========================

@@ -5,7 +5,7 @@
 // kalau internet putus / halaman di-refresh, upload melanjutkan dari langkah
 // terakhir. Data sesi dihapus dari perangkat setelah semuanya terkirim.
 import { outbox } from './db.js'
-import { kioskApi } from './device.js'
+import { kioskApi, getDevice } from './device.js'
 
 const RETRY_SECONDS = [5, 15, 30, 60, 120]
 // error yang tidak akan berhasil walau dicoba ulang
@@ -54,7 +54,7 @@ function emit(patch) {
 }
 
 export async function refreshCounts() {
-  const items = await outbox.all()
+  const items = await outbox.list()
   emit({
     pending: items.filter(i => !i.failed).length,
     failed: items.filter(i => i.failed).length
@@ -69,8 +69,10 @@ export function kick(delayMs = 0) {
 
 // sesi yang gagal permanen dicoba lagi (mis. setelah admin memperbaiki sesuatu)
 export async function retryFailed() {
-  const items = await outbox.all()
-  for (const item of items.filter(i => i.failed)) {
+  const failed = (await outbox.list()).filter(i => i.failed)
+  for (const { sessionId } of failed) {
+    const item = await outbox.get(sessionId).catch(() => null) // data rusak: tetap ditandai gagal
+    if (!item) continue
     item.failed = false
     item.lastError = null
     await outbox.put(item)
@@ -80,6 +82,7 @@ export async function retryFailed() {
 }
 
 async function run() {
+  if (!getDevice()) return // belum di-pairing: antrean menunggu
   if (running) {
     rerun = true
     return
@@ -90,12 +93,25 @@ async function run() {
   emit({ uploading: true, unauthorized: false })
 
   try {
-    const items = (await outbox.all())
+    const items = (await outbox.list())
       .filter(i => !i.failed)
       // sesi yang pernah gagal di belakang, supaya satu sesi bermasalah tidak menahan yang lain
       .sort((a, b) => (tries.get(a.sessionId) || 0) - (tries.get(b.sessionId) || 0) || (a.createdAt < b.createdAt ? -1 : 1))
 
-    for (const item of items) await uploadItem(item)
+    // foto dimuat satu sesi per giliran; antrean offline bisa ratusan MB
+    let readError = null
+    for (const { sessionId } of items) {
+      let item
+      try {
+        item = await outbox.get(sessionId)
+      } catch (err) {
+        tries.set(sessionId, (tries.get(sessionId) || 0) + 1)
+        readError = err
+        continue
+      }
+      if (item) await uploadItem(item) // kosong = sudah diselesaikan tab lain
+    }
+    if (readError) throw readError
 
     attempt = 0
     emit({ lastError: null, unauthorized: false })

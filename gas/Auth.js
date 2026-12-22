@@ -58,6 +58,16 @@ function checkAdminToken_(token) {
   return true
 }
 
+/**
+ * Jalan darurat kalau login/pairing terkunci karena terlalu banyak percobaan salah.
+ * Jalankan dari editor Apps Script: pilih fungsi bukaKunciLogin → Run.
+ */
+function bukaKunciLogin() {
+  CacheService.getScriptCache().remove('login_fails')
+  CacheService.getScriptCache().remove('pair_fails')
+  console.log('Login admin dan pairing kiosk sudah bisa dicoba lagi.')
+}
+
 /* =========================
    PAIRING KIOSK
 ========================= */

@@ -249,6 +249,17 @@ check('error tak terduga → "internal" tanpa detail', err(r4) === 'internal' &&
   const seen = call('listPrintJobs', { adminToken, status: 'queued' }).data
   sheets.forEach((s, i) => { s.getLastRow = originals[i] })
   check('job cetak tidak pernah terlihat tanpa foto final', seen.every(j => j.final) && jobsOf('cetak-selip1').length === 1)
+  check('umur job dihitung di server', jobsOf('cetak-sibuk1')[0].ageMs >= 0)
+
+  // riwayat: yang terbaru tidak boleh terpotong batas
+  const newest = call('listPrintJobs', { adminToken, limit: 1, newest: true }).data
+  const all = call('listPrintJobs', { adminToken, limit: 500 }).data
+  check('newest → job terbaru', newest.length === 1 && newest[0].createdAt === all[all.length - 1].createdAt)
+
+  for (let i = 0; i < 10; i++) call('adminLogin', { password: 'salah' })
+  const locked = err(call('adminLogin', { password: 'rahasia-admin' }))
+  gas.bukaKunciLogin()
+  check('bukaKunciLogin dari editor → bisa login lagi', locked === 'locked' && call('adminLogin', { password: 'rahasia-admin' }).ok)
   call('saveSettings', { adminToken, settings: { autoPrint: false, autoPrintCopies: 1 } })
 }
 check('tulisan Sheets selalu di-flush sebelum lock dilepas', store.unsafeReleases === 0, String(store.unsafeReleases))

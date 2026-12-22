@@ -19,6 +19,7 @@ export async function api(action, body = {}, { timeoutMs = 60000 } = {}) {
   const timer = setTimeout(() => controller.abort(), timeoutMs)
 
   let res
+  let data
   try {
     res = await fetch(API_URL, {
       method: 'POST',
@@ -27,16 +28,18 @@ export async function api(action, body = {}, { timeoutMs = 60000 } = {}) {
       signal: controller.signal
     })
   } catch (err) {
-    throw new ApiError('network', 'Tidak bisa terhubung ke server', true)
-  } finally {
     clearTimeout(timer)
+    throw new ApiError('network', 'Tidak bisa terhubung ke server', true)
   }
 
-  let data
+  // timeout tetap berlaku sampai isi balasan selesai dibaca
   try {
     data = await res.json()
   } catch (err) {
+    if (controller.signal.aborted) throw new ApiError('network', 'Server terlalu lama membalas', true)
     throw new ApiError('bad_response', 'Respons server tidak valid', true)
+  } finally {
+    clearTimeout(timer)
   }
 
   if (!data || !data.ok) {
