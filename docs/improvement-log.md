@@ -46,7 +46,11 @@ Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 8. "Cetak ulang" pada daftar yang belum segar bisa mencetak foto yang sudah selesai.
 9. Kecil: status riwayat cetak berbahasa Inggris, kontras badge, tabel antrean di HP, pesan halaman download, file yatim di Drive.
 
-Menunggu keputusan pemilik: sesi yang ditinggalkan tamu tetap tersimpan dan tercetak.
+Keputusan pemilik (2026-12-22), kerjakan di round 21:
+- Tamu menekan Simpan: foto disimpan dan ikut cetak otomatis.
+- Waktu review habis: foto disimpan, tidak dicetak otomatis; operator bisa mencetak dari admin.
+- Tombol Batal baru: sesi dibuang, tidak disimpan.
+- Layar review menjelaskan bahwa Simpan diperlukan untuk mencetak.
 
 ## Belum teruji
 Kamera dan printer asli, Google Apps Script asli, Safari/iPhone, gambar dari Google Drive, dua laptop sebagai stasiun cetak.
