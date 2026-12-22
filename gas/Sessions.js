@@ -6,8 +6,8 @@
  *   1. createSession  { sessionId, downloadToken, templateId, photoCount, createdAt }
  *      sessionId & downloadToken dibuat di KIOSK, supaya QR bisa langsung tampil
  *      walaupun upload belum selesai / sedang offline.
- *   2. uploadFile     { sessionId, kind: "photo", index: 0..n-1, data }  (per foto)
- *      uploadFile     { sessionId, kind: "final", data }
+ *   2. uploadFile     { sessionId, downloadToken, kind: "photo", index: 0..n-1, data }  (per foto)
+ *      uploadFile     { sessionId, downloadToken, kind: "final", data }
  *   Status sesi otomatis jadi "complete" setelah semua foto + final masuk.
  *
  * Struktur Drive: Photobooth/Sessions/<yyyy-MM-dd>/<sessionId>/photo-1.jpg … final.png
@@ -36,7 +36,7 @@ function createSession_(body, ctx) {
     const existing = sessions.findBy('id', id)
     if (existing) {
       // kiosk boleh mengirim ulang (mis. setelah koneksi putus) → tidak dibuat dua kali
-      if (existing.deviceId !== ctx.deviceId) throw new AppError('conflict', 'ID sesi sudah dipakai perangkat lain')
+      if (!ownsSession_(existing, ctx, downloadToken)) throw new AppError('conflict', 'ID sesi sudah dipakai perangkat lain')
       return sessionSummary_(existing)
     }
     if (sessions.findBy('downloadToken', downloadToken)) {
@@ -62,13 +62,19 @@ function createSession_(body, ctx) {
   })
 }
 
+// Kiosk yang di-pairing ulang mendapat deviceId baru, tapi masih menyimpan sesi lamanya.
+// Token download dibuat acak oleh kiosk pembuat sesi, jadi dipakai sebagai bukti kepemilikan.
+function ownsSession_(row, ctx, downloadToken) {
+  return row.deviceId === ctx.deviceId || (!!row.downloadToken && row.downloadToken === downloadToken)
+}
+
 function uploadFile_(body, ctx) {
   const id = str_(body.sessionId, 'sessionId', { pattern: SESSION_ID_PATTERN })
   const kind = str_(body.kind, 'kind', { pattern: /^(photo|final)$/ })
 
   const row = table_('Sessions').findBy('id', id)
   if (!row) throw new AppError('not_found', 'Sesi belum dibuat (panggil createSession dulu)')
-  if (row.deviceId !== ctx.deviceId) throw new AppError('forbidden', 'Sesi ini milik perangkat lain')
+  if (!ownsSession_(row, ctx, body.downloadToken)) throw new AppError('forbidden', 'Sesi ini milik perangkat lain')
 
   let index = null
   if (kind === 'photo') {

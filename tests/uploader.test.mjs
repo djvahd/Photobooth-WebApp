@@ -129,6 +129,29 @@ check('sesi baru langsung menyusul, tidak menunggu cek berkala', await until(() 
 await idle()
 intercept = null
 
+/* ---------- 5. kiosk dicabut lalu di-pairing ulang ---------- */
+const half = newItem('pairing-1')
+await outbox.put(half)
+let sent = 0
+intercept = b => (b.action === 'uploadFile' && ++sent > 1 ? 'putus' : undefined)
+uploader.kick()
+await until(() => uploader.getUploadState().lastError)
+await idle()
+intercept = null
+call('revokeDevice', { adminToken, deviceId: first.deviceId })
+uploader.kick()
+check('kiosk dicabut → foto tetap di perangkat', await until(() => uploader.getUploadState().unauthorized) && !!(await outbox.get(half.sessionId)))
+await idle()
+const second = pair()
+setDevice(second.deviceToken, second.name)
+uploader.kick()
+check('setelah pairing ulang, sesi lama selesai terkirim', await until(() => download(half) === 'complete'))
+await idle()
+const other = call('uploadFile', { deviceToken: pair().deviceToken, sessionId: half.sessionId, kind: 'final', data: jpg })
+check('kiosk lain tanpa token sesi tetap ditolak', !other.ok && other.error.code === 'forbidden')
+const wrong = call('uploadFile', { deviceToken: pair().deviceToken, sessionId: half.sessionId, downloadToken: 'z'.repeat(32), kind: 'final', data: jpg })
+check('token sesi yang salah tetap ditolak', !wrong.ok && wrong.error.code === 'forbidden')
+
 /* ---------- hasil ---------- */
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))

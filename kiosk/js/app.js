@@ -90,7 +90,7 @@ $('pair-form').addEventListener('submit', async e => {
   try {
     const result = await api('pairDevice', { code, name })
     setDevice(result.deviceToken, result.name)
-    kick(0)
+    retryFailed() // termasuk sesi lama yang ditolak sebelum pairing ulang
     sendHeartbeat()
     goHome()
   } catch (error) {

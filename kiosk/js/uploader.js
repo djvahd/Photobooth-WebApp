@@ -135,7 +135,7 @@ async function uploadItem(item) {
     const tasks = []
     if (!item.finalUploaded) {
       tasks.push(async () => {
-        await kioskApi('uploadFile', { sessionId: item.sessionId, kind: 'final', data: item.final }, { timeoutMs: 120000 })
+        await kioskApi('uploadFile', { sessionId: item.sessionId, downloadToken: item.downloadToken, kind: 'final', data: item.final }, { timeoutMs: 120000 })
         item.finalUploaded = true
         await outbox.put(item)
       })
@@ -143,7 +143,7 @@ async function uploadItem(item) {
     for (let i = 0; i < item.photos.length; i++) {
       if (item.uploaded[i]) continue
       tasks.push(async () => {
-        await kioskApi('uploadFile', { sessionId: item.sessionId, kind: 'photo', index: i, data: item.photos[i] }, { timeoutMs: 120000 })
+        await kioskApi('uploadFile', { sessionId: item.sessionId, downloadToken: item.downloadToken, kind: 'photo', index: i, data: item.photos[i] }, { timeoutMs: 120000 })
         item.uploaded[i] = true
         await outbox.put(item)
       })
