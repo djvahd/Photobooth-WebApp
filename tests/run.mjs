@@ -1,0 +1,13 @@
+// Menjalankan semua berkas tes bersamaan. Jalankan: npm test
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+const FILES = ['gas.test.js', 'uploader.test.mjs', 'api.test.mjs']
+const codes = await Promise.all(FILES.map(file => new Promise(resolve => {
+  const child = spawn(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', fileURLToPath(new URL(file, import.meta.url))])
+  let out = ''
+  child.stdout.on('data', d => { out += d })
+  child.stderr.on('data', d => { out += d })
+  child.on('close', code => { console.log(`== ${file}\n${out}`); resolve(code) })
+})))
+process.exit(codes.every(c => c === 0) ? 0 : 1)

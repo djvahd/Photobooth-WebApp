@@ -1,5 +1,5 @@
 // Identitas kiosk hasil pairing (disimpan di perangkat ini saja).
-import { api } from '../../shared/api.js'
+import { api, ApiError } from '../../shared/api.js'
 
 const TOKEN_KEY = 'pb.kiosk.deviceToken'
 const NAME_KEY = 'pb.kiosk.deviceName'
@@ -28,7 +28,15 @@ export function clearDevice() {
 }
 
 // panggil API sebagai kiosk ini
-export function kioskApi(action, body = {}, opts) {
-  const device = getDevice()
-  return api(action, Object.assign({}, body, { deviceToken: device ? device.token : '' }), opts)
+export async function kioskApi(action, body = {}, opts) {
+  const token = read(TOKEN_KEY) || ''
+  try {
+    return await api(action, Object.assign({}, body, { deviceToken: token }), opts)
+  } catch (err) {
+    // di-pairing ulang saat request berjalan: yang ditolak token lama, bukan yang sekarang
+    if (err.code === 'unauthorized' && token !== (read(TOKEN_KEY) || '')) {
+      throw new ApiError('stale_token', 'Kiosk baru dihubungkan ulang', true)
+    }
+    throw err
+  }
 }

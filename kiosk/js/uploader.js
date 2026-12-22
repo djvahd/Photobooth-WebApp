@@ -5,7 +5,7 @@
 // kalau internet putus / halaman di-refresh, upload melanjutkan dari langkah
 // terakhir. Data sesi dihapus dari perangkat setelah semuanya terkirim.
 import { outbox } from './db.js'
-import { kioskApi } from './device.js'
+import { kioskApi, getDevice } from './device.js'
 
 const RETRY_SECONDS = [5, 15, 30, 60, 120]
 // error yang tidak akan berhasil walau dicoba ulang
@@ -80,6 +80,7 @@ export async function retryFailed() {
 }
 
 async function run() {
+  if (!getDevice()) return // belum di-pairing: antrean menunggu
   if (running) {
     rerun = true
     return
