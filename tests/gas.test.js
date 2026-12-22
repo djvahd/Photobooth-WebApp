@@ -196,6 +196,47 @@ const r4 = call('createSession', { deviceToken: K, sessionId: 'S20261006-crash00
 ctx.DriveApp.getFolderById = orig
 check('error tak terduga → "internal" tanpa detail', err(r4) === 'internal' && !JSON.stringify(r4).includes('rahasia'))
 
+/* ---------- cetak: tidak terlewat & tidak ganda ---------- */
+{
+  const adminToken = call('adminLogin', { password: 'rahasia-admin' }).data.adminToken
+  const { code } = call('createPairingCode', { adminToken }).data
+  const deviceToken = call('pairDevice', { code }).data.deviceToken
+  call('saveSettings', { adminToken, settings: { autoPrint: true, autoPrintCopies: 1 } })
+  const newSession = sessionId => {
+    call('createSession', { deviceToken, sessionId, downloadToken: tok(), photoCount: 1 })
+    call('uploadFile', { deviceToken, sessionId, kind: 'photo', index: 0, data: jpg })
+  }
+  const jobsOf = id => call('listPrintJobs', { adminToken, limit: 500 }).data.filter(j => j.sessionId === id)
+  const getScriptLock = ctx.LockService.getScriptLock
+  const lockOnlyFirst = n => { let used = 0; ctx.LockService.getScriptLock = () => ({ tryLock: () => ++used <= n, releaseLock: () => {} }) }
+
+  // server sibuk tepat setelah sesi dinyatakan lengkap
+  newSession('cetak-sibuk1')
+  lockOnlyFirst(1)
+  call('uploadFile', { deviceToken, sessionId: 'cetak-sibuk1', kind: 'final', data: jpg })
+  ctx.LockService.getScriptLock = getScriptLock
+  call('uploadFile', { deviceToken, sessionId: 'cetak-sibuk1', kind: 'final', data: jpg })
+  check('server sibuk saat sesi lengkap → tetap tepat 1 job cetak', jobsOf('cetak-sibuk1').length === 1, String(jobsOf('cetak-sibuk1').length))
+
+  // lock tidak didapat sama sekali → file yang belum tercatat dibuang, upload ulang berhasil
+  newSession('cetak-sibuk2')
+  const live = () => [...store.files.values()].filter(f => f.name === 'final.jpg' && !f.trashed).length
+  const before = live()
+  lockOnlyFirst(0)
+  const busy = call('uploadFile', { deviceToken, sessionId: 'cetak-sibuk2', kind: 'final', data: jpg })
+  ctx.LockService.getScriptLock = getScriptLock
+  check('server sibuk → error busy, file yatim dibuang', err(busy) === 'busy' && live() === before)
+  check('upload ulang setelah sibuk → lengkap', call('uploadFile', { deviceToken, sessionId: 'cetak-sibuk2', kind: 'final', data: jpg }).data.status === 'complete')
+
+  // dua stasiun cetak mengambil job yang sama
+  const jobId = jobsOf('cetak-sibuk2')[0].id
+  const claim = () => call('updatePrintJob', { adminToken, jobId, status: 'printing', expect: 'queued' })
+  const claims = [claim(), claim()]
+  check('job yang sama hanya bisa diambil satu stasiun', claims[0].ok && err(claims[1]) === 'conflict')
+  check('tanpa expect (admin versi lama) tetap jalan', call('updatePrintJob', { adminToken, jobId, status: 'done' }).ok)
+  call('saveSettings', { adminToken, settings: { autoPrint: false, autoPrintCopies: 1 } })
+}
+
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))
 console.log(`\n${results.length - fails.length}/${results.length} lolos`)

@@ -94,7 +94,7 @@ function uploadFile_(body, ctx) {
   const file = DriveApp.getFolderById(row.folderId).createFile(Utilities.newBlob(decoded.bytes, mimeType, name))
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW)
 
-  const result = withLock_(() => {
+  const save = () => withLock_(() => {
     const sessions = table_('Sessions')
     const fresh = sessions.findBy('id', id)
     const ids = (fresh.photoFileIds || new Array(fresh.photoCount).fill('')).slice()
@@ -104,25 +104,33 @@ function uploadFile_(body, ctx) {
     const duplicate = kind === 'photo' ? !!ids[index] : !!finalFileId
     if (duplicate) {
       file.setTrashed(true)
-      return { row: fresh, becameComplete: false }
+      return fresh
     }
 
     if (kind === 'photo') ids[index] = file.getId()
     else finalFileId = file.getId()
 
     const complete = !!finalFileId && ids.slice(0, fresh.photoCount).every(Boolean)
-    const updated = sessions.update(fresh, {
+    // sebelum status disimpan: kalau gagal di sini, upload ulang masih akan membuat job cetaknya
+    if (complete) autoPrintIfEnabled_(fresh)
+
+    return sessions.update(fresh, {
       photoFileIds: ids,
       finalFileId,
       status: complete ? SESSION_STATUS.COMPLETE : SESSION_STATUS.UPLOADING,
       updatedAt: nowIso_()
     })
-    return { row: updated, becameComplete: complete && fresh.status !== SESSION_STATUS.COMPLETE }
   })
 
-  if (result.becameComplete) autoPrintIfEnabled_(result.row)
-
-  return { status: result.row.status, alreadyUploaded: false }
+  let saved
+  try {
+    saved = save()
+  } catch (err) {
+    // lock tidak didapat = file pasti belum tercatat; kiosk akan mengirim ulang
+    if (err.code === 'busy') file.setTrashed(true)
+    throw err
+  }
+  return { status: saved.status, alreadyUploaded: false }
 }
 
 /* =========================
