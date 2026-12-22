@@ -71,7 +71,7 @@ export function kick(delayMs = 0) {
 export async function retryFailed() {
   const failed = (await outbox.list()).filter(i => i.failed)
   for (const { sessionId } of failed) {
-    const item = await outbox.get(sessionId)
+    const item = await outbox.get(sessionId).catch(() => null) // data rusak: tetap ditandai gagal
     if (!item) continue
     item.failed = false
     item.lastError = null
@@ -99,11 +99,19 @@ async function run() {
       .sort((a, b) => (tries.get(a.sessionId) || 0) - (tries.get(b.sessionId) || 0) || (a.createdAt < b.createdAt ? -1 : 1))
 
     // foto dimuat satu sesi per giliran; antrean offline bisa ratusan MB
+    let readError = null
     for (const { sessionId } of items) {
-      const item = await outbox.get(sessionId)
-      if (item) await uploadItem(item)
-      else await outbox.remove(sessionId) // sudah diselesaikan tab lain
+      let item
+      try {
+        item = await outbox.get(sessionId)
+      } catch (err) {
+        tries.set(sessionId, (tries.get(sessionId) || 0) + 1)
+        readError = err
+        continue
+      }
+      if (item) await uploadItem(item) // kosong = sudah diselesaikan tab lain
     }
+    if (readError) throw readError
 
     attempt = 0
     emit({ lastError: null, unauthorized: false })

@@ -17,6 +17,7 @@ globalThis.localStorage = { getItem: k => ls.get(k) ?? null, setItem: (k, v) => 
 globalThis.window = { addEventListener() {} }
 globalThis.setInterval = () => 0 // cek berkala tiap 60 dtk tidak dibutuhkan di sini
 
+const broken = new Set() // sessionId yang datanya rusak di disk
 const loads = { all: 0, cursor: 0 }
 const stores = { outbox: new Map(), kv: new Map() }
 globalThis.indexedDB = {
@@ -28,10 +29,15 @@ globalThis.indexedDB = {
         const tx = {
           objectStore: name => ({
             put: (v, k) => { stores[name].set(k ?? v.sessionId, structuredClone(v)); return {} },
-            get: k => ({ result: structuredClone(stores[name].get(k)) }),
+            get: k => {
+              if (broken.has(k)) tx.error = new Error('Failed to read large IndexedDB value')
+              return { result: structuredClone(stores[name].get(k)) }
+            },
+            getAllKeys: () => ({ result: [...stores[name].keys()] }),
             getAll: () => (loads.all++, { result: [...stores[name].values()].map(v => structuredClone(v)) }),
             openCursor: () => {
               const req = {}
+              if (broken.size) tx.error = new Error('Failed to read large IndexedDB value')
               const values = [...stores[name].values()]
               const next = () => {
                 const value = values.shift()
@@ -45,7 +51,7 @@ globalThis.indexedDB = {
             delete: k => { stores[name].delete(k); return {} }
           })
         }
-        queueMicrotask(() => { if (pending) pending(); tx.oncomplete() })
+        queueMicrotask(() => { if (pending) pending(); tx.error ? tx.onerror() : tx.oncomplete() })
         return tx
       }
     }
@@ -189,6 +195,29 @@ uploader.kick()
 check('semua antrean terkirim', await until(() => !stores.outbox.size))
 await idle()
 check('tidak pernah memuat semua foto sekaligus', loads.all === 0, `getAll ${loads.all}×`)
+
+/* ---------- 8. tab lain & data rusak ---------- */
+const tabB = newItem('tab-lain1')
+stores.outbox.set(tabB.sessionId, structuredClone(tabB)) // ditulis tab lain, tanpa lewat outbox di sini
+uploader.kick()
+check('sesi yang disimpan tab lain ikut terkirim', await until(() => download(tabB) === 'complete'))
+await idle()
+
+const bad = newItem('rusak-001')
+stores.outbox.set(bad.sessionId, structuredClone(bad))
+broken.add(bad.sessionId)
+const fresh = await import('../kiosk/js/db.js?baru') // halaman baru dibuka: ringkasan masih kosong
+const good = newItem('sehat-001')
+check('data lama yang rusak tidak menghalangi foto baru disimpan', await fresh.outbox.put(good).then(() => true, () => false))
+await outbox.put(good)
+uploader.kick()
+check('sesi sehat tetap terkirim di samping data rusak', await until(() => download(good) === 'complete'))
+await idle()
+await uploader.refreshCounts()
+check('data rusak dilaporkan sebagai gagal, tidak dihapus', uploader.getUploadState().failed === 1 && stores.outbox.has(bad.sessionId))
+await uploader.retryFailed()
+check('coba lagi dengan data rusak tidak error', true)
+await idle()
 
 /* ---------- hasil ---------- */
 console.log(results.join('\n'))

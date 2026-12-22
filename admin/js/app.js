@@ -59,7 +59,10 @@ $('login-form').addEventListener('submit', async e => {
   }
 })
 
-onUnauthorized(() => showLogin('Sesi admin berakhir, silakan masuk lagi.'))
+onUnauthorized(() => {
+  const unsaved = document.querySelector('dialog[open]') ? ' Isian di jendela yang tadi terbuka belum tersimpan.' : ''
+  showLogin('Sesi admin berakhir, silakan masuk lagi.' + unsaved)
+})
 
 /* =========================
    APLIKASI

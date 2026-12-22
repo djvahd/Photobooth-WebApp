@@ -36,40 +36,38 @@ async function run(storeName, mode, fn) {
 }
 
 // Ringkasan antrean (tanpa foto) supaya menghitung/mengurutkan tidak memuat semua foto ke memori.
-// Dibaca sekali dengan cursor, lalu mengikuti put/remove.
-let summaries = null // Promise<Map<sessionId, { sessionId, createdAt, failed }>>
+const summaries = new Map() // sessionId → { sessionId, createdAt, failed }
 
 const summarize = ({ sessionId, createdAt, failed }) => ({ sessionId, createdAt, failed: !!failed })
 
-function loadSummaries() {
-  if (!summaries) {
-    const map = new Map()
-    summaries = run('outbox', 'readonly', s => {
-      const req = s.openCursor()
-      req.onsuccess = () => {
-        const cursor = req.result
-        if (!cursor) return
-        map.set(cursor.value.sessionId, summarize(cursor.value))
-        cursor.continue()
-      }
-    }).then(() => map)
-    summaries.catch(() => { summaries = null })
-  }
-  return summaries
-}
-
 export const outbox = {
+  // sengaja tidak bergantung pada data lama: foto baru harus tetap tersimpan walau ada yang rusak
   async put(item) {
-    const map = await loadSummaries()
     await run('outbox', 'readwrite', s => s.put(item))
-    map.set(item.sessionId, summarize(item))
+    summaries.set(item.sessionId, summarize(item))
   },
   get: id => run('outbox', 'readonly', s => s.get(id)),
-  list: async () => [...(await loadSummaries()).values()],
+  // daftar kunci selalu dibaca ulang (tab lain bisa menambah/menghapus); isi hanya untuk yang belum dikenal
+  async list() {
+    const keys = new Set(await run('outbox', 'readonly', s => s.getAllKeys()))
+    for (const id of summaries.keys()) if (!keys.has(id)) summaries.delete(id)
+    for (const id of keys) {
+      if (summaries.has(id)) continue
+      let summary = { sessionId: id, createdAt: '', failed: true } // tidak terbaca: laporkan, jangan dihapus
+      try {
+        const item = await outbox.get(id)
+        if (!item) continue
+        summary = summarize(item)
+      } catch (err) {
+        console.error(`Sesi ${id} tidak bisa dibaca:`, err)
+      }
+      if (!summaries.has(id)) summaries.set(id, summary)
+    }
+    return [...summaries.values()]
+  },
   async remove(id) {
-    const map = await loadSummaries()
     await run('outbox', 'readwrite', s => s.delete(id))
-    map.delete(id)
+    summaries.delete(id)
   }
 }
 

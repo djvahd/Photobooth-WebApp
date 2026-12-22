@@ -14,6 +14,7 @@ const STATION_KEY = 'pb.admin.printStation'
 const PAUSED_KEY = 'pb.admin.printerPaused'
 const POLL_MS = 5000
 const HEARTBEAT_MS = 30000
+const RECOVER_MS = 30000
 const IMAGE_TIMEOUT_MS = 60000
 const STALE_JOB_MS = 5 * 60 * 1000          // "printing" selama ini = stasiunnya mati di tengah cetak
 const CURRENT_KEY = 'pb.admin.printCurrent' // per tab: job yang sedang dicetak tab ini
@@ -25,6 +26,8 @@ let heartbeatTimer = null
 let busy = false
 let lastError = null
 let currentJob = null
+let recoveredAt = 0
+const STATION_ID = Math.random().toString(36).slice(2) // membedakan stasiun ini di status admin
 
 function flag(key) {
   try {
@@ -54,7 +57,7 @@ function emit() {
 export function setStationEnabled(on) {
   localStorage.setItem(STATION_KEY, on ? '1' : '0')
   startStation()
-  if (!on) sendHeartbeat(true) // supaya admin lain langsung tahu stasiun ini berhenti
+  if (!on) reportStopped()
   emit()
 }
 
@@ -68,15 +71,13 @@ export function setPaused(on) {
 export function startStation() {
   clearInterval(pollTimer)
   clearInterval(heartbeatTimer)
+  // giliran tetap berjalan walau stasiun mati, untuk mengirim laporan cetak yang tertunda
+  pollTimer = setInterval(tick, POLL_MS)
   if (!station.enabled) return
 
   sendHeartbeat()
-  recoverStaleJobs(true).then(tick)
-  pollTimer = setInterval(tick, POLL_MS)
-  heartbeatTimer = setInterval(() => {
-    sendHeartbeat()
-    recoverStaleJobs(false)
-  }, HEARTBEAT_MS)
+  exclusive(() => recover(true)).then(tick)
+  heartbeatTimer = setInterval(sendHeartbeat, HEARTBEAT_MS)
 }
 
 export function stopStation() {
@@ -88,18 +89,17 @@ export function stopStation() {
 // Milik tab ini (halaman di-refresh sebelum sempat mencetak): langsung diantrekan lagi.
 // Milik stasiun lain yang sudah lama diam: ditandai gagal, bukan dicetak ulang otomatis,
 // karena fotonya mungkin sudah tercetak di sana. Operator yang memutuskan.
-const recoverStaleJobs = starting => exclusive(() => recover(starting))
-const tick = () => exclusive(printNext)
-
 // Dua tab admin di laptop yang sama = dua stasiun dengan printer yang sama.
 // Hanya satu yang boleh bekerja pada satu waktu; tab lain melewati gilirannya.
-function exclusive(fn) {
+async function exclusive(fn) {
   if (!navigator.locks) return fn()
   return navigator.locks.request('pb-print-station', { ifAvailable: true }, lock => (lock ? fn() : undefined))
 }
 
+const tick = () => exclusive(printNext)
+
 async function recover(starting) {
-  if (!station.enabled || busy) return
+  recoveredAt = Date.now()
   try {
     const own = starting ? sessionStorage.getItem(CURRENT_KEY) : null
     const printed = localStorage.getItem(PRINTED_KEY)
@@ -137,11 +137,22 @@ async function reportPrinted() {
   return true
 }
 
-async function sendHeartbeat(stopping = false) {
-  if (!station.enabled && !stopping) return
+// supaya admin lain langsung tahu stasiun ini berhenti, tanpa menimpa status stasiun lain
+async function reportStopped() {
+  try {
+    const { admin } = await adminApi('getStatus', {}, { timeoutMs: 20000 })
+    if (station.enabled || !admin || !admin.info || admin.info.stationId !== STATION_ID) return
+    await adminApi('heartbeat', { info: { printStation: false, stationId: STATION_ID } }, { timeoutMs: 20000 })
+  } catch (err) {
+    // diabaikan; status kedaluwarsa sendiri
+  }
+}
+
+async function sendHeartbeat() {
+  if (!station.enabled) return
   try {
     await adminApi('heartbeat', {
-      info: { printStation: station.enabled, paused: station.paused, busy: station.busy, lastError }
+      info: { printStation: true, stationId: STATION_ID, paused: station.paused, busy: station.busy, lastError }
     }, { timeoutMs: 20000 })
   } catch (err) {
     // diabaikan; dicoba lagi di heartbeat berikutnya
@@ -149,12 +160,14 @@ async function sendHeartbeat(stopping = false) {
 }
 
 async function printNext() {
-  if (!station.enabled || station.paused || busy) return
+  if (busy) return
   busy = true // dari awal, supaya dua putaran tidak mengambil job bersamaan
 
   try {
     // laporan "selesai" yang tertunda didahulukan, supaya foto itu tidak dicetak dua kali
-    if (!await reportPrinted()) return
+    if (!await reportPrinted() || !station.enabled) return
+    if (Date.now() - recoveredAt > RECOVER_MS) await recover(false)
+    if (station.paused) return
     const jobs = await adminApi('listPrintJobs', { status: 'queued', limit: 20 }, { timeoutMs: 30000 })
     const next = jobs.find(j => j.final) // tanpa foto final = upload belum tuntas, tunggu giliran berikutnya
     if (!next || station.paused || !station.enabled) return
@@ -176,7 +189,7 @@ async function printNext() {
     lastError = await reportPrinted() ? null : 'Foto sudah dicetak, laporan ke server menyusul'
   } catch (err) {
     lastError = err.message
-    await adminApi('updatePrintJob', { jobId: job.id, status: 'failed', error: err.message }).catch(() => {})
+    await adminApi('updatePrintJob', { jobId: job.id, status: 'failed', error: err.message, expect: 'printing' }).catch(() => {})
   } finally {
     sessionStorage.removeItem(CURRENT_KEY)
     busy = false
