@@ -18,6 +18,8 @@ function open() {
       req.onsuccess = () => resolve(req.result)
       req.onerror = () => reject(req.error)
     })
+    // gagal dibuka → percobaan berikutnya membuka ulang, bukan memakai kegagalan yang sama
+    dbPromise.catch(() => { dbPromise = null })
   }
   return dbPromise
 }

@@ -352,6 +352,7 @@ async function openReview() {
   const confirmBtn = $('confirm-btn')
   confirmBtn.disabled = true
   $('review-final').removeAttribute('src')
+  reviewError('')
 
   session.final = await composeImage(session.template, session.photos, session.frameSrc, { quality: CONFIG.FINAL_QUALITY })
   if (myFlow !== flowId) return
@@ -359,7 +360,18 @@ async function openReview() {
   $('review-final').src = session.final
   confirmBtn.disabled = false
   confirmBtn.onclick = finishSession
+  startReviewTimer()
+}
+
+function startReviewTimer() {
+  screenTimers.forEach(t => clearTimeout(t))
+  screenTimers = []
   countdownText($('review-timer'), CONFIG.REVIEW_TIMEOUT_SECONDS, finishSession)
+}
+
+function reviewError(text) {
+  $('review-error').textContent = text
+  $('review-error').hidden = !text
 }
 
 /* =========================
@@ -371,6 +383,7 @@ let finishing = false
 async function finishSession() {
   if (finishing || !session || !session.final) return
   finishing = true
+  $('confirm-btn').disabled = true
 
   try {
     const now = new Date()
@@ -388,13 +401,19 @@ async function finishSession() {
       lastError: null
     }
     await outbox.put(item)
-    await refreshCounts()
+    refreshCounts().catch(() => {})
     kick(0)
 
     stopCamera(video)
     showDone(CONFIG.DOWNLOAD_PAGE + '#t=' + item.downloadToken)
+  } catch (err) {
+    // penyimpanan perangkat penuh/bermasalah: jangan tampilkan QR untuk foto yang belum tersimpan
+    console.error('Sesi gagal disimpan:', err)
+    reviewError('Foto belum tersimpan karena penyimpanan perangkat bermasalah. Coba lagi, atau panggil petugas.')
+    startReviewTimer()
   } finally {
     finishing = false
+    $('confirm-btn').disabled = false
   }
 }
 
@@ -538,6 +557,8 @@ window.addEventListener('offline', () => renderStatus(getUploadState()))
 refreshCounts().then(() => kick(0))
 setInterval(sendHeartbeat, CONFIG.HEARTBEAT_SECONDS * 1000)
 keepScreenOn()
+// minta browser tidak menghapus foto yang belum terkirim saat penyimpanan menipis
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {})
 
 if (getDevice()) {
   goHome()
