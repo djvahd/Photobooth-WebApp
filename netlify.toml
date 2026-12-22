@@ -129,3 +129,13 @@
   to = "/404"
   status = 404
   force = true
+[[redirects]]
+  from = "/cloudflare/*"
+  to = "/404"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/wrangler.jsonc"
+  to = "/404"
+  status = 404
+  force = true

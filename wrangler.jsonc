@@ -1,0 +1,6 @@
+// Hosting website di Cloudflare Workers (hanya file statis dari dist/, tanpa kode server).
+{
+  "name": "photobooth-webapp",
+  "compatibility_date": "2026-12-22",
+  "assets": { "directory": "./dist" }
+}

@@ -1,7 +1,7 @@
 # Photobooth WebApp
 
 Photobooth berbasis browser: tamu berfoto di kiosk, foto masuk Google Drive, tamu mengunduh lewat QR.
-JavaScript ES modules tanpa framework, tanpa build, tanpa dependensi npm. Cara pakai dan deploy ada di `README.md`.
+JavaScript ES modules tanpa framework dan tanpa dependensi npm. `npm run build` hanya menyalin halaman publik untuk Cloudflare. Cara pakai dan deploy ada di `README.md`.
 
 ## Peta
 - `kiosk/`: halaman tamu. Offline-first: sesi disimpan ke IndexedDB (`db.js`), lalu dikirim `uploader.js`.
@@ -19,6 +19,7 @@ Peta kode: `python -m graphify query "<istilah>"` (graph lokal di `graphify-out/
 - Request ke GAS memakai `text/plain`; `application/json` memicu preflight yang tidak didukung.
 - Jangan catat atau tampilkan token dan password. Teks dari server/pengguna masuk DOM lewat `textContent`, bukan `innerHTML`.
 - Repo ini publik dan Netlify menyajikan isinya apa adanya: file internal baru di root harus diblokir di `netlify.toml` dan `.vercelignore`.
+- Cloudflare hanya menerbitkan folder yang disalin `cloudflare/build.mjs`. Aturan redirect ada di dua tempat: `netlify.toml` dan `cloudflare/_redirects`.
 - Teks UI dan komentar berbahasa Indonesia.
 
 ## Verifikasi
