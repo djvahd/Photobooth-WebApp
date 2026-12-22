@@ -1,147 +1,8 @@
 // Tes backend GAS dengan layanan Google tiruan (in-memory). Jalankan: npm test
-const fs = require('fs')
-const path = require('path')
-const vm = require('vm')
 const crypto = require('crypto')
-
-const GAS_DIR = path.join(__dirname, '..', 'gas')
-
-/* ---------- mock Google services ---------- */
-const store = { props: {}, cache: new Map(), folders: new Map(), files: new Map(), sheets: new Map(), logs: [] }
-let idSeq = 0
-const newId = p => `${p}${++idSeq}`
-
-function iter(arr) { let i = 0; return { hasNext: () => i < arr.length, next: () => arr[i++] } }
-
-let copyCostMs = 0     // >0: setiap makeCopy memajukan jam tiruan sebanyak ini
-const triggers = []    // trigger waktu tiruan (ScriptApp)
-
-function makeFile(blob, parent) {
-  const f = {
-    id: newId('file'), name: blob.name, bytes: blob.bytes, mime: blob.mime, parent: parent.id, trashed: false, sharing: null,
-    getId() { return this.id }, getName() { return this.name },
-    setSharing(a, p) { this.sharing = a + ':' + p; return this },
-    setTrashed(t) { this.trashed = t; return this },
-    getBlob() { const s = this; return { getBytes: () => s.bytes, getContentType: () => s.mime } },
-    makeCopy(name, folder) {
-      if (copyCostMs) ctx.__clock.t += copyCostMs // simulasi penyalinan yang lambat
-      return makeFile({ name, bytes: this.bytes, mime: this.mime }, folder)
-    },
-    moveTo(folder) { this.parent = folder.id; return this }
-  }
-  store.files.set(f.id, f)
-  return f
-}
-
-function makeFolder(name, parent) {
-  const f = {
-    id: newId('folder'), name, parent: parent ? parent.id : null, trashed: false, created: new Date('2026-01-15T03:00:00Z'),
-    getId() { return this.id }, getName() { return this.name }, getUrl() { return 'https://drive/' + this.id },
-    isTrashed() { return this.trashed }, getDateCreated() { return this.created },
-    setTrashed(t) { this.trashed = t; return this },
-    createFolder(n) { return makeFolder(n, this) },
-    getFoldersByName(n) { return iter([...store.folders.values()].filter(x => x.parent === this.id && x.name === n && !x.trashed)) },
-    getFolders() { return iter([...store.folders.values()].filter(x => x.parent === this.id && !x.trashed)) },
-    getFiles() { return iter([...store.files.values()].filter(x => x.parent === this.id && !x.trashed)) },
-    createFile(blob) { return makeFile(blob, this) }
-  }
-  store.folders.set(f.id, f)
-  return f
-}
-const driveRoot = makeFolder('My Drive', null)
-
-function makeSheet(name) {
-  const data = []
-  const sh = {
-    name, data, maxRows: 1000, frozen: 0,
-    getName() { return name },
-    getLastRow() { let n = data.length; while (n > 0 && data[n - 1].every(v => v === '' || v === undefined)) n--; return n },
-    getMaxRows() { return this.maxRows },
-    insertRowsAfter(_, n) { this.maxRows += n },
-    setFrozenRows(n) { this.frozen = n },
-    deleteRow(r) { data.splice(r - 1, 1) },
-    getRange(r, c, nr, nc) {
-      return {
-        setNumberFormat() { return this }, setFontWeight() { return this },
-        setValues(vals) {
-          if (vals.length !== nr || vals[0].length !== nc) throw new Error('setValues dimension mismatch')
-          vals.forEach((row, i) => {
-            while (data.length < r + i) data.push([])
-            row.forEach((v, j) => { data[r - 1 + i][c - 1 + j] = v })
-          })
-          return this
-        },
-        getValues() {
-          const out = []
-          for (let i = 0; i < nr; i++) { const row = data[r - 1 + i] || []; out.push(Array.from({ length: nc }, (_, j) => row[c - 1 + j] ?? '')) }
-          return out
-        }
-      }
-    }
-  }
-  return sh
-}
-
-function makeSpreadsheet(name) {
-  const ss = {
-    id: newId('ss'), name, sheets: [makeSheet('Sheet1')],
-    getId() { return this.id }, getUrl() { return 'https://sheets/' + this.id },
-    getSheetByName(n) { return this.sheets.find(s => s.name === n) || null },
-    insertSheet(n) { const s = makeSheet(n); this.sheets.push(s); return s },
-    getSheets() { return this.sheets.slice() },
-    deleteSheet(s) { this.sheets = this.sheets.filter(x => x !== s) }
-  }
-  store.sheets.set(ss.id, ss)
-  store.files.set(ss.id, { id: ss.id, moveTo(f) { this.parent = f.id }, parent: driveRoot.id })
-  return ss
-}
-
-const toSigned = buf => Array.from(buf, b => (b > 127 ? b - 256 : b))
-const fromSigned = arr => Buffer.from(arr.map(b => (b + 256) % 256))
-
-const services = {
-  PropertiesService: { getScriptProperties: () => ({ getProperty: k => store.props[k] ?? null, setProperty: (k, v) => { store.props[k] = String(v) } }) },
-  CacheService: { getScriptCache: () => ({ get: k => store.cache.get(k) ?? null, put: (k, v) => store.cache.set(k, v), remove: k => store.cache.delete(k) }) },
-  LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
-  Utilities: {
-    getUuid: () => crypto.randomUUID(),
-    base64Decode: s => { if (!/^[A-Za-z0-9+/=]*$/.test(s)) throw new Error('bad b64'); return toSigned(Buffer.from(s, 'base64')) },
-    base64Encode: bytes => fromSigned(bytes).toString('base64'),
-    newBlob: (bytes, mime, name) => ({ bytes, mime, name }),
-    computeDigest: (alg, text) => toSigned(crypto.createHash('sha256').update(text, 'utf8').digest()),
-    DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
-    formatDate: (d) => new Date(d.getTime() + 7 * 3600e3).toISOString().slice(0, 10)
-  },
-  Session: { getScriptTimeZone: () => 'Asia/Jakarta' },
-  ScriptApp: {
-    newTrigger: fn => ({ timeBased: () => ({ after: ms => ({ create: () => { const t = { fn, ms, getHandlerFunction: () => fn }; triggers.push(t); return t } }) }) }),
-    getProjectTriggers: () => triggers.slice(),
-    deleteTrigger: t => { triggers.splice(triggers.indexOf(t), 1) }
-  },
-  DriveApp: {
-    Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK' }, Permission: { VIEW: 'VIEW' },
-    createFolder: n => makeFolder(n, driveRoot),
-    getFolderById: id => { const f = store.folders.get(id); if (!f) throw new Error('No folder ' + id); return f },
-    getFileById: id => { const f = store.files.get(id); if (!f) throw new Error('No file ' + id); return f }
-  },
-  SpreadsheetApp: {
-    create: n => makeSpreadsheet(n),
-    openById: id => { const s = store.sheets.get(id); if (!s) throw new Error('No ss'); return s }
-  },
-  ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ text: t, setMimeType() { return this } }) },
-  console: { log: (...a) => store.logs.push(a.join(' ')), warn: (...a) => store.logs.push('WARN ' + a.join(' ')), error: (...a) => store.logs.push('ERROR ' + a.join(' ')) }
-}
-
-const ctx = vm.createContext(Object.assign({}, services))
-const gasCode = fs.readdirSync(GAS_DIR).filter(f => f.endsWith('.js')).sort().map(f => fs.readFileSync(path.join(GAS_DIR, f), 'utf8')).join('\n;\n')
-vm.runInContext(gasCode + '\n;globalThis.__gas = { doPost, doGet, setup, migrateLegacySessions, statusMigrasi, buatKodePairing }', ctx)
-// jam tiruan (hanya dipakai di tes migrasi)
-vm.runInContext('globalThis.__realNow = Date.now; globalThis.__clock = { t: 0 }', ctx)
-const useFakeClock = on => vm.runInContext(on ? 'Date.now = () => __clock.t' : 'Date.now = __realNow', ctx)
-const gas = ctx.__gas
+const { store, driveRoot, makeFolder, makeFile, ctx, gas, call, triggers, useFakeClock, setCopyCost } = require('./gas-mock.js')
 
 /* ---------- helpers ---------- */
-const call = (action, body = {}) => JSON.parse(gas.doPost({ postData: { contents: JSON.stringify(Object.assign({ action }, body)) } }).text)
 const results = []
 const check = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? '  → ' + extra : ''}`)
 const err = r => (r.ok ? 'ok' : r.error.code)
@@ -204,7 +65,11 @@ check('hapus template', delTpl.ok && call('listTemplates', { adminToken: A }).da
 
 /* ---------- 5. sesi & upload ---------- */
 const S1 = 'S20261006-abcdef12', T1 = tok()
-const cs = call('createSession', { deviceToken: K, sessionId: S1, downloadToken: T1, templateId: tpl.data.id, photoCount: 3, createdAt: '2026-10-06T10:00:00.000Z' })
+// Kemarin 20:00 UTC = hari ini 03:00 WIB: tanggal folder harus ikut WIB, bukan UTC.
+// Relatif terhadap hari ini karena backend menolak createdAt yang selisihnya > 7 hari.
+const todayUtc = new Date().toISOString().slice(0, 10)
+const s1CreatedAt = new Date(Date.parse(todayUtc) - 4 * 3600e3).toISOString()
+const cs = call('createSession', { deviceToken: K, sessionId: S1, downloadToken: T1, templateId: tpl.data.id, photoCount: 3, createdAt: s1CreatedAt })
 check('createSession', cs.ok && cs.data.status === 'uploading', JSON.stringify(cs.error || ''))
 check('createSession diulang (idempoten)', call('createSession', { deviceToken: K, sessionId: S1, downloadToken: T1, templateId: tpl.data.id, photoCount: 3 }).ok && ss.getSheetByName('Sessions').getLastRow() === 2)
 check('ID sesi dipakai kiosk lain → conflict', err(call('createSession', { deviceToken: K2, sessionId: S1, downloadToken: tok(), photoCount: 3 })) === 'conflict')
@@ -225,7 +90,7 @@ check('download complete: 3 foto + final', dl.status === 'complete' && dl.photos
 check('URL gambar: small w400, medium w1080, view w2000 (cetak)', /sz=w400$/.test(dl.final.small) && /sz=w1080$/.test(dl.final.medium) && /sz=w2000$/.test(dl.final.view))
 check('download complete di-cache (jawaban kedua sama)', store.cache.has('dl_' + T1) && JSON.stringify(call('getDownload', { token: T1 }).data) === JSON.stringify(dl))
 const sessFolder = store.folders.get(store.files.get(dl.final.id).parent)
-check('folder per tanggal (WIB) + nama file', store.folders.get(sessFolder.parent).name === '2026-10-06' && [...store.files.values()].filter(f => f.parent === sessFolder.id).map(f => f.name).sort().join(',') === 'final.png,photo-1.jpg,photo-2.jpg,photo-3.jpg')
+check('folder per tanggal (WIB) + nama file', store.folders.get(sessFolder.parent).name === todayUtc && [...store.files.values()].filter(f => f.parent === sessFolder.id).map(f => f.name).sort().join(',') === 'final.png,photo-1.jpg,photo-2.jpg,photo-3.jpg')
 check('file di-share publik (view)', store.files.get(dl.final.id).sharing === 'ANYONE_WITH_LINK:VIEW')
 check('token download palsu → processing (tidak bocor)', call('getDownload', { token: tok() }).data.status === 'processing')
 check('tanggal disimpan sebagai teks', typeof ss.getSheetByName('Sessions').data[1][1] === 'string')
@@ -294,9 +159,9 @@ const sessionsSheet = ss.getSheetByName('Sessions')
 const rowsBefore = sessionsSheet.getLastRow()
 const foldersBefore = new Set(store.folders.keys())
 useFakeClock(true)
-copyCostMs = 150000
+setCopyCost(150000)
 const mt = gas.migrateLegacySessions()
-copyCostMs = 0
+setCopyCost(0)
 useFakeClock(false)
 const partial = [...store.folders.values()].filter(f => !foldersBefore.has(f.id) && f.name.startsWith('legacy-'))
 check('waktu habis di tengah sesi → berhenti, belum dicatat', mt.done === false && mt.migrated === 0 && sessionsSheet.getLastRow() === rowsBefore)
@@ -330,6 +195,74 @@ ctx.DriveApp.getFolderById = () => { throw new Error('Drive meledak: detail raha
 const r4 = call('createSession', { deviceToken: K, sessionId: 'S20261006-crash000', downloadToken: tok(), photoCount: 1 })
 ctx.DriveApp.getFolderById = orig
 check('error tak terduga → "internal" tanpa detail', err(r4) === 'internal' && !JSON.stringify(r4).includes('rahasia'))
+
+/* ---------- cetak: tidak terlewat & tidak ganda ---------- */
+{
+  const adminToken = call('adminLogin', { password: 'rahasia-admin' }).data.adminToken
+  const { code } = call('createPairingCode', { adminToken }).data
+  const deviceToken = call('pairDevice', { code }).data.deviceToken
+  call('saveSettings', { adminToken, settings: { autoPrint: true, autoPrintCopies: 1 } })
+  const newSession = sessionId => {
+    call('createSession', { deviceToken, sessionId, downloadToken: tok(), photoCount: 1 })
+    call('uploadFile', { deviceToken, sessionId, kind: 'photo', index: 0, data: jpg })
+  }
+  const jobsOf = id => call('listPrintJobs', { adminToken, limit: 500 }).data.filter(j => j.sessionId === id)
+  const getScriptLock = ctx.LockService.getScriptLock
+  const lockOnlyFirst = n => { let used = 0; ctx.LockService.getScriptLock = () => ({ tryLock: () => ++used <= n, releaseLock: () => {} }) }
+
+  // server sibuk tepat setelah sesi dinyatakan lengkap
+  newSession('cetak-sibuk1')
+  lockOnlyFirst(1)
+  call('uploadFile', { deviceToken, sessionId: 'cetak-sibuk1', kind: 'final', data: jpg })
+  ctx.LockService.getScriptLock = getScriptLock
+  call('uploadFile', { deviceToken, sessionId: 'cetak-sibuk1', kind: 'final', data: jpg })
+  check('server sibuk saat sesi lengkap → tetap tepat 1 job cetak', jobsOf('cetak-sibuk1').length === 1, String(jobsOf('cetak-sibuk1').length))
+
+  // lock tidak didapat sama sekali → file yang belum tercatat dibuang, upload ulang berhasil
+  newSession('cetak-sibuk2')
+  const live = () => [...store.files.values()].filter(f => f.name === 'final.jpg' && !f.trashed).length
+  const before = live()
+  lockOnlyFirst(0)
+  const busy = call('uploadFile', { deviceToken, sessionId: 'cetak-sibuk2', kind: 'final', data: jpg })
+  ctx.LockService.getScriptLock = getScriptLock
+  check('server sibuk → error busy, file yatim dibuang', err(busy) === 'busy' && live() === before)
+  check('upload ulang setelah sibuk → lengkap', call('uploadFile', { deviceToken, sessionId: 'cetak-sibuk2', kind: 'final', data: jpg }).data.status === 'complete')
+
+  // dua stasiun cetak mengambil job yang sama
+  const jobId = jobsOf('cetak-sibuk2')[0].id
+  const claim = () => call('updatePrintJob', { adminToken, jobId, status: 'printing', expect: 'queued' })
+  const claims = [claim(), claim()]
+  check('job yang sama hanya bisa diambil satu stasiun', claims[0].ok && err(claims[1]) === 'conflict')
+  check('tanpa expect (admin versi lama) tetap jalan', call('updatePrintJob', { adminToken, jobId, status: 'done' }).ok)
+
+  // upload terakhir masuk persis di antara pembacaan dua sheet oleh stasiun cetak
+  newSession('cetak-selip1')
+  const sheets = ['Sessions', 'PrintJobs'].map(n => ss.getSheetByName(n))
+  const originals = sheets.map(s => s.getLastRow)
+  let reads = 0
+  sheets.forEach((s, i) => {
+    s.getLastRow = function () {
+      if (++reads === 2) call('uploadFile', { deviceToken, sessionId: 'cetak-selip1', kind: 'final', data: jpg })
+      return originals[i].call(this)
+    }
+  })
+  const seen = call('listPrintJobs', { adminToken, status: 'queued' }).data
+  sheets.forEach((s, i) => { s.getLastRow = originals[i] })
+  check('job cetak tidak pernah terlihat tanpa foto final', seen.every(j => j.final) && jobsOf('cetak-selip1').length === 1)
+  check('umur job dihitung di server', jobsOf('cetak-sibuk1')[0].ageMs >= 0)
+
+  // riwayat: yang terbaru tidak boleh terpotong batas
+  const newest = call('listPrintJobs', { adminToken, limit: 1, newest: true }).data
+  const all = call('listPrintJobs', { adminToken, limit: 500 }).data
+  check('newest → job terbaru', newest.length === 1 && newest[0].createdAt === all[all.length - 1].createdAt)
+
+  for (let i = 0; i < 10; i++) call('adminLogin', { password: 'salah' })
+  const locked = err(call('adminLogin', { password: 'rahasia-admin' }))
+  gas.bukaKunciLogin()
+  check('bukaKunciLogin dari editor → bisa login lagi', locked === 'locked' && call('adminLogin', { password: 'rahasia-admin' }).ok)
+  call('saveSettings', { adminToken, settings: { autoPrint: false, autoPrintCopies: 1 } })
+}
+check('tulisan Sheets selalu di-flush sebelum lock dilepas', store.unsafeReleases === 0, String(store.unsafeReleases))
 
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))

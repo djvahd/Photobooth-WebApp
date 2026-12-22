@@ -19,9 +19,10 @@ function enqueuePrint_(body) {
     throw new AppError('not_ready', 'Foto final sesi ini belum selesai di-upload')
   }
 
-  return createPrintJob_(sessionId, copies)
+  return withLock_(() => createPrintJob_(sessionId, copies))
 }
 
+// panggil di dalam withLock_
 function createPrintJob_(sessionId, copies) {
   const now = nowIso_()
   const job = {
@@ -33,14 +34,15 @@ function createPrintJob_(sessionId, copies) {
     createdAt: now,
     updatedAt: now
   }
-  withLock_(() => table_('PrintJobs').insert(job))
+  table_('PrintJobs').insert(job)
   return job
 }
 
-// dipanggil saat sesi baru selesai di-upload
+// dipanggil di dalam lock saat file terakhir sesi masuk; aman diulang
 function autoPrintIfEnabled_(session) {
   const settings = readSettings_()
-  if (settings.autoPrint) createPrintJob_(session.id, settings.autoPrintCopies)
+  if (!settings.autoPrint || table_('PrintJobs').findBy('sessionId', session.id)) return
+  createPrintJob_(session.id, settings.autoPrintCopies)
 }
 
 function listPrintJobs_(body) {
@@ -54,16 +56,21 @@ function listPrintJobs_(body) {
     })
   }
 
+  // job dibaca SEBELUM sesi: job dibuat bersamaan dengan foto final, jadi urutan
+  // sebaliknya bisa menampilkan job baru tanpa fotonya
+  let jobs = table_('PrintJobs').all()
   const finalBySession = {}
   table_('Sessions').all().forEach(s => { finalBySession[s.id] = s.finalFileId })
 
-  let jobs = table_('PrintJobs').all()
   if (statuses) jobs = jobs.filter(j => statuses.indexOf(j.status) !== -1)
   // antrian: yang paling lama dicetak duluan
   jobs.sort((a, b) => (a.createdAt > b.createdAt ? 1 : -1))
+  // riwayat: ambil yang terbaru, urutan tetap lama → baru
+  if (body.newest) jobs = jobs.slice(-limit)
 
   return jobs.slice(0, limit).map(j => Object.assign(clean_(j), {
-    final: fileUrls_(finalBySession[j.sessionId])
+    final: fileUrls_(finalBySession[j.sessionId]),
+    ageMs: Date.now() - new Date(j.updatedAt).getTime() // dihitung di sini: jam laptop bisa meleset
   }))
 }
 
@@ -72,11 +79,14 @@ function updatePrintJob_(body) {
   const status = str_(body.status, 'status')
   if (PRINT_STATUS.indexOf(status) === -1) throw new AppError('invalid_input', `Status "${status}" tidak dikenal`)
   const error = str_(body.error, 'error', { optional: true, max: 300 })
+  // status yang diharapkan pemanggil, supaya dua stasiun cetak tidak mengambil job yang sama
+  const expect = str_(body.expect, 'expect', { optional: true, max: 20 })
 
   return withLock_(() => {
     const jobs = table_('PrintJobs')
     const row = jobs.findBy('id', jobId)
     if (!row) throw new AppError('not_found', 'Job print tidak ditemukan')
+    if (expect && row.status !== expect) throw new AppError('conflict', 'Status job sudah berubah')
 
     return clean_(jobs.update(row, {
       status,

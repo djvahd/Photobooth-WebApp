@@ -1,0 +1,112 @@
+// Tes stasiun cetak (admin/js/printer.js) dengan jam tiruan: pemulihan job dan laporan tertunda.
+const realTimeout = globalThis.setTimeout
+const results = []
+const check = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? '  → ' + extra : ''}`)
+const flush = () => new Promise(r => realTimeout(r, 15))
+
+let now = 0
+let timers = []
+const startedAt = Date.now()
+Date.now = () => startedAt + now
+globalThis.setInterval = (fn, ms) => { const t = { fn, ms, at: now + ms }; timers.push(t); return t }
+globalThis.clearInterval = t => { timers = timers.filter(x => x !== t) }
+const storage = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) } }
+
+let job
+let down = false
+let admin // heartbeat terakhir yang tercatat
+globalThis.fetch = async (_, { body }) => {
+  const b = JSON.parse(body)
+  await new Promise(r => realTimeout(r, 1))
+  if (down) throw new Error('putus')
+  let data = {}
+  let error = null
+  if (b.action === 'listPrintJobs') data = job && job.status === b.status ? [{ ...job }] : []
+  if (b.action === 'heartbeat') { admin = { at: new Date().toISOString(), info: b.info } }
+  if (b.action === 'getStatus') data = { admin }
+  if (b.action === 'updatePrintJob') {
+    if (b.expect && job.status !== b.expect) error = { code: 'conflict', message: 'x' }
+    else Object.assign(job, { status: b.status, error: b.error || '' })
+  }
+  return { json: async () => (error ? { ok: false, error } : { ok: true, data }) }
+}
+
+let copy = 0
+async function openTab(local = {}) {
+  timers = []
+  globalThis.localStorage = storage()
+  globalThis.sessionStorage = storage()
+  for (const [k, v] of Object.entries({ 'pb.admin.token': 't', 'pb.admin.printStation': '1', ...local })) localStorage.setItem(k, v)
+  return import(`../admin/js/printer.js?tab=${++copy}`)
+}
+async function passMinutes(min) {
+  for (const end = now + min * 60000; now < end;) {
+    now += 5000
+    const due = timers.filter(t => t.at <= now)
+    due.forEach(t => { t.at += t.ms; t.fn() })
+    if (due.length) await flush()
+  }
+}
+
+/* job stasiun lain yang terputus */
+let p = await openTab()
+job = { id: 'j1', status: 'printing', updatedAt: new Date().toISOString(), ageMs: 1000 }
+p.startStation()
+await flush()
+check('job yang baru saja diambil stasiun lain dibiarkan', job.status === 'printing')
+job.ageMs = 20 * 60000
+await passMinutes(1)
+check('stasiun aktif menandai job yang terputus', job.status === 'failed' && /tercetak/.test(job.error), job.status)
+p.stopStation()
+
+/* laporan "selesai" tertunda tetap dikirim */
+for (const [mode, flags] of [['dijeda', { 'pb.admin.printerPaused': '1' }], ['dimatikan', { 'pb.admin.printStation': '0' }]]) {
+  job = { id: 'j2', status: 'printing', updatedAt: new Date().toISOString(), ageMs: 0 }
+  p = await openTab({ 'pb.admin.printDone': 'j2', ...flags })
+  p.startStation()
+  await passMinutes(0.5)
+  check(`laporan tertunda terkirim walau stasiun ${mode}`, job.status === 'done', job.status)
+  p.stopStation()
+}
+
+/* di-refresh sebelum sempat mencetak, dan server sedang putus */
+job = { id: 'j4', status: 'printing', updatedAt: new Date().toISOString(), ageMs: 0 }
+p = await openTab({ 'pb.admin.printerPaused': '1' })
+sessionStorage.setItem('pb.admin.printCurrent', 'j4')
+down = true
+p.startStation()
+await flush()
+down = false
+await passMinutes(0.5)
+check('job tab ini diantrekan lagi setelah server pulih', job.status === 'queued', job.status)
+p.stopStation()
+
+/* operator sudah meminta cetak ulang */
+job = { id: 'j3', status: 'queued', updatedAt: new Date().toISOString(), ageMs: 0 }
+p = await openTab({ 'pb.admin.printDone': 'j3', 'pb.admin.printerPaused': '1' })
+p.startStation()
+await passMinutes(0.5)
+check('laporan terlambat tidak membatalkan cetak ulang', job.status === 'queued', job.status)
+p.stopStation()
+
+/* mematikan stasiun ini tidak menimpa stasiun lain */
+job = null
+p = await openTab()
+p.startStation()
+await flush()
+p.setStationEnabled(false)
+await flush()
+await flush()
+check('stasiun dimatikan → langsung dilaporkan', admin.info.printStation === false)
+p.setStationEnabled(true)
+await flush()
+admin = { at: new Date().toISOString(), info: { printStation: true, stationId: 'laptop-lain' } }
+p.setStationEnabled(false)
+await flush()
+await flush()
+check('status stasiun lain tidak ditimpa', admin.info.stationId === 'laptop-lain' && admin.info.printStation)
+
+console.log(results.join('\n'))
+const fails = results.filter(r => r.startsWith('FAIL'))
+console.log(`\n${results.length - fails.length}/${results.length} lolos (printer)`)
+process.exit(fails.length ? 1 : 0)

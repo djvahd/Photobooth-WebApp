@@ -18,10 +18,12 @@ export function onUnauthorized(fn) {
 
 // panggil API sebagai admin; token kedaluwarsa → kembali ke layar login
 export async function adminApi(action, body = {}, opts) {
+  const token = getToken()
   try {
-    return await api(action, Object.assign({}, body, { adminToken: getToken() || '' }), opts)
+    return await api(action, Object.assign({}, body, { adminToken: token || '' }), opts)
   } catch (err) {
-    if (err.code === 'unauthorized') {
+    // token sudah berganti (baru login lagi) → penolakan ini milik token lama
+    if (err.code === 'unauthorized' && token === getToken()) {
       localStorage.removeItem(TOKEN_KEY)
       unauthorizedHandler()
     }

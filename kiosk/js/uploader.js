@@ -5,7 +5,7 @@
 // kalau internet putus / halaman di-refresh, upload melanjutkan dari langkah
 // terakhir. Data sesi dihapus dari perangkat setelah semuanya terkirim.
 import { outbox } from './db.js'
-import { kioskApi } from './device.js'
+import { kioskApi, getDevice } from './device.js'
 
 const RETRY_SECONDS = [5, 15, 30, 60, 120]
 // error yang tidak akan berhasil walau dicoba ulang
@@ -35,6 +35,8 @@ let state = { pending: 0, failed: 0, uploading: false, lastError: null, unauthor
 let running = false
 let timer = null
 let attempt = 0
+let rerun = false            // ada sesi baru saat antrian sedang berjalan
+const tries = new Map()      // sessionId → berapa kali gagal; yang sering gagal dikerjakan belakangan
 
 export function onUploadState(fn) {
   listeners.add(fn)
@@ -52,7 +54,7 @@ function emit(patch) {
 }
 
 export async function refreshCounts() {
-  const items = await outbox.all()
+  const items = await outbox.list()
   emit({
     pending: items.filter(i => !i.failed).length,
     failed: items.filter(i => i.failed).length
@@ -67,8 +69,10 @@ export function kick(delayMs = 0) {
 
 // sesi yang gagal permanen dicoba lagi (mis. setelah admin memperbaiki sesuatu)
 export async function retryFailed() {
-  const items = await outbox.all()
-  for (const item of items.filter(i => i.failed)) {
+  const failed = (await outbox.list()).filter(i => i.failed)
+  for (const { sessionId } of failed) {
+    const item = await outbox.get(sessionId).catch(() => null) // data rusak: tetap ditandai gagal
+    if (!item) continue
     item.failed = false
     item.lastError = null
     await outbox.put(item)
@@ -78,20 +82,40 @@ export async function retryFailed() {
 }
 
 async function run() {
-  if (running) return
+  if (!getDevice()) return // belum di-pairing: antrean menunggu
+  if (running) {
+    rerun = true
+    return
+  }
   running = true
+  rerun = false
   // reset status "dicabut" (mis. setelah pairing ulang); diset lagi kalau masih ditolak
   emit({ uploading: true, unauthorized: false })
 
   try {
-    const items = (await outbox.all())
+    const items = (await outbox.list())
       .filter(i => !i.failed)
-      .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
+      // sesi yang pernah gagal di belakang, supaya satu sesi bermasalah tidak menahan yang lain
+      .sort((a, b) => (tries.get(a.sessionId) || 0) - (tries.get(b.sessionId) || 0) || (a.createdAt < b.createdAt ? -1 : 1))
 
-    for (const item of items) await uploadItem(item)
+    // foto dimuat satu sesi per giliran; antrean offline bisa ratusan MB
+    let readError = null
+    for (const { sessionId } of items) {
+      let item
+      try {
+        item = await outbox.get(sessionId)
+      } catch (err) {
+        tries.set(sessionId, (tries.get(sessionId) || 0) + 1)
+        readError = err
+        continue
+      }
+      if (item) await uploadItem(item) // kosong = sudah diselesaikan tab lain
+    }
+    if (readError) throw readError
 
     attempt = 0
     emit({ lastError: null, unauthorized: false })
+    if (rerun) kick(0)
   } catch (err) {
     if (err.code === 'unauthorized') {
       // kiosk dicabut aksesnya: berhenti, data tetap aman di perangkat
@@ -100,13 +124,19 @@ async function run() {
       const wait = RETRY_SECONDS[Math.min(attempt, RETRY_SECONDS.length - 1)]
       attempt++
       emit({ lastError: err.message })
-      kick(wait * 1000)
+      kick(rerun ? 0 : wait * 1000) // sesi baru tidak perlu ikut menunggu jeda
     }
   } finally {
     running = false
     emit({ uploading: false })
     await refreshCounts()
   }
+}
+
+// kirim ulang semua file; yang sudah ada di server dijawab "alreadyUploaded"
+function resetProgress(item) {
+  item.finalUploaded = false
+  item.uploaded = item.photos.map(() => false)
 }
 
 async function uploadItem(item) {
@@ -125,9 +155,17 @@ async function uploadItem(item) {
 
     // final dulu (yang dilihat tamu), lalu foto satuan; beberapa file sekaligus
     const tasks = []
+    let complete = false
+    const uploadFile = async file => {
+      const result = await kioskApi('uploadFile', Object.assign({ sessionId: item.sessionId, downloadToken: item.downloadToken }, file), { timeoutMs: 120000 })
+      if (result.status === 'complete') complete = true
+    }
+    // semua tercatat terkirim tapi sesi masih di sini: pastikan lagi ke server
+    if (item.finalUploaded && item.uploaded.every(Boolean)) resetProgress(item)
+
     if (!item.finalUploaded) {
       tasks.push(async () => {
-        await kioskApi('uploadFile', { sessionId: item.sessionId, kind: 'final', data: item.final }, { timeoutMs: 120000 })
+        await uploadFile({ kind: 'final', data: item.final })
         item.finalUploaded = true
         await outbox.put(item)
       })
@@ -135,14 +173,22 @@ async function uploadItem(item) {
     for (let i = 0; i < item.photos.length; i++) {
       if (item.uploaded[i]) continue
       tasks.push(async () => {
-        await kioskApi('uploadFile', { sessionId: item.sessionId, kind: 'photo', index: i, data: item.photos[i] }, { timeoutMs: 120000 })
+        await uploadFile({ kind: 'photo', index: i, data: item.photos[i] })
         item.uploaded[i] = true
         await outbox.put(item)
       })
     }
     await runPool(tasks, UPLOAD_CONCURRENCY)
 
+    // foto di perangkat baru dihapus kalau server menyatakan sesinya lengkap
+    if (!complete) {
+      resetProgress(item)
+      await outbox.put(item)
+      throw new Error('Server belum mencatat semua foto')
+    }
+
     await outbox.remove(item.sessionId)
+    tries.delete(item.sessionId)
   } catch (err) {
     if (PERMANENT_ERRORS.indexOf(err.code) !== -1) {
       item.failed = true
@@ -150,6 +196,13 @@ async function uploadItem(item) {
       await outbox.put(item)
       return
     }
+    if (err.code === 'not_found') {
+      // sesi tidak ada (lagi) di server: kirim ulang dari awal, datanya masih lengkap di sini
+      item.created = false
+      resetProgress(item)
+      await outbox.put(item)
+    }
+    tries.set(item.sessionId, (tries.get(item.sessionId) || 0) + 1)
     throw err
   }
 }

@@ -3,3 +3,6 @@ node_modules/
 .DS_Store
 Thumbs.db
 *.stackdump
+# Peta kode lokal (dibuat ulang dengan: python -m graphify update .)
+graphify-out/
+.claude/settings.local.json

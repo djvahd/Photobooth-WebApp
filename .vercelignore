@@ -9,3 +9,7 @@ package-lock.json
 .clasp.json
 netlify.toml
 README.md
+.claude/
+.github/
+CLAUDE.md
+graphify-out/

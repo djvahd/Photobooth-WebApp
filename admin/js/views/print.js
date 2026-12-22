@@ -62,7 +62,7 @@ export function mount(root) {
     try {
       const [active, history] = await Promise.all([
         adminApi('listPrintJobs', { status: ['queued', 'printing', 'failed'], limit: 200 }),
-        adminApi('listPrintJobs', { status: ['done', 'cancelled'], limit: 500 })
+        adminApi('listPrintJobs', { status: ['done', 'cancelled'], limit: 500, newest: true })
       ])
       queueBox.replaceChildren(active.length ? table(active, true) : emptyState('Antrean kosong.'))
       const recent = history.slice(-30).reverse()
@@ -101,7 +101,7 @@ export function mount(root) {
             el('button', { class: 'btn btn-sm btn-outline', type: 'button', text: 'Tandai selesai', onclick: () => setStatus(job, 'done', 'Ditandai selesai') }),
             el('button', {
               class: 'btn btn-sm btn-ghost', type: 'button', text: 'Batalkan',
-              onclick: async () => { if (await confirmDialog('Batalkan job print ini?', { okText: 'Batalkan', danger: true })) setStatus(job, 'cancelled', 'Job dibatalkan') }
+              onclick: async () => { if (await confirmDialog('Batalkan job print ini?', { okText: 'Ya, batalkan', danger: true })) setStatus(job, 'cancelled', 'Job dibatalkan') }
             })
           ) : null
         )
