@@ -22,7 +22,8 @@ Peta kode: `python -m graphify query "<istilah>"` (graph lokal di `graphify-out/
 - Teks UI dan komentar berbahasa Indonesia.
 
 ## Verifikasi
-- `npm test` menguji backend dengan layanan Google tiruan.
+- `npm test` menguji backend dan antrean upload dengan layanan Google tiruan.
+- `npm run dev` menjalankan semua halaman di `http://localhost:4173` dengan backend dan kamera tiruan. Kredensial tes dan simulasi gangguan: lihat komentar di `tests/dev-server.js`.
 - Jangan menguji ke `API_URL` di `shared/config.js`: itu backend live.
 
 ## Alur improvement
