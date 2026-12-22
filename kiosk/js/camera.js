@@ -21,6 +21,8 @@ export function stopCamera(video) {
 
 // ambil satu frame dari video → data URL JPEG (sisi terpanjang maks. maxSize px)
 export function capturePhoto(video, maxSize, quality) {
+  // kabel kamera lepas → video membeku di gambar terakhir; jangan dipotret
+  if (!stream || !stream.active) throw new Error('Kamera terputus')
   const vw = video.videoWidth
   const vh = video.videoHeight
   if (!vw || !vh) throw new Error('Kamera belum siap')
@@ -37,5 +39,6 @@ export function cameraErrorMessage(err) {
   if (err && err.name === 'NotAllowedError') return 'Izin kamera ditolak. Izinkan akses kamera di pengaturan browser.'
   if (err && err.name === 'NotFoundError') return 'Kamera tidak ditemukan.'
   if (err && err.name === 'NotReadableError') return 'Kamera sedang dipakai aplikasi lain.'
+  if (err && err.message === 'Kamera terputus') return 'Kamera terputus. Periksa kabelnya, lalu coba lagi.'
   return 'Kamera tidak bisa dibuka.'
 }
