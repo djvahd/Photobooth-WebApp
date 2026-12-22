@@ -13,10 +13,12 @@ globalThis.clearInterval = t => { timers = timers.filter(x => x !== t) }
 const storage = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) } }
 
 let job
+let down = false
 let admin // heartbeat terakhir yang tercatat
 globalThis.fetch = async (_, { body }) => {
   const b = JSON.parse(body)
   await new Promise(r => realTimeout(r, 1))
+  if (down) throw new Error('putus')
   let data = {}
   let error = null
   if (b.action === 'listPrintJobs') data = job && job.status === b.status ? [{ ...job }] : []
@@ -66,6 +68,18 @@ for (const [mode, flags] of [['dijeda', { 'pb.admin.printerPaused': '1' }], ['di
   check(`laporan tertunda terkirim walau stasiun ${mode}`, job.status === 'done', job.status)
   p.stopStation()
 }
+
+/* di-refresh sebelum sempat mencetak, dan server sedang putus */
+job = { id: 'j4', status: 'printing', updatedAt: new Date().toISOString(), ageMs: 0 }
+p = await openTab({ 'pb.admin.printerPaused': '1' })
+sessionStorage.setItem('pb.admin.printCurrent', 'j4')
+down = true
+p.startStation()
+await flush()
+down = false
+await passMinutes(0.5)
+check('job tab ini diantrekan lagi setelah server pulih', job.status === 'queued', job.status)
+p.stopStation()
 
 /* operator sudah meminta cetak ulang */
 job = { id: 'j3', status: 'queued', updatedAt: new Date().toISOString(), ageMs: 0 }

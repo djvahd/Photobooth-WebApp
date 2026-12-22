@@ -75,14 +75,21 @@ export function openModal({ title, body, actions = [], wide = false, onClose, ca
     if (!canClose || await canClose()) close()
   }
 
-  if (canClose) {
-    dialog.addEventListener('cancel', e => {
-      e.preventDefault()
-      tryClose()
-    })
+  // Chrome hanya mengizinkan "cancel" ditahan sekali per interaksi, jadi Esc ditangkap lebih awal
+  const onKey = e => {
+    if (e.key !== 'Escape' || [...document.querySelectorAll('dialog[open]')].pop() !== dialog) return
+    e.preventDefault()
+    e.stopImmediatePropagation() // dialog di bawahnya tidak ikut menanggapi Esc yang sama
+    if (!e.repeat) tryClose()
   }
+  document.addEventListener('keydown', onKey)
+  dialog.addEventListener('cancel', e => {
+    e.preventDefault()
+    tryClose()
+  })
 
   dialog.addEventListener('close', () => {
+    document.removeEventListener('keydown', onKey)
     dialog.remove()
     if (onClose) onClose()
   })

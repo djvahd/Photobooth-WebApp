@@ -27,6 +27,7 @@ let busy = false
 let lastError = null
 let currentJob = null
 let recoveredAt = 0
+let abandonedId = null // job tab ini yang terputus karena halaman di-refresh
 const STATION_ID = Math.random().toString(36).slice(2) // membedakan stasiun ini di status admin
 
 function flag(key) {
@@ -76,7 +77,9 @@ export function startStation() {
   if (!station.enabled) return
 
   sendHeartbeat()
-  exclusive(() => recover(true)).then(tick)
+  abandonedId = sessionStorage.getItem(CURRENT_KEY)
+  recoveredAt = 0 // giliran pertama memeriksa job yang ditinggalkan dulu
+  tick()
   heartbeatTimer = setInterval(sendHeartbeat, HEARTBEAT_MS)
 }
 
@@ -98,21 +101,21 @@ async function exclusive(fn) {
 
 const tick = () => exclusive(printNext)
 
-async function recover(starting) {
-  recoveredAt = Date.now()
+async function recover() {
   try {
-    const own = starting ? sessionStorage.getItem(CURRENT_KEY) : null
     const printed = localStorage.getItem(PRINTED_KEY)
     const printing = await adminApi('listPrintJobs', { status: 'printing', limit: 50 })
     for (const job of printing) {
       if (job.id === printed || (currentJob && job.id === currentJob.id)) continue
       const age = job.ageMs !== undefined ? job.ageMs : Date.now() - new Date(job.updatedAt).getTime()
-      if (job.id === own) {
+      if (job.id === abandonedId) {
         await adminApi('updatePrintJob', { jobId: job.id, status: 'queued', expect: 'printing' })
       } else if (age > STALE_JOB_MS) {
         await adminApi('updatePrintJob', { jobId: job.id, status: 'failed', error: 'Stasiun cetak terputus. Cek dulu apakah foto ini sudah tercetak.', expect: 'printing' })
       }
     }
+    abandonedId = null
+    recoveredAt = Date.now()
   } catch (err) {
     // diabaikan; dicoba lagi berkala
   }
@@ -166,7 +169,7 @@ async function printNext() {
   try {
     // laporan "selesai" yang tertunda didahulukan, supaya foto itu tidak dicetak dua kali
     if (!await reportPrinted() || !station.enabled) return
-    if (Date.now() - recoveredAt > RECOVER_MS) await recover(false)
+    if (Date.now() - recoveredAt > RECOVER_MS) await recover()
     if (station.paused) return
     const jobs = await adminApi('listPrintJobs', { status: 'queued', limit: 20 }, { timeoutMs: 30000 })
     const next = jobs.find(j => j.final) // tanpa foto final = upload belum tuntas, tunggu giliran berikutnya
