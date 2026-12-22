@@ -2,6 +2,7 @@
 import { getToken, login, onUnauthorized } from './auth.js'
 import { startStatus, stopStatus, onStatus, summarize } from './status.js'
 import { startStation, stopStation } from './printer.js'
+import { closeAllModals } from './ui.js'
 import { BRAND } from '../../shared/brand.js'
 import * as sessionsView from './views/sessions.js'
 import * as printView from './views/print.js'
@@ -31,6 +32,7 @@ function showLogin(message) {
   appStarted = false
   if (currentView && currentView.destroy) currentView.destroy()
   currentView = null
+  closeAllModals() // dialog yang terbuka akan menutupi form login
 
   $('app-view').hidden = true
   $('login-view').hidden = false

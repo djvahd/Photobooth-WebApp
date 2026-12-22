@@ -717,9 +717,13 @@ select.input { padding-right: 2rem; }
 /* ===== toast ===== */
 .toasts {
   position: fixed;
-  right: 20px;
-  bottom: 20px;
+  inset: auto 20px 20px auto;
   z-index: 100;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
   display: flex;
   flex-direction: column;
   gap: 8px;

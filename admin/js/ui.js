@@ -37,11 +37,16 @@ export function fill(node, ...children) {
 export function toast(message, type = 'info') {
   let box = document.getElementById('toasts')
   if (!box) {
-    box = el('div', { id: 'toasts', class: 'toasts', 'aria-live': 'polite' })
+    box = el('div', { id: 'toasts', class: 'toasts', 'aria-live': 'polite', popover: 'manual' })
     document.body.append(box)
   }
   const item = el('div', { class: `toast toast-${type}`, text: message })
   box.append(item)
+  // dibuka ulang supaya selalu berada di atas dialog yang sedang tampil
+  if (box.showPopover) {
+    if (box.matches(':popover-open')) box.hidePopover()
+    box.showPopover()
+  }
   setTimeout(() => item.classList.add('is-leaving'), 3500)
   setTimeout(() => item.remove(), 4000)
 }
@@ -72,6 +77,10 @@ export function openModal({ title, body, actions = [], wide = false, onClose }) 
   document.body.append(dialog)
   dialog.showModal()
   return { dialog, close }
+}
+
+export function closeAllModals() {
+  document.querySelectorAll('dialog[open]').forEach(d => d.close())
 }
 
 export function confirmDialog(message, { okText = 'Ya', danger = false } = {}) {
