@@ -54,7 +54,7 @@ function emit(patch) {
 }
 
 export async function refreshCounts() {
-  const items = await outbox.all()
+  const items = await outbox.list()
   emit({
     pending: items.filter(i => !i.failed).length,
     failed: items.filter(i => i.failed).length
@@ -69,8 +69,10 @@ export function kick(delayMs = 0) {
 
 // sesi yang gagal permanen dicoba lagi (mis. setelah admin memperbaiki sesuatu)
 export async function retryFailed() {
-  const items = await outbox.all()
-  for (const item of items.filter(i => i.failed)) {
+  const failed = (await outbox.list()).filter(i => i.failed)
+  for (const { sessionId } of failed) {
+    const item = await outbox.get(sessionId)
+    if (!item) continue
     item.failed = false
     item.lastError = null
     await outbox.put(item)
@@ -91,12 +93,17 @@ async function run() {
   emit({ uploading: true, unauthorized: false })
 
   try {
-    const items = (await outbox.all())
+    const items = (await outbox.list())
       .filter(i => !i.failed)
       // sesi yang pernah gagal di belakang, supaya satu sesi bermasalah tidak menahan yang lain
       .sort((a, b) => (tries.get(a.sessionId) || 0) - (tries.get(b.sessionId) || 0) || (a.createdAt < b.createdAt ? -1 : 1))
 
-    for (const item of items) await uploadItem(item)
+    // foto dimuat satu sesi per giliran; antrean offline bisa ratusan MB
+    for (const { sessionId } of items) {
+      const item = await outbox.get(sessionId)
+      if (item) await uploadItem(item)
+      else await outbox.remove(sessionId) // sudah diselesaikan tab lain
+    }
 
     attempt = 0
     emit({ lastError: null, unauthorized: false })

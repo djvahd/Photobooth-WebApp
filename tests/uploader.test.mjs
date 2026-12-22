@@ -17,21 +17,35 @@ globalThis.localStorage = { getItem: k => ls.get(k) ?? null, setItem: (k, v) => 
 globalThis.window = { addEventListener() {} }
 globalThis.setInterval = () => 0 // cek berkala tiap 60 dtk tidak dibutuhkan di sini
 
+const loads = { all: 0, cursor: 0 }
 const stores = { outbox: new Map(), kv: new Map() }
 globalThis.indexedDB = {
   open() {
     const req = {}
     const db = {
       transaction() {
+        let pending = null
         const tx = {
           objectStore: name => ({
             put: (v, k) => { stores[name].set(k ?? v.sessionId, structuredClone(v)); return {} },
             get: k => ({ result: structuredClone(stores[name].get(k)) }),
-            getAll: () => ({ result: [...stores[name].values()].map(v => structuredClone(v)) }),
+            getAll: () => (loads.all++, { result: [...stores[name].values()].map(v => structuredClone(v)) }),
+            openCursor: () => {
+              const req = {}
+              const values = [...stores[name].values()]
+              const next = () => {
+                const value = values.shift()
+                req.result = value ? { value: structuredClone(value), continue: next } : null
+                loads.cursor++
+                req.onsuccess()
+              }
+              pending = next
+              return req
+            },
             delete: k => { stores[name].delete(k); return {} }
           })
         }
-        queueMicrotask(() => tx.oncomplete())
+        queueMicrotask(() => { if (pending) pending(); tx.oncomplete() })
         return tx
       }
     }
@@ -165,6 +179,16 @@ check('foto tidak dihapus sebelum server menyatakan lengkap', !!(await outbox.ge
 uploader.kick()
 check('foto yang hilang di server dikirim ulang', await until(() => download(hole) === 'complete'))
 await idle()
+
+/* ---------- 7. antrean besar tidak dimuat utuh ke memori ---------- */
+loads.all = 0
+for (let i = 0; i < 5; i++) await outbox.put(newItem(`banyak-0${i}`))
+await uploader.refreshCounts()
+check('jumlah antrean benar', uploader.getUploadState().pending === 5, String(uploader.getUploadState().pending))
+uploader.kick()
+check('semua antrean terkirim', await until(() => !stores.outbox.size))
+await idle()
+check('tidak pernah memuat semua foto sekaligus', loads.all === 0, `getAll ${loads.all}×`)
 
 /* ---------- hasil ---------- */
 console.log(results.join('\n'))

@@ -35,11 +35,42 @@ async function run(storeName, mode, fn) {
   })
 }
 
+// Ringkasan antrean (tanpa foto) supaya menghitung/mengurutkan tidak memuat semua foto ke memori.
+// Dibaca sekali dengan cursor, lalu mengikuti put/remove.
+let summaries = null // Promise<Map<sessionId, { sessionId, createdAt, failed }>>
+
+const summarize = ({ sessionId, createdAt, failed }) => ({ sessionId, createdAt, failed: !!failed })
+
+function loadSummaries() {
+  if (!summaries) {
+    const map = new Map()
+    summaries = run('outbox', 'readonly', s => {
+      const req = s.openCursor()
+      req.onsuccess = () => {
+        const cursor = req.result
+        if (!cursor) return
+        map.set(cursor.value.sessionId, summarize(cursor.value))
+        cursor.continue()
+      }
+    }).then(() => map)
+    summaries.catch(() => { summaries = null })
+  }
+  return summaries
+}
+
 export const outbox = {
-  put: item => run('outbox', 'readwrite', s => s.put(item)),
+  async put(item) {
+    const map = await loadSummaries()
+    await run('outbox', 'readwrite', s => s.put(item))
+    map.set(item.sessionId, summarize(item))
+  },
   get: id => run('outbox', 'readonly', s => s.get(id)),
-  all: () => run('outbox', 'readonly', s => s.getAll()),
-  remove: id => run('outbox', 'readwrite', s => s.delete(id))
+  list: async () => [...(await loadSummaries()).values()],
+  async remove(id) {
+    const map = await loadSummaries()
+    await run('outbox', 'readwrite', s => s.delete(id))
+    map.delete(id)
+  }
 }
 
 export const kv = {
