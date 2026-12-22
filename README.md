@@ -170,3 +170,16 @@ bunyi, dan notifikasi browser (aktifkan di Pengaturan).
 
 Netlify menyajikan repo ini apa adanya (lihat `netlify.toml`), tanpa proses build.
 Folder `gas/` dan file konfigurasi diblokir supaya tidak bisa diakses publik.
+
+## Deploy website (Cloudflare)
+
+`npm run build` menyalin `kiosk/`, `admin/`, `download/`, dan `shared/` ke `dist/`; hanya isi folder itu yang terbit.
+Redirect dan header ada di `cloudflare/`, nama projek di `wrangler.jsonc`.
+
+Menyambungkan (sekali saja): dashboard Cloudflare → **Workers & Pages** → **Create application** → sambungkan repo GitHub ini.
+Nama projek `photobooth-webapp`, production branch `main`, build command `npm run build`, deploy command `npx wrangler deploy`.
+
+Saat pindah alamat website:
+1. Pastikan **upload tertunda** di admin sudah 0. Foto yang belum terkirim tersimpan di browser untuk alamat lama dan tidak ikut pindah.
+2. Di alamat baru: pairing ulang kiosk, login admin, dan nyalakan lagi stasiun cetak. Matikan stasiun cetak di alamat lama.
+3. Biarkan Netlify tetap hidup, karena QR yang sudah dibagikan mengarah ke sana.

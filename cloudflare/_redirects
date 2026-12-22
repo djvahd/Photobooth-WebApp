@@ -1,0 +1,15 @@
+# Padanan aturan redirect di netlify.toml
+/ /kiosk/ 302
+
+/home.html /kiosk/ 301
+/camera.html /kiosk/ 301
+/preview.html /kiosk/ 301
+/qr.html /kiosk/ 301
+/kiosk/home.html /kiosk/ 301
+/kiosk/camera.html /kiosk/ 301
+/kiosk/preview.html /kiosk/ 301
+/kiosk/qr.html /kiosk/ 301
+
+/admin/login.html /admin/ 301
+/admin/home.html /admin/ 301
+/admin/gallery.html /admin/ 301
