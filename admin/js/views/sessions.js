@@ -1,6 +1,7 @@
 // views/sessions.js — daftar sesi foto, detail, QR/link download, dan cetak.
 import { adminApi } from '../auth.js'
 import { el, fill, toast, openModal, badge, fmtDate, timeAgo, emptyState, errorState } from '../ui.js'
+import { STATUS_LABEL as PRINT_STATUS } from './print.js'
 import qrcode from '../../../shared/vendor/qrcode.mjs'
 import { slideshow } from '../../../shared/slideshow.js'
 
@@ -179,7 +180,7 @@ async function openDetail(sessionId) {
           el('a', { class: 'btn btn-outline', href: link, target: '_blank', rel: 'noopener', icon: 'arrow-square-out', text: 'Buka' })),
         s.printJobs.length ? el('h3', { class: 'print-only', text: 'Riwayat cetak' }) : null,
         s.printJobs.length ? el('ul', { class: 'mini-list print-only' },
-          s.printJobs.map(j => el('li', {}, `${fmtDate(j.createdAt)} · ${j.copies} lembar · ${j.status}${j.error ? ' (' + j.error + ')' : ''}`))) : null
+          s.printJobs.map(j => el('li', {}, `${fmtDate(j.createdAt)} · ${j.copies} lembar · ${(PRINT_STATUS[j.status] || [j.status])[0]}${j.error ? ' (' + j.error + ')' : ''}`))) : null
       )
     ),
     s.photos.length ? el('h3', { text: 'Foto satu per satu' }) : null,

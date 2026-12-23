@@ -4,7 +4,7 @@ import { station, setStationEnabled, setPaused, onStationChange } from '../print
 import { el, fill, toast, badge, fmtDate, timeAgo, emptyState, errorState, confirmDialog } from '../ui.js'
 
 const REFRESH_MS = 5000
-const STATUS_LABEL = {
+export const STATUS_LABEL = {
   queued: ['Mengantre', 'warn'],
   printing: ['Mencetak…', 'warn'],
   failed: ['Gagal', 'bad'],
@@ -84,7 +84,7 @@ export function mount(root) {
   }
 
   function table(jobs, withActions) {
-    return el('table', { class: 'table' },
+    return el('table', { class: 'table jobs' },
       el('thead', {}, el('tr', {},
         el('th', { text: 'Foto' }), el('th', { text: 'Sesi' }), el('th', { text: 'Lembar' }),
         el('th', { text: 'Status' }), el('th', { text: 'Waktu' }), withActions ? el('th', { text: '' }) : null
@@ -94,7 +94,7 @@ export function mount(root) {
         return el('tr', {},
           el('td', {}, job.final ? el('img', { class: 'job-thumb', src: job.final.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : '–'),
           el('td', { class: 'mono', text: job.sessionId }),
-          el('td', { text: String(job.copies) }),
+          el('td', { class: 'job-copies', text: String(job.copies) }),
           el('td', {}, badge(label, kind), job.error ? el('div', { class: 'error-text small', text: job.error }) : null),
           el('td', { class: 'muted', text: withActions ? timeAgo(job.createdAt) : fmtDate(job.updatedAt) }),
           withActions ? el('td', { class: 'actions' },

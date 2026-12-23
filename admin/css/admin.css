@@ -916,6 +916,34 @@ body.printer-off .print-only { display: none !important; }
   .editor-canvas { height: 55vh; }
 }
 
+/* antrean cetak di HP: satu job = satu kartu, tidak perlu digeser ke samping */
+@media (max-width: 640px) {
+  .jobs,
+  .jobs tbody { display: block; }
+  .jobs thead { display: none; }
+
+  .jobs tr {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    align-items: center;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .jobs tr:last-child { border-bottom: 0; }
+  .jobs td { padding: 0; border: 0; }
+  .jobs td:first-child { grid-row: 1 / span 3; align-self: start; }
+  .jobs td:nth-child(2) { grid-column: 2 / -1; overflow-wrap: anywhere; }
+  .jobs td:nth-child(4) { grid-column: 2; grid-row: 2; }
+  .jobs td:nth-child(5) { grid-column: 2 / -1; }
+  .jobs .job-copies { grid-column: 3; grid-row: 2; }
+  .jobs .job-copies::after { content: " lembar"; }
+  .jobs .job-thumb { width: 56px; height: 56px; }
+  .jobs .actions { grid-column: 1 / -1; justify-content: flex-start; margin-top: 6px; }
+  .jobs .actions .btn { flex: 1 1 auto; height: 44px; }
+}
+
 /* kartu kecil: petunjuk tidak terbaca, beri tempat untuk logo */
 @container (max-width: 320px) {
   .theme-preview-hint { display: none; }
