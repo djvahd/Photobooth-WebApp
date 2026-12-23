@@ -62,13 +62,26 @@ Temuan keamanan yang masih terbuka tidak ditulis di sini karena repo ini publik.
 | 39 | Tamu belum bisa menghias hasil foto dengan stiker dan coretan | `tests/decor.test.mjs`, browser |
 | 40 | Pemeriksaan akhir: hiasan yang gagal bisa menghilangkan foto, hasil lama terbuang saat penyusunan ulang gagal, hiasan hilang saat refresh, Urungkan salah sasaran, tombol mulai menutupi wajah saat memilih filter | `tests/compose.test.mjs`, browser |
 
+## Round 41-50 (selesai 2026-12-23)
+
+| Round | Masalah | Bukti |
+|---|---|---|
+| 41 | Layar pairing tidak menyebut foto yang menunggu dikirim; penolakan lama bisa memutus kiosk yang baru dihubungkan ulang | `tests/uploader.test.mjs`, browser |
+| 42 | Perubahan di editor frame dan tema hilang saat sesi admin berakhir | browser |
+| 43 | Internet putus: foto aman, tapi layar QR tetap menulis "sedang diunggah", dan satu-satunya frame yang gagal dimuat berakhir tanpa jalan keluar | browser, simulasi gangguan |
+| 44 | Mematikan atau menghapus frame milik tema aktif tidak memberi peringatan saat itu juga | browser |
+| 45 | Riwayat cetak di detail sesi berbahasa Inggris; tabel antrean harus digeser di HP | browser |
+| 46 | Tombol Ulangi menutupi foto kecil di review | diukur di browser |
+| 47 | Halaman unduh: tombol foto 39 px, pesan menunggu, offline, dan gagal sulit dibedakan. Link tidak pernah kedaluwarsa, jadi pesan itu tidak dibuat | browser |
+| 48 | Kontras badge dan status admin 3,7:1; sekarang minimal 5,5:1 di kedua mode | diukur di browser |
+| 49 | Font Google yang tidak menjawab membuat layar kosong terus; sekarang tampil dalam 124 ms. Buka kiosk lokal 196 → 108 ms, jaringan 150 ms 1236 → 1160 ms. Simpan sampai QR 30 ms, tidak diubah | Chrome headless |
+| 50 | Pemeriksaan bagian yang berubah: satu sesi yang gagal membuat semua tamu melihat "belum terkirim", editor frame bisa kosong setelah login ulang, daftar frame lama bisa menimpa yang baru | `tests/uploader.test.mjs`, browser |
+
 Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 
 ## Antrean berikutnya
-1. Sesi admin berakhir saat editor terbuka: perubahan frame hilang (sudah diberi tahu, belum dipulihkan).
-2. Layar pairing tidak menyebut ada foto yang menunggu dikirim.
-3. Frame milik tema aktif bisa dimatikan atau dihapus tanpa peringatan saat itu juga (banner admin menyusul).
-4. Kecil: tombol Ulangi menutupi foto kecil di review; tombol foto di halaman unduh setinggi 39 px; status riwayat cetak berbahasa Inggris, kontras badge, tabel antrean di HP, pesan halaman download, file yatim di Drive.
+1. Memuat ulang halaman kiosk saat internet mati total: halamannya tidak terbuka karena belum disimpan untuk offline. Foto di perangkat tetap aman.
+2. Kecil: file yatim di Drive.
 
 ## Keputusan
 Pemilik (2026-12-22):

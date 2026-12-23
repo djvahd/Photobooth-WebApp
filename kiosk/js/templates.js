@@ -51,7 +51,9 @@ export async function loadTemplates() {
     return await fetchTemplates({ timeoutMs: cached && cached.length ? 15000 : 60000 })
   } catch (err) {
     if (err.code === 'unauthorized') throw err
-    return cached && cached.length ? cached : [BUILTIN_TEMPLATE]
+    // dibaca ulang: permintaan lain bisa sudah menyimpan daftar yang lebih baru
+    const latest = await kv.get('templates').catch(() => cached)
+    return latest && latest.length ? latest : [BUILTIN_TEMPLATE]
   }
 }
 

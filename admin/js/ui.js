@@ -132,6 +132,7 @@ export function resumeModals(onDone) {
     dialog.onResumedClose = onDone
     dialog.showModal()
   }
+  window.dispatchEvent(new Event('resize')) // ukuran jendela bisa berubah selagi editor disembunyikan
 }
 
 export function confirmDialog(message, { okText = 'Ya', danger = false } = {}) {
