@@ -6,7 +6,10 @@ import { getDevice, setDevice, clearDevice, kioskApi } from './device.js'
 import { outbox } from './db.js'
 import { saveDraft, clearDraft, readDraft } from './draft.js'
 import { kick, onUploadState, getUploadState, refreshCounts, retryFailed } from './uploader.js'
-import { startCamera, stopCamera, capturePhoto, cameraErrorMessage } from './camera.js'
+import {
+  startCamera, stopCamera, capturePhoto, cameraErrorMessage, listCameras, currentDeviceId,
+  getCameraChoice, setCameraChoice, missingCamera, onCameraLost, onCamerasChanged
+} from './camera.js'
 import { composeImage } from './compose.js'
 import { loadTemplates, getFrameSrc, preloadFrames } from './templates.js'
 import qrcode from '../../shared/vendor/qrcode.mjs'
@@ -156,6 +159,7 @@ function goHome() {
   // siapkan template di belakang layar supaya layar berikutnya cepat
   warmTemplates()
   sendHeartbeat()
+  checkCamera()
 }
 
 $('start-btn').addEventListener('click', () => {
@@ -260,8 +264,18 @@ async function selectTemplate(template, card) {
    KAMERA
 ========================= */
 
+let pendingShots = [] // foto yang belum diambil di layar kamera ini
+
+// kotak foto di frame: menentukan bagian gambar kamera yang dilihat tamu dan yang dipotret
+function slotAspect(index) {
+  const slot = session.template.config.slots[index]
+  return slot.w / slot.h
+}
+
 async function openCamera(indices) {
   show('camera')
+  pendingShots = indices
+  video.style.setProperty('--shot', slotAspect(indices[0]))
   const myFlow = flowId
   const total = session.photos.length
 
@@ -321,19 +335,42 @@ function showCameraError(err, indices) {
   after(CONFIG.IDLE_TIMEOUT_SECONDS * 1000, leaveCamera)
 }
 
+// kamera dicabut saat dipakai: langsung beralih ke kamera lain, foto yang sudah diambil tetap ada
+onCameraLost(() => {
+  if (currentScreen === 'camera') openCamera(pendingShots)
+})
+
+// kamera dipasang lagi: coba otomatis, tanpa menunggu tombol "Coba lagi"
+onCamerasChanged(() => {
+  checkCamera()
+  if (currentScreen === 'camera' && !$('camera-error').hidden) openCamera(pendingShots)
+})
+
+let cameraMissing = null // nama kamera pilihan operator yang tidak terpasang
+
+async function checkCamera() {
+  const missing = await missingCamera()
+  if (missing === cameraMissing) return
+  cameraMissing = missing
+  renderStatus(getUploadState())
+  sendHeartbeat()
+}
+
 async function shoot(indices, myFlow) {
   $('camera-actions').hidden = true
   const total = session.photos.length
 
   for (let n = 0; n < indices.length; n++) {
     const index = indices[n]
+    pendingShots = indices.slice(n)
+    video.style.setProperty('--shot', slotAspect(index))
     if (indices.length > 1 || total === 1) $('shot-progress').textContent = `Foto ${index + 1} dari ${total}`
 
     await bigCountdown(CONFIG.COUNTDOWN_SECONDS, myFlow)
     if (myFlow !== flowId) return
 
     try {
-      session.photos[index] = capturePhoto(video, CONFIG.PHOTO_MAX_SIZE, CONFIG.PHOTO_QUALITY)
+      session.photos[index] = capturePhoto(video, CONFIG.PHOTO_MAX_SIZE, CONFIG.PHOTO_QUALITY, slotAspect(index))
     } catch (err) {
       // kamera terputus di tengah sesi: foto yang sudah diambil tetap disimpan
       return showCameraError(err, indices.slice(n))
@@ -385,6 +422,7 @@ async function openReview() {
     const img = document.createElement('img')
     img.src = src
     img.alt = `Foto ${i + 1}`
+    img.style.aspectRatio = Math.max(slotAspect(i), 0.75)
 
     const num = document.createElement('span')
     num.className = 'num'
@@ -549,6 +587,9 @@ function renderStatus(state) {
   } else if (state.pending && state.lastError) {
     chip.classList.add('is-warn')
     chip.textContent = `${state.pending} sesi menunggu upload · server belum terjangkau`
+  } else if (cameraMissing) {
+    chip.classList.add('is-warn')
+    chip.textContent = `Kamera "${cameraMissing}" tidak terhubung · memakai kamera lain`
   } else {
     chip.hidden = true
   }
@@ -569,7 +610,8 @@ async function sendHeartbeat() {
         online: navigator.onLine,
         pendingUploads: state.pending,
         failedUploads: state.failed,
-        lastError: state.lastError
+        lastError: state.lastError,
+        cameraMissing
       }
     }, { timeoutMs: 20000 })
     config = beat.config || {}
@@ -586,14 +628,14 @@ function renderPrintNote() {
 }
 
 /* =========================
-   PENGATURAN (tekan lama 2 detik pada judul halaman awal)
+   PENGATURAN (tekan lama 5 detik pada judul halaman awal)
 ========================= */
 
 function setupSettings() {
   const dialog = $('settings')
   let pressTimer = null
 
-  const start = () => { pressTimer = setTimeout(openSettings, 2000) }
+  const start = () => { pressTimer = setTimeout(openSettings, 5000) }
   const cancel = () => clearTimeout(pressTimer)
   const brand = $('home-brand')
   brand.addEventListener('pointerdown', start)
@@ -604,11 +646,58 @@ function setupSettings() {
     const device = getDevice()
     const state = getUploadState()
     $('set-device').textContent = device ? device.name : '–'
+    const camera = getCameraChoice()
+    $('set-camera').textContent = camera ? camera.label + (cameraMissing ? ' (tidak terhubung)' : '') : 'Otomatis'
     $('set-pending').textContent = `${state.pending} sesi`
     $('set-failed').textContent = `${state.failed} sesi`
     $('set-error').textContent = state.lastError || (navigator.onLine ? 'Normal' : 'Offline')
     dialog.showModal()
   }
+
+  const preview = $('camera-preview')
+  const select = $('camera-select')
+  let cameras = []
+
+  // pick: undefined = pilihan tersimpan, null = otomatis
+  async function showPreview(pick) {
+    const info = $('camera-picker-info')
+    info.textContent = 'Menyalakan kamera…'
+    try {
+      await startCamera(preview, pick)
+      cameras = await listCameras() // nama kamera baru terbaca setelah diberi izin
+      const active = cameras.find(c => c.deviceId === currentDeviceId())
+      info.textContent = `${active ? active.label : 'Kamera'} · ${preview.videoWidth}×${preview.videoHeight}`
+    } catch (err) {
+      if (dialog.open && err.message !== 'Permintaan kamera dibatalkan') info.textContent = cameraErrorMessage(err)
+    }
+  }
+
+  async function openPicker() {
+    $('camera-picker').hidden = false
+    $('set-choose-camera').hidden = true
+    await showPreview()
+    if (!dialog.open) return
+    const choice = getCameraChoice()
+    select.replaceChildren(new Option('Otomatis (kamera depan atau bawaan)', ''), ...cameras.map(c => new Option(c.label, c.deviceId)))
+    const saved = choice && (cameras.find(c => c.deviceId === choice.deviceId) || cameras.find(c => c.label === choice.label))
+    select.value = saved ? saved.deviceId : ''
+  }
+
+  const picked = () => cameras.find(c => c.deviceId === select.value) || null
+
+  $('set-choose-camera').addEventListener('click', openPicker)
+  onCamerasChanged(() => { if (dialog.open && !$('camera-picker').hidden) openPicker() })
+  select.addEventListener('change', () => showPreview(picked()))
+  $('camera-save').addEventListener('click', () => {
+    setCameraChoice(picked())
+    checkCamera()
+    dialog.close()
+  })
+  dialog.addEventListener('close', () => {
+    if (!$('camera-picker').hidden) stopCamera(preview)
+    $('camera-picker').hidden = true
+    $('set-choose-camera').hidden = false
+  })
 
   $('set-close').addEventListener('click', () => dialog.close())
   $('set-retry').addEventListener('click', () => { retryFailed(); dialog.close() })

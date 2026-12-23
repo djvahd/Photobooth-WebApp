@@ -31,19 +31,51 @@ store.props.ADMIN_PASSWORD = DEV_PASSWORD
 
 let chaos = {}
 
+// Kamera tiruan. Cabut/pasang dari konsol: __camera.unplug('webcam'), __camera.plug('webcam')
 const FAKE_CAMERA = `<script>
 if (!new URLSearchParams(location.search).has('cam')) {
-  const getUserMedia = async () => {
-    const c = document.createElement('canvas'); c.width = 1280; c.height = 720
-    const g = c.getContext('2d'); let n = 0
-    const draw = () => {
-      g.fillStyle = 'hsl(' + (n * 7 % 360) + ' 60% 55%)'; g.fillRect(0, 0, 1280, 720)
-      g.fillStyle = '#fff'; g.font = '700 160px sans-serif'; g.fillText('TES ' + n++, 380, 410)
-    }
-    draw(); setInterval(draw, 200)
-    return c.captureStream(10)
+  const all = {
+    webcam: ['Webcam USB', 1280, 720], tegak: ['Kamera HP tegak', 720, 1280], dslr: ['Capture card HDMI', 1920, 1080]
   }
-  Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true })
+  const out = new Set(JSON.parse(sessionStorage.getItem('fakeUnplugged') || '[]'))
+  const live = []
+  const plugged = () => Object.keys(all).filter(id => !out.has(id))
+  const fail = name => { throw new DOMException(name, name) }
+  const mediaDevices = Object.assign(new EventTarget(), {
+    enumerateDevices: async () => plugged().map(id => ({ kind: 'videoinput', deviceId: id, label: all[id][0] })),
+    async getUserMedia({ video }) {
+      const id = video.deviceId ? video.deviceId.exact : plugged()[0]
+      if (!plugged().includes(id)) fail(video.deviceId ? 'OverconstrainedError' : 'NotFoundError')
+      const [, w, h] = all[id]
+      const c = document.createElement('canvas'); c.width = w; c.height = h
+      const g = c.getContext('2d'); let n = 0
+      const draw = () => {
+        g.fillStyle = 'hsl(' + (n * 7 % 360) + ' 60% 55%)'; g.fillRect(0, 0, w, h)
+        g.strokeStyle = '#fff'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8)
+        g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 120px sans-serif'; g.fillText('TES ' + n++, w / 2, h / 2)
+        g.font = '40px sans-serif'; g.fillText(id, w / 2, h / 2 + 80)
+      }
+      draw(); setInterval(draw, 200)
+      const stream = c.captureStream(10)
+      const track = stream.getVideoTracks()[0]
+      track.getSettings = () => ({ deviceId: id })
+      live.push([id, track])
+      return stream
+    }
+  })
+  const change = () => {
+    sessionStorage.setItem('fakeUnplugged', JSON.stringify([...out]))
+    mediaDevices.dispatchEvent(new Event('devicechange'))
+  }
+  window.__camera = {
+    unplug(id) {
+      out.add(id)
+      live.filter(l => l[0] === id && l[1].readyState === 'live').forEach(l => { l[1].stop(); l[1].dispatchEvent(new Event('ended')) })
+      change()
+    },
+    plug(id) { out.delete(id); change() }
+  }
+  Object.defineProperty(navigator, 'mediaDevices', { value: mediaDevices, configurable: true })
 }
 </script>`
 
