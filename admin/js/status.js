@@ -99,7 +99,7 @@ function render(bar, banner, status) {
     alerts.push({ key: 'camera-' + k.id, text: `Kamera "${k.info.cameraMissing}" di kiosk "${k.name}" tidak terhubung. Kiosk memakai kamera lain.` })
   })
   s.kiosks.filter(k => k.online && k.info.storageLow).forEach(k => {
-    alerts.push({ key: 'storage-' + k.id, text: `Penyimpanan kiosk "${k.name}" hampir penuh, foto berikutnya bisa gagal disimpan. Sambungkan internet supaya antreannya terkirim, atau kosongkan ruang di perangkat itu.` })
+    alerts.push({ key: 'storage-' + k.id, text: `Penyimpanan kiosk "${k.name}" hampir penuh, foto berikutnya bisa gagal disimpan. Kosongkan ruang di perangkat itu.` })
   })
   if (status.themeFramesMissing) alerts.push({ key: 'theme-frames', text: 'Semua frame pilihan tema aktif sudah dihapus atau dinonaktifkan. Kiosk memakai frame aktif lain — atur di menu Tema acara.' })
   if (s.failedUploads) alerts.push({ key: 'upload-failed', text: `${s.failedUploads} sesi gagal diupload dari kiosk — cek menu Perangkat.` })

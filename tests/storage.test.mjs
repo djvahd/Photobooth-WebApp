@@ -10,10 +10,13 @@ const stores = { outbox: new Map(), kv: new Map() }
 const broken = new Set()
 let room = Infinity // byte
 let writes = 0
+let connection = null
+let opened = 0
 globalThis.indexedDB = {
   open() {
+    opened++
     const req = {}
-    const db = {
+    const db = connection = {
       transaction() {
         const tx = {
           objectStore: name => ({
@@ -66,6 +69,10 @@ later()
 check('browser tanpa laporan kuota tetap diperiksa', await checkStorage() === false)
 markStorageLow()
 check('foto gagal disimpan → peringatan langsung, lalu diperiksa ulang', storageLow() === true && await checkStorage() === false)
+
+connection.onclose()
+later()
+check('koneksi ditutup paksa browser → dibuka lagi', await checkStorage() === false && opened === 2)
 
 /* ---------- 2. salin foto ke ZIP ---------- */
 const { exportOutbox } = await import('../kiosk/js/export.js')

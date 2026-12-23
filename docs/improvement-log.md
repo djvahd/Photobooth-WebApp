@@ -77,11 +77,26 @@ Temuan keamanan yang masih terbuka tidak ditulis di sini karena repo ini publik.
 | 49 | Font Google yang tidak menjawab membuat layar kosong terus; sekarang tampil dalam 124 ms. Buka kiosk lokal 196 → 108 ms, jaringan 150 ms 1236 → 1160 ms. Simpan sampai QR 30 ms, tidak diubah | Chrome headless |
 | 50 | Pemeriksaan bagian yang berubah: satu sesi yang gagal membuat semua tamu melihat "belum terkirim", editor frame bisa kosong setelah login ulang, daftar frame lama bisa menimpa yang baru | `tests/uploader.test.mjs`, browser |
 
+## Round 51-60 (selesai 2026-12-23)
+
+| Round | Masalah | Bukti |
+|---|---|---|
+| 51 | Kiosk tidak terbuka saat internet mati total. Sekarang satu salinan utuh disimpan di perangkat; versi baru dipakai saat halaman dibuka lagi. Waktu buka saat online tetap sama (jaringan 150 ms: 1012 dan 1028 ms) | `tests/offline.test.mjs`, Chrome headless dengan server mati |
+| 52 | Penyimpanan hampir penuh baru ketahuan saat foto gagal disimpan. Chrome melaporkan kuota tetap 10 GB walau ruangnya habis, jadi kiosk juga mencoba menulis 50 MB di layar awal | `tests/storage.test.mjs`, Chrome headless dengan kuota dibatasi |
+| 53 | Foto sesi yang terus gagal terkirim tidak bisa diambil dari kiosk; sekarang disalin ke satu file ZIP, antrean tidak berubah | `tests/storage.test.mjs`, ZIP dibuka dengan program lain |
+| 54 | Mencoba lagi upload yang gagal harus mendatangi kiosk | `tests/gas.test.js`, `tests/uploader.test.mjs` |
+| 55 | Editor setelah login ulang dan peringatan frame tema aktif belum punya tes otomatis | `tests/admin.test.mjs`, juga dicek gagal saat fiturnya dirusak |
+| 56 | Beban 500 sesi: `getStatus` 10.033 → 1.021 sel per panggilan. Heartbeat 8, `uploadFile` 1.028-1.528, `getDownload` 514 lalu 0 (cache): sudah hemat, tidak diubah | `tests/load.test.js` |
+| 57 | File yatim di Drive tidak terlihat; fungsi `laporanFileYatim` membuat daftarnya tanpa menghapus | `tests/gas.test.js` |
+| 58 | Belum ada panduan uji perangkat asli | `docs/uji-perangkat.md` |
+| 59 | Simpanan admin kedua menimpa frame atau tema tanpa peringatan | `tests/gas.test.js`, `tests/admin.test.mjs` |
+| 60 | Pemeriksaan bagian yang berubah: "Timpa" bisa memasang kotak foto ke PNG milik admin lain, koneksi IndexedDB yang ditutup browser tidak dibuka lagi, chip penyimpanan terlambat, layar QR sesi yang gagal menulis "sedang diunggah" | semua berkas tes, browser |
+
 Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 
 ## Antrean berikutnya
-1. Memuat ulang halaman kiosk saat internet mati total: halamannya tidak terbuka karena belum disimpan untuk offline. Foto di perangkat tetap aman.
-2. Kecil: file yatim di Drive.
+1. Uji perangkat asli dengan `docs/uji-perangkat.md`.
+2. Setelah backend dirilis: jalankan `laporanFileYatim` dan tentukan apa yang boleh dibuang.
 
 ## Keputusan
 Pemilik (2026-12-22):
@@ -98,7 +113,10 @@ Dipilih saat pengerjaan round 21-30:
 - Mengganti filter atau menghias mengulang hitung mundur review. Layar hias menutup sendiri setelah 60 detik tanpa sentuhan, lalu foto tersimpan seperti biasa.
 - Gaya memakai font bawaan perangkat dan bingkai yang digambar kode, jadi tidak ada aset berlisensi. Bentuk hurufnya bisa sedikit berbeda antar perangkat.
 - Ikon memakai Phosphor Light (MIT) di `shared/icons.svg`, ditanam sekali di halaman oleh `shared/icon.js` supaya tetap tampil saat offline. Iconly tidak dipakai karena berkasnya tidak boleh dibagikan ulang, sedangkan repo ini publik.
+- Kiosk tidak memuat ulang dirinya saat ada versi baru; versi itu dipakai saat halaman dibuka lagi. Memuat ulang sendiri akan keluar dari layar penuh dan bisa mengganti versi di tengah acara.
+- Alamat `/` tidak terbuka saat offline, hanya `/kiosk/`.
+- Menimpa perubahan admin lain tetap boleh setelah peringatan. Admin versi lama tidak mengirim versinya, jadi tidak diperingatkan.
 - Pemeriksaan terakhir sebelum mencetak gagal karena internet putus: tetap dicetak.
 
 ## Belum teruji
-Kamera dan printer asli, fitur round 21-40 di Google Apps Script dan Drive asli (termasuk logo transparan), Safari/iPhone, layar sentuh asli, kamera yang dipasang miring (tidak ada rotasi), dua laptop sebagai stasiun cetak.
+Kamera dan printer asli, disk yang benar-benar penuh, mode offline di Safari/iPad, `laporanFileYatim` di Drive asli, fitur round 21-40 di Google Apps Script dan Drive asli (termasuk logo transparan), Safari/iPhone, layar sentuh asli, kamera yang dipasang miring (tidak ada rotasi), dua laptop sebagai stasiun cetak.

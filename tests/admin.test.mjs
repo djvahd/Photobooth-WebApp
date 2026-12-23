@@ -91,7 +91,9 @@ store.props.ADMIN_PASSWORD = 'tes'
 const otherToken = call('adminLogin', { password: 'tes' }).data.adminToken
 const other = (action, data) => { const r = call(action, Object.assign({ adminToken: otherToken }, data)); if (!r.ok) throw new Error(r.error.message); return r.data } // admin kedua
 const chunk = (type, size) => Buffer.concat([Buffer.from([0, 0, 0, size]), Buffer.from(type), Buffer.alloc(size + 4)])
-const png = 'data:image/png;base64,' + Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', 13), chunk('IEND', 0)]).toString('base64')
+const pngOf = size => 'data:image/png;base64,' + Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', 13), chunk('IDAT', size), chunk('IEND', 0)]).toString('base64')
+const png = pngOf(10)
+const otherPng = pngOf(20)
 const config = { width: 500, height: 500, slots: [{ x: 0, y: 0, w: 500, h: 500 }] }
 const colors = { accent: '#111111', bg: '#ffffff' }
 const frame = (name, sortOrder) => other('saveTemplate', { name, sortOrder, config, frameData: png })
@@ -100,6 +102,10 @@ const two = frame('Dua', 2)
 frame('Tiga', 3)
 const theme = other('saveTheme', { name: 'Wisuda', colors, templateIds: [one.id, two.id] })
 other('activateTheme', { themeId: theme.id })
+const stored = id => { // isi PNG yang tersimpan di Drive tiruan
+  const file = [...store.files.values()].filter(f => f.name === `${id}.png` && !f.trashed).at(-1)
+  return 'data:image/png;base64,' + Buffer.from(file.bytes.map(b => (b + 256) % 256)).toString('base64')
+}
 const saved = id => other('listTemplates').find(t => t.id === id)
 
 /* ---------- alat bantu layar ---------- */
@@ -165,7 +171,7 @@ check('editor tanpa perubahan tidak dibuka lagi', !top() && await until(() => ca
 /* ---------- 3. dua admin mengubah frame atau tema yang sama ---------- */
 await openEditor('Satu diubah')
 type(nameInput('mis. Strip'), 'Versi saya')
-other('saveTemplate', { id: one.id, name: 'Versi admin lain', config })
+other('saveTemplate', { id: one.id, name: 'Versi admin lain', config, frameData: otherPng })
 await press(top(), 'Simpan frame')
 check('frame sudah diubah admin lain → ditanya, belum tertimpa', await until(() => dialogs().length === 2) && top().textContent.includes('sudah diubah sejak kamu membukanya') && saved(one.id).name === 'Versi admin lain')
 await press(top(), 'Tidak jadi')
@@ -173,7 +179,7 @@ check('tidak jadi → editor tetap terbuka dengan perubahannya', await until(() 
 await press(top(), 'Simpan frame')
 await until(() => dialogs().length === 2)
 await press(top(), 'Timpa')
-check('timpa → tersimpan', await until(() => saved(one.id).name === 'Versi saya') && await until(() => !top() && card('Versi saya')))
+check('timpa → tersimpan, gambar tidak tercampur milik admin lain', await until(() => saved(one.id).name === 'Versi saya') && stored(one.id) === png && await until(() => !top() && card('Versi saya')))
 
 other('saveTemplate', { id: one.id, name: 'Diubah lagi', config })
 await press(card('Versi saya'), 'Nonaktifkan')

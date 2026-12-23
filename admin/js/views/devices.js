@@ -85,7 +85,7 @@ export function mount(root) {
   async function retry(device) {
     try {
       await adminApi('retryUploads', { deviceId: device.id })
-      toast(device.online ? 'Permintaan terkirim. Kiosk mencoba lagi dalam satu menit.' : 'Permintaan disimpan. Kiosk mencoba lagi begitu online.', 'ok')
+      toast(device.online ? 'Permintaan terkirim. Kiosk mencoba lagi dalam satu menit.' : 'Permintaan disimpan. Kiosk mencoba lagi kalau online dalam 6 jam ke depan.', 'ok')
     } catch (err) {
       toast(err.code === 'unknown_action' ? 'Perlu backend versi baru. Untuk sekarang, tekan "Coba upload lagi" di pengaturan kiosk.' : err.message, 'bad')
     }

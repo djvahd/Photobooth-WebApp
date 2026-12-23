@@ -369,8 +369,9 @@ function openThemeEditor(theme, onSaved) {
         // frame yang sudah dihapus tidak ikut disimpan lagi
         templateIds: templates ? state.templateIds.filter(id => templates.some(t => t.id === id)) : state.templateIds,
         options: state.options,
-        logoData: state.newLogo || undefined,
-        removeLogo: state.removeLogo || undefined,
+        // menimpa: logonya juga dikembalikan ke yang tampil di editor ini
+        logoData: state.newLogo || (check ? undefined : logo || undefined),
+        removeLogo: state.removeLogo || (!check && !(theme && theme.logoId)) || undefined,
         baseVersion: check && theme ? theme.version : undefined
       }, { timeoutMs: 120000 }))
       if (!result) return enable()

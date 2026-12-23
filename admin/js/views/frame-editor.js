@@ -268,7 +268,8 @@ export function openEditor(template, frameSrc, onSaved, offWarning) {
         active: state.active,
         sortOrder: state.sortOrder,
         config: state.config,
-        frameData: state.newFrameData || undefined,
+        // menimpa: gambar ikut dikirim, supaya kotak foto ini tidak terpasang di PNG milik admin lain
+        frameData: state.newFrameData || (check ? undefined : state.frameSrc),
         baseVersion: check && template ? template.version : undefined
       }, { timeoutMs: 180000 }))
       if (!result) return resetSave()

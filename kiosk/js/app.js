@@ -712,6 +712,7 @@ async function finishSession(saved) {
     // penyimpanan perangkat penuh/bermasalah: jangan tampilkan QR untuk foto yang belum tersimpan
     console.error('Sesi gagal disimpan:', err)
     markStorageLow()
+    renderStatus(getUploadState())
     sendHeartbeat()
     reviewError('Foto belum tersimpan karena penyimpanan perangkat bermasalah. Coba lagi, atau panggil petugas.')
     startReviewTimer()
@@ -788,10 +789,12 @@ function randomToken() {
 async function renderDoneNote(state) {
   if (!session) return
   const { sessionId } = session
-  const waiting = (await outbox.list()).some(i => i.sessionId === sessionId)
+  const waiting = (await outbox.list()).find(i => i.sessionId === sessionId)
   if (!session || session.sessionId !== sessionId) return
   $('done-note').textContent = !waiting
     ? 'Fotomu sudah terkirim dan bisa langsung dibuka.'
+    : waiting.failed
+      ? 'Fotomu belum terkirim dan perlu dibantu petugas. Fotomu aman di kiosk ini dan muncul di link itu setelah terkirim. Simpan link-nya dulu ya.'
     : !navigator.onLine || state.lastError
       ? 'Koneksi di sini sedang bermasalah, jadi fotomu belum terkirim. Fotomu aman di kiosk ini dan muncul di link itu setelah terkirim. Simpan link-nya dulu ya.'
       : 'Foto sedang diunggah. Kalau belum muncul, buka lagi link-nya beberapa saat kemudian.'
@@ -890,10 +893,10 @@ function setupSettings() {
     $('set-camera').textContent = camera ? camera.label + (cameraMissing ? ' (tidak terhubung)' : '') : 'Otomatis'
     $('set-pending').textContent = `${state.pending} sesi`
     $('set-failed').textContent = `${state.failed} sesi`
-    $('set-storage').textContent = storageLow() ? 'Hampir penuh. Sambungkan internet supaya foto terkirim, atau kosongkan ruang di perangkat ini.' : 'Cukup'
+    $('set-storage').textContent = storageLow() ? 'Hampir penuh. Kosongkan ruang di perangkat ini.' : 'Cukup'
     $('set-export').hidden = !(state.pending + state.failed)
     $('set-export-info').hidden = true
-    $('set-error').textContent = state.lastError || (navigator.onLine ? 'Normal' : 'Offline')
+    $('set-error').textContent = state.lastError || (!navigator.onLine ? 'Offline' : state.failed ? 'Ada sesi yang gagal terkirim' : 'Normal')
     dialog.showModal()
   }
 
@@ -956,7 +959,7 @@ function setupSettings() {
         link.click()
         setTimeout(() => URL.revokeObjectURL(link.href), 10 * 60 * 1000) // unduhan besar butuh waktu
       }
-      info.textContent = (blob ? `${sessions} sesi disalin ke file ZIP di folder unduhan. Antrean tidak berubah.` : 'Tidak ada foto yang bisa disalin.') +
+      info.textContent = (blob ? `${sessions} sesi disalin ke file ZIP di folder unduhan. Antrean tidak berubah. Hapus file itu dari perangkat ini setelah dipindahkan, karena berisi foto tamu.` : 'Tidak ada foto yang bisa disalin.') +
         (unreadable ? ` ${unreadable} sesi tidak bisa dibaca.` : '')
     } catch (err) {
       console.error('Foto gagal disalin:', err)
