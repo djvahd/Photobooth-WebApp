@@ -82,23 +82,24 @@ export function mount(root) {
 
   let request = 0 // hanya jawaban permintaan terakhir yang dipakai; pencarian lama bisa dijawab belakangan
   let loading = false
+  let partial = false // saringan hanya memeriksa sebagian sesi (batas server, atau backend lama)
 
   async function load(reset) {
+    if (!reset && loading) return // daftar baru sedang ditunggu; halaman berikutnya menyusul setelah itu
     const mine = ++request
     loading = true
+    // nama kiosk hanya pelengkap: menyusul belakangan, dan kalau gagal ID-nya yang tampil
+    if (reset) loadDeviceNames().then(() => { if (stuckOnly && !loading) render() }).catch(() => {})
     try {
-      const [result] = await Promise.all([
-        adminApi('listSessions', stuckOnly
-          ? { query, status: 'uploading', limit: STUCK_LIMIT }
-          : { query, limit: PAGE_SIZE, offset: reset ? 0 : items.length }),
-        // nama kiosk hanya pelengkap: kalau gagal dimuat, ID-nya yang tampil
-        reset ? loadDeviceNames().catch(() => {}) : null
-      ])
+      const result = await adminApi('listSessions', stuckOnly
+        ? { query, status: 'uploading', limit: STUCK_LIMIT }
+        : { query, limit: PAGE_SIZE, offset: reset ? 0 : items.length })
       if (mine !== request) return
       // sesi baru menggeser urutan di server, jadi halaman berikutnya bisa berisi sesi yang sudah tampil
       const shown = new Set(reset ? [] : items.map(s => s.id))
       items = (reset ? [] : items).concat(result.items.filter(s => !shown.has(s.id)))
       total = result.total
+      partial = stuckOnly && result.total > result.items.length
       if (stuckOnly) {
         items = items.filter(s => s.status === 'uploading') // backend lama mengabaikan status
         total = items.length
@@ -113,10 +114,10 @@ export function mount(root) {
   }
 
   function render() {
-    count.textContent = `${total} sesi`
+    count.textContent = `${total} sesi${partial ? ` · hanya ${STUCK_LIMIT} sesi terbaru yang diperiksa` : ''}`
     more.hidden = items.length >= total
     if (!items.length) {
-      grid.replaceChildren(emptyState(query ? 'Tidak ada sesi yang cocok.' : stuckOnly ? 'Semua sesi sudah lengkap.' : 'Belum ada sesi foto.'))
+      grid.replaceChildren(emptyState(query ? 'Tidak ada sesi yang cocok.' : stuckOnly ? (partial ? 'Tidak ada yang tertahan di antara sesi terbaru.' : 'Semua sesi sudah lengkap.') : 'Belum ada sesi foto.'))
       return
     }
     grid.replaceChildren(...items.map(card))

@@ -245,6 +245,16 @@ await until(() => sessionCards().length > 24)
 const ids = sessionCards().map(t => t.match(/^(?:Belum ada foto)?(sesi-[a-z]+(?:-[a-z]+)*(?:-\d\d)?)/)[1])
 check('sesi baru masuk saat memuat halaman berikutnya → tidak ada kartu ganda', new Set(ids).size === ids.length, `${ids.length} kartu, ${new Set(ids).size} sesi`)
 
+content.all(n => n.tag === 'button' && n.textContent.trim() === 'Muat ulang')[0].click()
+await until(() => sessionCards().length === 24)
+slowQuery = 'tertahan'
+type(search, 'tertahan')
+await sleep(370)
+button(content, 'Muat lebih banyak').click() // pencariannya belum dijawab
+await sleep(700)
+check('memuat halaman berikutnya tidak membatalkan pencarian yang ditunggu', sessionCards().length === 1 && sessionCards()[0].includes('sesi-tertahan'), `${sessionCards().length} kartu`)
+slowQuery = ''
+
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))
 console.log(`\n${results.length - fails.length}/${results.length} lolos (admin)`)

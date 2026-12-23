@@ -638,7 +638,8 @@ $('decor-btn').addEventListener('click', async () => {
   clearTimers()
   $('screen-review').inert = true
   try {
-    const { final: base } = await composeFinal(Object.assign({}, session, { decor: [] }))
+    const { final: base, notMerged } = await composeFinal(Object.assign({}, session, { decor: [] }))
+    if (notMerged) throw new Error('Foto gagal digabung') // hiasan akan salah letak di atas foto mentah
     // disimpan tiap perubahan, supaya refresh di tengah menghias tidak menghilangkannya
     const save = items => {
       if (myFlow !== flowId) return
