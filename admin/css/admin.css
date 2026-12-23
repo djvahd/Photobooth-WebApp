@@ -1022,6 +1022,32 @@ body.printer-off .print-only { display: none !important; }
   .editor-canvas { height: 55vh; }
 }
 
+/* Sesi foto di HP: status 2×2, pencarian dan tombol dua baris, supaya kartu pertama langsung terlihat */
+@media (max-width: 640px) {
+  .status-bar { display: grid; grid-template-columns: 1fr 1fr; padding-top: 8px; padding-bottom: 8px; }
+  .status-bar .chip { min-height: 36px; padding: 4px 10px; font-size: 0.8rem; }
+
+  .alert-banner { margin-top: 8px; padding: 8px 12px; }
+  .content { padding-top: 16px; }
+
+  .session-head { gap: 10px; }
+  .session-head > div:first-child { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .session-head h1 { margin: 0; font-size: 1.5rem; }
+
+  .session-head .view-tools {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 48px;
+    gap: 8px;
+  }
+
+  .session-head .view-tools > * { width: 100%; height: 44px; padding: 0 8px; font-size: 0.875rem; }
+  .session-head .input { grid-column: 1 / 3; padding: 0 14px; font-size: 1rem; } /* di bawah 16px iPhone memperbesar halaman */
+  .session-head .view-tools > :last-child { grid-area: 1 / 3; }
+  .session-head .view-tools > :last-child span { display: none; }
+  .session-head .view-tools > :nth-child(3) { grid-column: 2 / 4; }
+}
+
 /* antrean cetak di HP: satu job = satu kartu, tidak perlu digeser ke samping */
 @media (max-width: 640px) {
   .jobs,
