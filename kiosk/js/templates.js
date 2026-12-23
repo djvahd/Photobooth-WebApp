@@ -3,6 +3,7 @@
 // sekali, kiosk memakai frame bawaan (assets/frame.png).
 import { kioskApi } from './device.js'
 import { kv } from './db.js'
+import { styleTemplate, drawStyleFrame } from './styles.js'
 
 export const BUILTIN_TEMPLATE = {
   id: '',
@@ -33,10 +34,13 @@ export async function fetchTemplates() {
   return list.length ? list : [BUILTIN_TEMPLATE]
 }
 
-// frame pilihan tema; kalau tidak ada yang bisa dipakai, semua frame aktif (admin diberi peringatan)
+// frame dan gaya pilihan tema; kalau tidak ada yang bisa dipakai, semua frame aktif (admin diberi peringatan)
 export function themeTemplates(list, theme) {
   const ids = (theme && theme.templateIds) || []
+  const styles = (theme && theme.options && theme.options.styles) || []
+  const event = styles.length && { name: theme.name, tagline: theme.tagline, date: new Date().toISOString(), accent: theme.colors.accent }
   const chosen = list.filter(t => ids.includes(t.id))
+    .concat(styles.map(id => styleTemplate(id, event)).filter(Boolean))
   return chosen.length ? chosen : list
 }
 
@@ -53,6 +57,7 @@ export async function loadTemplates() {
 // gambar frame sebagai data URL (aman dipakai di canvas)
 export async function getFrameSrc(template) {
   if (template.builtin) return template.frameUrl
+  if (template.style) return drawStyleFrame(template)
   if (!template.hasFrame) return null
 
   const key = 'frame:' + template.id
