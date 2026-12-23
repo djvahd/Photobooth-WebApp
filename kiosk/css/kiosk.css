@@ -776,6 +776,11 @@ canvas.camera-view {
   gap: 16px;
 }
 
+.pin-field,
+.pin-actions {
+  margin: 16px 0;
+}
+
 .review-export {
   display: grid;
   gap: 8px;

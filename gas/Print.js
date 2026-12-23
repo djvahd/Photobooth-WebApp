@@ -138,7 +138,23 @@ function readSettings_() {
 }
 
 function getSettings_() {
-  return readSettings_()
+  return publicSettings_(readSettings_())
+}
+
+// admin hanya perlu tahu apakah PIN kiosk sudah diatur, bukan isinya
+function publicSettings_(settings) {
+  const out = Object.assign({ kioskPinSet: !!settings.kioskPin }, settings)
+  delete out.kioskPin
+  return out
+}
+
+// PIN sudah diacak di browser admin (shared/pin.js); PIN aslinya tidak pernah sampai ke server. null = hapus PIN
+function kioskPin_(input) {
+  if (!input) return null
+  return {
+    salt: str_(input.salt, 'PIN', { pattern: /^[0-9a-f]{32}$/ }),
+    hash: str_(input.hash, 'PIN', { pattern: /^[0-9a-f]{64}$/ })
+  }
 }
 
 function saveSettings_(body) {
@@ -149,13 +165,14 @@ function saveSettings_(body) {
     const settings = {
       printerEnabled: input.printerEnabled === undefined ? old.printerEnabled : !!input.printerEnabled,
       autoPrint: input.autoPrint === undefined ? old.autoPrint : !!input.autoPrint,
-      autoPrintCopies: int_(input.autoPrintCopies, 'Jumlah cetak otomatis', { min: 1, max: 10, def: old.autoPrintCopies })
+      autoPrintCopies: int_(input.autoPrintCopies, 'Jumlah cetak otomatis', { min: 1, max: 10, def: old.autoPrintCopies }),
+      kioskPin: input.kioskPin === undefined ? old.kioskPin : kioskPin_(input.kioskPin)
     }
     setProp_('SETTINGS', JSON.stringify(settings))
 
     let cancelledJobs = 0
     if (settings.printerEnabled !== old.printerEnabled) cancelledJobs = clearPrintQueue_()
-    return Object.assign({ cancelledJobs }, settings)
+    return publicSettings_(Object.assign({ cancelledJobs }, settings))
   })
 }
 
@@ -180,5 +197,5 @@ function clearPrintQueue_() {
 // yang perlu diketahui kiosk; getSettings tetap khusus admin
 function kioskConfig_() {
   const settings = readSettings_()
-  return { autoPrint: settings.printerEnabled && settings.autoPrint, theme: activeTheme_() }
+  return { autoPrint: settings.printerEnabled && settings.autoPrint, theme: activeTheme_(), pin: settings.kioskPin }
 }
