@@ -132,9 +132,9 @@ Rencana round 73-80 (diminta pemilik 2026-12-24):
 | 74 | Peringatan dan status di admin bisa ditekan dan membuka halaman terkait |
 | 75 | Toolbar Sesi foto lebih ringkas di HP. Sekarang foto pertama baru mulai di 504 dari 812 px |
 | 76 | Panduan "Siapkan acara" di admin: tema, frame, printer, PIN, lalu cek kiosk |
-| 77 | Percobaan AR foto cetak di halaman terpisah, tidak ikut terbit: tamu memindai QR di cetakan, mengarahkan kamera HP ke fotonya, lalu video pendek saat hitung mundur diputar di atas cetakan (pilihan pemilik) |
-| 78 | Ukur percobaan AR: seberapa cepat cetakan dikenali di Android dan iPhone, cahaya redup, ukuran unduhan, waktu mengolah foto, pemutaran video di iPhone, dan beban merekam di kiosk. Tidak layak: hentikan dan catat angkanya |
-| 79 | Selesai lebih dulu (2026-12-24, diminta pemilik): foto satu sesi menjadi GIF yang tampil dan bisa diunduh di halaman tamu. Dirakit di HP tamu, tanpa perubahan backend, jadi sesi lama ikut dapat. Bukti: `tests/gif.test.mjs`, browser |
+| 77 | Live photo: kiosk merekam video pendek saat hitung mundur, dan di halaman unduh tamu memilih Live photo atau Foto biasa. Percobaan di iPhone, Android, dan kiosk dulu sebelum masuk alur tamu. Rekaman yang gagal tidak boleh menahan foto |
+| 78 | Percobaan AR foto cetak dengan video yang sama: tamu memindai QR di cetakan, mengarahkan kamera HP, lalu live photo diputar di atas cetakan. Ukur kecepatan dikenali, cahaya redup, dan ukuran unduhan. Tidak layak: hentikan dan catat angkanya |
+| 79 | Selesai lebih dulu (2026-12-24, diminta pemilik): foto bergantian di kartu sesi admin sekarang berganti bersamaan di semua kartu, dan foto yang gagal dimuat tidak membuat kartu kosong. Bukti: `tests/slideshow.test.mjs`, browser |
 | 80 | Pemeriksaan penuh oleh reviewer dan qa, dan perbaikan dari hasil uji perangkat asli bila sudah ada |
 
 ## Keputusan

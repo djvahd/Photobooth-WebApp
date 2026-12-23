@@ -4,7 +4,6 @@ import { icon } from '../shared/icon.js'
 import { api } from '../shared/api.js'
 import { BRAND } from '../shared/brand.js'
 import { applyTheme, themeLogo } from '../shared/theme.js'
-import { photosToGif } from './gif.js'
 
 const $ = id => document.getElementById(id)
 
@@ -94,28 +93,6 @@ function driveImage(img, url, file, size, onFail) {
   }
 }
 
-// GIF dirakit di HP tamu. Kalau gagal, bagiannya tidak muncul; foto lain tidak terpengaruh.
-let gifUrl = null
-let gifJob = 0
-
-async function showGif(data) {
-  const job = ++gifJob
-  $('gif-section').hidden = true
-  if (data.photos.length < 2) return
-  try {
-    const blob = await photosToGif(data.photos)
-    if (job !== gifJob) return // link sudah berganti selama merakit
-    if (gifUrl) URL.revokeObjectURL(gifUrl)
-    gifUrl = URL.createObjectURL(blob)
-    $('gif-img').src = gifUrl
-    $('gif-download').href = gifUrl
-    $('gif-download').download = 'photobooth.gif'
-    $('gif-section').hidden = false
-  } catch (err) {
-    console.error('GIF gagal dirakit:', err)
-  }
-}
-
 function render(data) {
   const finalImg = $('final-img')
   finalImg.fetchPriority = 'high'
@@ -139,7 +116,6 @@ function render(data) {
     if (finalSettled) return
     finalSettled = true
     startPhotos.forEach(fn => fn())
-    showGif(data)
   }
   finalImg.addEventListener('load', releasePhotos, { once: true })
   finalImg.addEventListener('error', releasePhotos, { once: true })
