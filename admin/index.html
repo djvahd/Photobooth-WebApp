@@ -15,7 +15,8 @@
   <!-- ===== LOGIN ===== -->
   <main id="login-view" class="login" hidden>
     <form id="login-form" class="card login-card">
-      <span class="eyebrow">Photobooth</span>
+      <img id="login-logo" class="login-logo" alt="" hidden>
+      <span id="login-brand" class="eyebrow">Photobooth</span>
       <h1>Masuk admin</h1>
       <div class="field">
         <label for="login-password">Password</label>
@@ -24,22 +25,25 @@
       <p id="login-error" class="error-text" role="alert" hidden></p>
       <button id="login-submit" class="btn btn-primary btn-lg" type="submit">Masuk</button>
     </form>
+    <button id="login-theme-reset" class="btn btn-sm btn-standard" type="button" hidden>Tampilan standar</button>
   </main>
 
   <!-- ===== APLIKASI ===== -->
   <div id="app-view" class="app" hidden>
     <aside class="sidebar">
       <div class="brand">
-        <img class="brand-mark" src="../shared/logo.svg" alt="">
+        <img id="brand-mark" class="brand-mark" src="../shared/logo.svg" alt="">
         <span id="brand-name" class="brand-name">Photobooth</span>
       </div>
       <nav class="nav" aria-label="Menu admin">
         <a href="#/sesi" data-route="sesi">Sesi foto</a>
-        <a href="#/print" data-route="print">Antrean print <span id="nav-print-count" class="nav-count" hidden></span></a>
+        <a href="#/print" data-route="print" class="print-only">Antrean print <span id="nav-print-count" class="nav-count" hidden></span></a>
         <a href="#/perangkat" data-route="perangkat">Perangkat</a>
         <a href="#/frame" data-route="frame">Frame</a>
+        <a href="#/tema" data-route="tema">Tema acara</a>
         <a href="#/pengaturan" data-route="pengaturan">Pengaturan</a>
       </nav>
+      <button id="theme-reset" class="btn btn-sm btn-standard" type="button" hidden>Tampilan standar</button>
     </aside>
 
     <div class="main">

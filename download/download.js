@@ -2,6 +2,7 @@
 // Token ada di bagian "#", jadi tidak terkirim ke server hosting / tidak masuk log.
 import { api } from '../shared/api.js'
 import { BRAND } from '../shared/brand.js'
+import { applyTheme } from '../shared/theme.js'
 
 const $ = id => document.getElementById(id)
 
@@ -47,6 +48,8 @@ async function load(token, startedAt) {
     showError('Terjadi kesalahan', err.message, true)
     return
   }
+
+  if (data.theme) showTheme(data.theme)
 
   if (data.status === 'complete') {
     render(data)
@@ -130,6 +133,23 @@ function setupBranding() {
     $('brand-logo-img').src = BRAND.EVENT_LOGO
     $('brand-logo').hidden = false
   }
+}
+
+// tema saat sesi ini dibuat, bukan tema yang sedang aktif
+let themed = false
+
+function showTheme(theme) {
+  if (themed) return // halaman ini mengecek ulang berkala
+  themed = true
+  try {
+    applyTheme(theme)
+  } catch (err) {
+    return // warna tidak terbaca: tampilan standar, foto tetap tampil
+  }
+  $('event-name').textContent = theme.name
+  document.title = `Fotomu · ${theme.name}`
+  $('brand-logo').hidden = !theme.logo
+  if (theme.logo) driveImage($('brand-logo-img'), theme.logo.small, theme.logo, 400)
 }
 
 function start() {

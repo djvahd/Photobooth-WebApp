@@ -106,6 +106,64 @@ await flush()
 await flush()
 check('status stasiun lain tidak ditimpa', admin.info.stationId === 'laptop-lain' && admin.info.printStation)
 
+/* saklar "Pakai printer" dimatikan dari admin mana pun */
+job = null
+p = await openTab()
+p.startStation()
+await flush()
+p.setPrinterOff(true)
+job = { id: 'j5', status: 'queued', final: { view: 'x' }, updatedAt: new Date().toISOString(), ageMs: 0 }
+await passMinutes(0.5)
+check('printer dimatikan → stasiun tidak mengambil job', job.status === 'queued' && !p.station.enabled && admin.info.printStation === false, job.status)
+job = null
+p.setPrinterOff(false)
+await flush()
+check('printer dinyalakan → stasiun laptop ini jalan lagi', p.station.enabled && admin.info.printStation === true)
+p.stopStation()
+
+/* dua tab di laptop yang sama: tab lain sudah menulis saklarnya duluan */
+job = null
+p = await openTab({ 'pb.admin.printerOff': '1' })
+p.startStation()
+await flush()
+localStorage.setItem('pb.admin.printerOff', '0')
+let notified = 0
+p.onStationChange(() => notified++)
+p.setPrinterOff(false)
+await flush()
+check('tab kedua ikut menyala setelah tab lain mengubah saklar', notified === 1 && p.station.enabled && admin.info.printStation === true)
+p.stopStation()
+
+/* job dibatalkan operator saat gambarnya masih dimuat */
+let prints = 0
+let imageLoaded = () => {}
+const node = tag => ({
+  style: {}, setAttribute() {}, append() {}, remove() {},
+  addEventListener(type, fn) { if (tag === 'img' && type === 'load') imageLoaded = fn },
+  contentDocument: tag === 'iframe' ? { createElement: node, head: { append() {} }, body: { append() {} } } : null,
+  contentWindow: { focus() {}, print() { prints++ } }
+})
+globalThis.document = { createElement: node, body: { append() {} } }
+for (const [label, change, expected] of [
+  ['tetap berlaku → dicetak dan dilaporkan', () => {}, [1, 'done']],
+  ['dibatalkan → tidak dicetak', () => { job.status = 'cancelled' }, [0, 'cancelled']],
+  ['server putus sesaat → tetap dicetak', () => { down = true }, [1, 'printing']]
+]) {
+  prints = 0
+  job = { id: 'j6', status: 'queued', copies: 1, final: { view: 'x' }, updatedAt: new Date().toISOString(), ageMs: 0 }
+  p = await openTab()
+  p.startStation()
+  await flush()
+  await flush()
+  change()
+  imageLoaded()
+  await flush()
+  await flush()
+  down = false
+  check(`gambar selesai dimuat, job ${label}`, prints === expected[0] && job.status === expected[1], `${prints}× ${job.status}`)
+  p.stopStation()
+}
+
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))
 console.log(`\n${results.length - fails.length}/${results.length} lolos (printer)`)

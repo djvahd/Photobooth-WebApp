@@ -78,7 +78,7 @@
       </header>
 
       <div class="camera-stage">
-        <video id="video" autoplay playsinline muted></video>
+        <video id="video" class="camera-view" autoplay playsinline muted></video>
         <div id="countdown" class="countdown" hidden></div>
         <div id="flash" class="flash"></div>
         <div id="camera-error" class="camera-error" hidden>
@@ -121,8 +121,14 @@
 
       <p id="review-error" class="error-text center" role="alert" hidden></p>
       <div class="review-actions">
-        <button id="confirm-btn" class="btn btn-primary btn-xl" type="button">Simpan &amp; lanjut</button>
-        <p class="muted">Otomatis lanjut dalam <b id="review-timer">60</b> detik</p>
+        <div class="review-buttons">
+          <button id="discard-btn" class="btn btn-outline btn-xl" type="button">Batal</button>
+          <button id="confirm-btn" class="btn btn-primary btn-xl" type="button">Simpan</button>
+        </div>
+        <p class="muted center">
+          <span id="review-print-note">Tekan <b>Simpan</b> kalau fotomu mau dicetak.</span>
+          Dalam <b id="review-timer">60</b> detik foto tersimpan sendiri<span id="review-print-warn">, tanpa dicetak</span>.
+        </p>
       </div>
     </section>
 
@@ -139,16 +145,37 @@
     </section>
   </main>
 
-  <!-- ===== PENGATURAN (tekan lama 2 detik pada judul di halaman awal) ===== -->
+  <!-- ===== KONFIRMASI BATAL ===== -->
+  <dialog id="discard-dialog" class="card settings">
+    <h2>Buang semua foto ini?</h2>
+    <p class="muted discard-text">Foto tidak disimpan dan tidak bisa dikembalikan.</p>
+    <div class="settings-actions">
+      <button id="discard-no" class="btn btn-primary btn-lg" type="button">Tidak jadi</button>
+      <button id="discard-yes" class="btn btn-danger btn-lg" type="button">Ya, buang</button>
+    </div>
+  </dialog>
+
+  <!-- ===== PENGATURAN (tekan lama 5 detik pada judul di halaman awal) ===== -->
   <dialog id="settings" class="card settings">
     <h2>Pengaturan kiosk</h2>
     <dl class="settings-list">
       <dt>Perangkat</dt><dd id="set-device">–</dd>
+      <dt>Kamera</dt><dd id="set-camera">–</dd>
       <dt>Antrean upload</dt><dd id="set-pending">–</dd>
       <dt>Gagal upload</dt><dd id="set-failed">–</dd>
       <dt>Status</dt><dd id="set-error">–</dd>
     </dl>
+    <div id="camera-picker" class="camera-picker" hidden>
+      <video id="camera-preview" autoplay playsinline muted></video>
+      <p id="camera-picker-info" class="muted small" role="status"></p>
+      <div class="field">
+        <label for="camera-select">Kamera untuk kiosk ini</label>
+        <select id="camera-select" class="input"></select>
+      </div>
+      <button id="camera-save" class="btn btn-primary" type="button">Pakai kamera ini</button>
+    </div>
     <div class="settings-actions">
+      <button id="set-choose-camera" class="btn btn-outline" type="button">Pilih kamera</button>
       <button id="set-retry" class="btn btn-outline" type="button">Coba upload lagi</button>
       <button id="set-fullscreen" class="btn btn-outline" type="button">Layar penuh</button>
       <button id="set-close" class="btn btn-primary" type="button">Tutup</button>

@@ -4,10 +4,16 @@ import { CONFIG } from './config.js'
 import { api } from '../../shared/api.js'
 import { getDevice, setDevice, clearDevice, kioskApi } from './device.js'
 import { outbox } from './db.js'
+import { saveDraft, clearDraft, readDraft } from './draft.js'
 import { kick, onUploadState, getUploadState, refreshCounts, retryFailed } from './uploader.js'
-import { startCamera, stopCamera, capturePhoto, cameraErrorMessage } from './camera.js'
+import {
+  startCamera, stopCamera, capturePhoto, cameraErrorMessage, listCameras, currentDeviceId,
+  getCameraChoice, setCameraChoice, missingCamera, onCameraLost, onCamerasChanged
+} from './camera.js'
 import { composeImage } from './compose.js'
-import { loadTemplates, getFrameSrc, preloadFrames } from './templates.js'
+import { loadTemplates, fetchTemplates, themeTemplates, getFrameSrc, preloadFrames } from './templates.js'
+import { NO_THEME, cachedTheme, updateTheme, storeTheme, sameTheme } from './theme.js'
+import { applyTheme } from '../../shared/theme.js'
 import qrcode from '../../shared/vendor/qrcode.mjs'
 
 const $ = id => document.getElementById(id)
@@ -31,6 +37,7 @@ function show(name) {
   screenTimers.forEach(t => clearTimeout(t))
   screenTimers = []
   flowId++
+  if ($('discard-dialog').open) $('discard-dialog').close()
   SCREENS.forEach(s => { $('screen-' + s).hidden = s !== name })
   currentScreen = name
   document.body.dataset.screen = name
@@ -92,7 +99,6 @@ $('pair-form').addEventListener('submit', async e => {
     revoked = false
     setDevice(result.deviceToken, result.name)
     retryFailed() // termasuk sesi lama yang ditolak sebelum pairing ulang
-    sendHeartbeat()
     goHome()
   } catch (error) {
     err.textContent = error.message
@@ -119,14 +125,52 @@ function handleUnauthorized() {
    HALAMAN AWAL
 ========================= */
 
-function setupBranding() {
-  $('event-name').textContent = CONFIG.EVENT_NAME
-  $('event-tagline').textContent = CONFIG.EVENT_TAGLINE
-  document.title = CONFIG.EVENT_NAME
-  if (CONFIG.EVENT_LOGO) {
-    $('brand-logo-img').src = CONFIG.EVENT_LOGO
-    $('brand-logo').hidden = false
+let shownTheme = null          // yang sedang tampil
+let latestTheme = NO_THEME     // yang terbaru dari server; baru dipakai di layar awal
+
+function showTheme() {
+  if (shownTheme === latestTheme) return
+  try {
+    applyTheme(latestTheme.theme)
+  } catch (err) {
+    console.error('Tema tidak bisa dipakai:', err)
+    latestTheme = NO_THEME
+    applyTheme(null)
   }
+  shownTheme = latestTheme
+  const { theme, logo } = shownTheme
+
+  const name = theme ? theme.name : CONFIG.EVENT_NAME
+  const logoSrc = theme ? logo : CONFIG.EVENT_LOGO
+  $('event-name').textContent = name
+  $('event-tagline').textContent = theme ? theme.tagline : CONFIG.EVENT_TAGLINE
+  document.title = name
+  $('brand-logo').hidden = !logoSrc
+  if (logoSrc) $('brand-logo-img').src = logoSrc
+}
+
+let themeRequest = 0
+
+async function receiveTheme(theme) {
+  const mine = ++themeRequest
+  const next = await updateTheme(latestTheme, theme)
+  if (next === latestTheme) return
+  if (!sameTheme(next.theme, latestTheme.theme)) {
+    // tema dan frame-nya berganti bersama: kalau daftar frame belum bisa dimuat, tunggu heartbeat berikutnya
+    let list
+    try {
+      list = await fetchTemplates()
+    } catch (err) {
+      return
+    }
+    await preloadFrames(themeTemplates(list, next.theme))
+    if (mine !== themeRequest) return
+    templatesCache = list
+  }
+  if (mine !== themeRequest) return
+  latestTheme = next
+  storeTheme(next)
+  if (currentScreen === 'home') showTheme() // di tengah sesi tamu: goHome yang memasangnya
 }
 
 let templatesCache = null
@@ -135,7 +179,7 @@ let templatesLoading = null // permintaan yang sedang berjalan, dipakai bersama
 function warmTemplates() {
   templatesLoading = loadTemplates().then(list => {
     templatesCache = list
-    preloadFrames(list)
+    preloadFrames(themeTemplates(list, latestTheme.theme))
     return list
   })
   templatesLoading.catch(err => {
@@ -147,12 +191,16 @@ function warmTemplates() {
 function goHome() {
   if (!getDevice()) return showPair()
   stopCamera(video)
+  if (session) clearDraft() // tanpa sesi: cadangan yang gagal dipulihkan tidak ikut terhapus
   session = null
   if (revoked) return handleUnauthorized()
+  showTheme()
   show('home')
 
   // siapkan template di belakang layar supaya layar berikutnya cepat
   warmTemplates()
+  sendHeartbeat()
+  checkCamera()
 }
 
 $('start-btn').addEventListener('click', () => {
@@ -191,6 +239,7 @@ async function openFrames() {
     $('frames-loading').hidden = true
   }
   if (myFlow !== flowId) return
+  list = themeTemplates(list, shownTheme.theme)
 
   // hanya satu frame → langsung ke kamera
   if (list.length === 1) return selectTemplate(list[0])
@@ -232,8 +281,14 @@ async function selectTemplate(template, card) {
   try {
     const frameSrc = await getFrameSrc(template)
     if (myFlow !== flowId) return // tamu sudah kembali ke awal saat frame dimuat
+    const now = new Date()
     session = {
+      // dibuat di awal supaya sesi yang dipulihkan setelah crash tidak tersimpan dua kali
+      sessionId: newSessionId(now),
+      downloadToken: randomToken(),
+      startedAt: now.toISOString(),
       template,
+      theme: shownTheme.theme,
       frameSrc,
       photos: new Array(template.config.slots.length).fill(null),
       final: null
@@ -252,8 +307,18 @@ async function selectTemplate(template, card) {
    KAMERA
 ========================= */
 
+let pendingShots = [] // foto yang belum diambil di layar kamera ini
+
+// kotak foto di frame: menentukan bagian gambar kamera yang dilihat tamu dan yang dipotret
+function slotAspect(index) {
+  const slot = session.template.config.slots[index]
+  return slot.w / slot.h
+}
+
 async function openCamera(indices) {
   show('camera')
+  pendingShots = indices
+  video.style.setProperty('--shot', slotAspect(indices[0]))
   const myFlow = flowId
   const total = session.photos.length
 
@@ -313,23 +378,48 @@ function showCameraError(err, indices) {
   after(CONFIG.IDLE_TIMEOUT_SECONDS * 1000, leaveCamera)
 }
 
+// kamera dicabut saat dipakai: langsung beralih ke kamera lain, foto yang sudah diambil tetap ada
+onCameraLost(() => {
+  if (currentScreen === 'camera' && pendingShots.length) openCamera(pendingShots)
+})
+
+// kamera dipasang lagi: coba otomatis, tanpa menunggu tombol "Coba lagi"
+onCamerasChanged(() => {
+  checkCamera()
+  if (currentScreen === 'camera' && !$('camera-error').hidden) openCamera(pendingShots)
+})
+
+let cameraMissing = null // nama kamera pilihan operator yang tidak terpasang
+
+async function checkCamera() {
+  const missing = await missingCamera()
+  if (missing === cameraMissing) return
+  cameraMissing = missing
+  renderStatus(getUploadState())
+  sendHeartbeat()
+}
+
 async function shoot(indices, myFlow) {
   $('camera-actions').hidden = true
   const total = session.photos.length
 
   for (let n = 0; n < indices.length; n++) {
     const index = indices[n]
+    pendingShots = indices.slice(n)
+    video.style.setProperty('--shot', slotAspect(index))
     if (indices.length > 1 || total === 1) $('shot-progress').textContent = `Foto ${index + 1} dari ${total}`
 
     await bigCountdown(CONFIG.COUNTDOWN_SECONDS, myFlow)
     if (myFlow !== flowId) return
 
     try {
-      session.photos[index] = capturePhoto(video, CONFIG.PHOTO_MAX_SIZE, CONFIG.PHOTO_QUALITY)
+      session.photos[index] = capturePhoto(video, CONFIG.PHOTO_MAX_SIZE, CONFIG.PHOTO_QUALITY, slotAspect(index))
     } catch (err) {
       // kamera terputus di tengah sesi: foto yang sudah diambil tetap disimpan
       return showCameraError(err, indices.slice(n))
     }
+    pendingShots = indices.slice(n + 1) // foto ini sudah aman, jangan diulang kalau kamera lepas sekarang
+    saveDraft(session)
     flash()
     await wait(CONFIG.BETWEEN_SHOTS_MS)
     if (myFlow !== flowId) return
@@ -376,6 +466,7 @@ async function openReview() {
     const img = document.createElement('img')
     img.src = src
     img.alt = `Foto ${i + 1}`
+    img.style.aspectRatio = Math.max(slotAspect(i), 0.75)
 
     const num = document.createElement('span')
     num.className = 'num'
@@ -396,37 +487,40 @@ async function openReview() {
   $('review-final').removeAttribute('src')
   reviewError('')
 
-  const { template, photos, frameSrc } = session
-  const compose = src => composeImage(template, photos, src, { quality: CONFIG.FINAL_QUALITY })
-  let final
+  let result
   try {
-    final = await compose(frameSrc)
-  } catch (err) {
-    console.error('Frame gagal dipasang:', err)
-    // lebih baik foto tanpa frame daripada tamu kehilangan fotonya
-    try {
-      final = await compose(null)
-      if (myFlow === flowId) reviewError('Frame gagal dimuat, jadi foto disimpan tanpa frame.')
-    } catch (error) {
-      if (myFlow !== flowId) return
-      reviewError('Foto gagal diproses. Ulangi salah satu foto, atau panggil petugas.')
-      after(CONFIG.REVIEW_TIMEOUT_SECONDS * 1000, goHome)
-      return
-    }
+    result = await composeFinal(session)
+  } catch (error) {
+    if (myFlow !== flowId) return
+    reviewError('Foto gagal diproses. Ulangi salah satu foto, atau panggil petugas.')
+    after(CONFIG.REVIEW_TIMEOUT_SECONDS * 1000, goHome)
+    return
   }
   if (myFlow !== flowId) return
-  session.final = final
+  session.final = result.final
+  if (result.withoutFrame) reviewError('Frame gagal dimuat, jadi foto disimpan tanpa frame.')
 
   $('review-final').src = session.final
   confirmBtn.disabled = false
-  confirmBtn.onclick = finishSession
+  confirmBtn.onclick = () => finishSession(true)
   startReviewTimer()
+}
+
+async function composeFinal({ template, photos, frameSrc }) {
+  const compose = src => composeImage(template, photos, src, { quality: CONFIG.FINAL_QUALITY })
+  try {
+    return { final: await compose(frameSrc), withoutFrame: false }
+  } catch (err) {
+    console.error('Frame gagal dipasang:', err)
+    // lebih baik foto tanpa frame daripada tamu kehilangan fotonya
+    return { final: await compose(null), withoutFrame: true }
+  }
 }
 
 function startReviewTimer() {
   screenTimers.forEach(t => clearTimeout(t))
   screenTimers = []
-  countdownText($('review-timer'), CONFIG.REVIEW_TIMEOUT_SECONDS, finishSession)
+  countdownText($('review-timer'), CONFIG.REVIEW_TIMEOUT_SECONDS, () => finishSession(false))
 }
 
 function reviewError(text) {
@@ -440,32 +534,18 @@ function reviewError(text) {
 
 let finishing = false
 
-async function finishSession() {
+// saved = tamu menekan Simpan; false = waktu habis: foto disimpan, tapi tidak dicetak otomatis
+async function finishSession(saved) {
   if (finishing || !session || !session.final) return
   finishing = true
+  session.wantsPrint = session.wantsPrint || saved // tetap berlaku kalau penyimpanan harus diulang
   $('confirm-btn').disabled = true
+  $('discard-btn').disabled = true
 
   try {
-    const now = new Date()
-    const item = {
-      sessionId: newSessionId(now),
-      downloadToken: randomToken(),
-      templateId: session.template.builtin ? '' : session.template.id,
-      createdAt: now.toISOString(),
-      photos: session.photos,
-      final: session.final,
-      created: false,
-      uploaded: session.photos.map(() => false),
-      finalUploaded: false,
-      failed: false,
-      lastError: null
-    }
-    await outbox.put(item)
-    refreshCounts().catch(() => {})
-    kick(0)
-
+    await queueSession(session, session.wantsPrint)
     stopCamera(video)
-    showDone(CONFIG.DOWNLOAD_PAGE + '#t=' + item.downloadToken)
+    showDone(CONFIG.DOWNLOAD_PAGE + '#t=' + session.downloadToken)
   } catch (err) {
     // penyimpanan perangkat penuh/bermasalah: jangan tampilkan QR untuk foto yang belum tersimpan
     console.error('Sesi gagal disimpan:', err)
@@ -474,8 +554,39 @@ async function finishSession() {
   } finally {
     finishing = false
     $('confirm-btn').disabled = false
+    $('discard-btn').disabled = false
   }
 }
+
+// pindahkan sesi ke antrean upload; cadangannya baru dihapus setelah itu berhasil
+async function queueSession(s, autoPrint) {
+  await outbox.put({
+    sessionId: s.sessionId,
+    downloadToken: s.downloadToken,
+    templateId: s.template.builtin ? '' : s.template.id,
+    createdAt: s.startedAt,
+    theme: s.theme || null,
+    photos: s.photos,
+    final: s.final,
+    autoPrint,
+    created: false,
+    uploaded: s.photos.map(() => false),
+    finalUploaded: false,
+    failed: false,
+    lastError: null
+  })
+  clearDraft()
+  refreshCounts().catch(() => {})
+  kick(0)
+}
+
+// Batal: sesi dibuang, tidak disimpan. Hitung mundur tetap jalan selama konfirmasi terbuka.
+$('discard-btn').addEventListener('click', () => $('discard-dialog').showModal())
+$('discard-no').addEventListener('click', () => $('discard-dialog').close())
+$('discard-yes').addEventListener('click', () => {
+  $('discard-dialog').close()
+  if (currentScreen === 'review' && !finishing) goHome()
+})
 
 function showDone(url) {
   show('done')
@@ -522,6 +633,9 @@ function renderStatus(state) {
   } else if (state.pending && state.lastError) {
     chip.classList.add('is-warn')
     chip.textContent = `${state.pending} sesi menunggu upload · server belum terjangkau`
+  } else if (cameraMissing) {
+    chip.classList.add('is-warn')
+    chip.textContent = `Kamera "${cameraMissing}" tidak terhubung · memakai kamera lain`
   } else {
     chip.hidden = true
   }
@@ -529,33 +643,48 @@ function renderStatus(state) {
   if (state.unauthorized && getDevice()) handleUnauthorized()
 }
 
+// status dari admin, dibawa balasan heartbeat; backend lama tidak mengirimnya
+const AUTO_PRINT_KEY = 'pb.kiosk.autoPrint' // tetap diketahui setelah refresh saat offline
+let config = { autoPrint: localStorage.getItem(AUTO_PRINT_KEY) === '1' }
+
 async function sendHeartbeat() {
   if (!getDevice()) return
   const state = getUploadState()
   try {
-    await kioskApi('heartbeat', {
+    const beat = await kioskApi('heartbeat', {
       info: {
         screen: currentScreen,
         online: navigator.onLine,
         pendingUploads: state.pending,
         failedUploads: state.failed,
-        lastError: state.lastError
+        lastError: state.lastError,
+        cameraMissing
       }
     }, { timeoutMs: 20000 })
+    config = beat.config || {}
+    localStorage.setItem(AUTO_PRINT_KEY, config.autoPrint ? '1' : '0')
+    renderPrintNote()
+    await receiveTheme(config.theme || null)
   } catch (err) {
     if (err.code === 'unauthorized') handleUnauthorized()
   }
 }
 
+// keterangan cetak hanya tampil kalau cetak otomatis memang menyala
+function renderPrintNote() {
+  $('review-print-note').hidden = !config.autoPrint
+  $('review-print-warn').hidden = !config.autoPrint
+}
+
 /* =========================
-   PENGATURAN (tekan lama 2 detik pada judul halaman awal)
+   PENGATURAN (tekan lama 5 detik pada judul halaman awal)
 ========================= */
 
 function setupSettings() {
   const dialog = $('settings')
   let pressTimer = null
 
-  const start = () => { pressTimer = setTimeout(openSettings, 2000) }
+  const start = () => { pressTimer = setTimeout(openSettings, 5000) }
   const cancel = () => clearTimeout(pressTimer)
   const brand = $('home-brand')
   brand.addEventListener('pointerdown', start)
@@ -566,11 +695,58 @@ function setupSettings() {
     const device = getDevice()
     const state = getUploadState()
     $('set-device').textContent = device ? device.name : '–'
+    const camera = getCameraChoice()
+    $('set-camera').textContent = camera ? camera.label + (cameraMissing ? ' (tidak terhubung)' : '') : 'Otomatis'
     $('set-pending').textContent = `${state.pending} sesi`
     $('set-failed').textContent = `${state.failed} sesi`
     $('set-error').textContent = state.lastError || (navigator.onLine ? 'Normal' : 'Offline')
     dialog.showModal()
   }
+
+  const preview = $('camera-preview')
+  const select = $('camera-select')
+  let cameras = []
+
+  // pick: undefined = pilihan tersimpan, null = otomatis
+  async function showPreview(pick) {
+    const info = $('camera-picker-info')
+    info.textContent = 'Menyalakan kamera…'
+    try {
+      await startCamera(preview, pick)
+      cameras = await listCameras() // nama kamera baru terbaca setelah diberi izin
+      const active = cameras.find(c => c.deviceId === currentDeviceId())
+      info.textContent = `${active ? active.label : 'Kamera'} · ${preview.videoWidth}×${preview.videoHeight}`
+    } catch (err) {
+      if (dialog.open && err.message !== 'Permintaan kamera dibatalkan') info.textContent = cameraErrorMessage(err)
+    }
+  }
+
+  async function openPicker() {
+    $('camera-picker').hidden = false
+    $('set-choose-camera').hidden = true
+    await showPreview()
+    if (!dialog.open) return
+    const choice = getCameraChoice()
+    select.replaceChildren(new Option('Otomatis (kamera depan atau bawaan)', ''), ...cameras.map(c => new Option(c.label, c.deviceId)))
+    const saved = choice && (cameras.find(c => c.deviceId === choice.deviceId) || cameras.find(c => c.label === choice.label))
+    select.value = saved ? saved.deviceId : ''
+  }
+
+  const picked = () => cameras.find(c => c.deviceId === select.value) || null
+
+  $('set-choose-camera').addEventListener('click', openPicker)
+  onCamerasChanged(() => { if (dialog.open && !$('camera-picker').hidden) openPicker() })
+  select.addEventListener('change', () => showPreview(picked()))
+  $('camera-save').addEventListener('click', () => {
+    setCameraChoice(picked())
+    checkCamera()
+    dialog.close()
+  })
+  dialog.addEventListener('close', () => {
+    if (!$('camera-picker').hidden) stopCamera(preview)
+    $('camera-picker').hidden = true
+    $('set-choose-camera').hidden = false
+  })
 
   $('set-close').addEventListener('click', () => dialog.close())
   $('set-retry').addEventListener('click', () => { retryFailed(); dialog.close() })
@@ -603,7 +779,7 @@ document.addEventListener('visibilitychange', keepScreenOn)
    MULAI
 ========================= */
 
-setupBranding()
+renderPrintNote()
 setupSettings()
 onUploadState(renderStatus)
 window.addEventListener('online', () => renderStatus(getUploadState()))
@@ -614,9 +790,45 @@ keepScreenOn()
 // minta browser tidak menghapus foto yang belum terkirim saat penyimpanan menipis
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {})
 
-if (getDevice()) {
-  goHome()
-  sendHeartbeat()
-} else {
-  showPair()
+// lanjutkan sesi yang terputus karena refresh/crash; true = layar sudah diambil alih
+async function restoreSession() {
+  const draft = await readDraft({ canResume: !!getDevice() })
+  if (!draft) return false
+
+  const restored = Object.assign({}, draft.session, { final: null })
+  try {
+    restored.frameSrc = await getFrameSrc(restored.template)
+  } catch (err) {
+    restored.frameSrc = null // frame belum bisa dimuat: foto tetap diselamatkan tanpa frame
+  }
+
+  if (draft.mode === 'save') {
+    restored.final = (await composeFinal(restored)).final
+    await queueSession(restored, false)
+    return false
+  }
+
+  session = restored
+  const missing = session.photos.map((photo, i) => (photo ? -1 : i)).filter(i => i >= 0)
+  if (missing.length) openCamera(missing)
+  else openReview()
+  return true
 }
+
+async function start() {
+  latestTheme = await cachedTheme()
+  showTheme()
+  let restored = false
+  try {
+    restored = await restoreSession()
+  } catch (err) {
+    console.error('Sesi sebelumnya gagal dipulihkan:', err)
+  }
+  if (!restored) {
+    if (getDevice()) goHome()
+    else showPair()
+  } else {
+    sendHeartbeat()
+  }
+}
+start()

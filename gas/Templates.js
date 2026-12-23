@@ -19,7 +19,11 @@
 
 function listTemplates_(body, ctx) {
   let rows = table_('Templates').all()
-  if (ctx.role !== 'admin') rows = rows.filter(t => t.active)
+  if (ctx.role !== 'admin') {
+    rows = rows.filter(t => t.active)
+    // kiosk baru (allActive) menyaring sendiri menurut tema yang sedang tampil di layarnya
+    if (!body.allActive) rows = themeTemplates_(rows, activeTheme_())
+  }
 
   rows.sort((a, b) => (a.sortOrder - b.sortOrder) || a.name.localeCompare(b.name))
   return rows.map(templateOut_)
@@ -47,6 +51,7 @@ function saveTemplate_(body) {
   const active = body.active === undefined ? true : !!body.active
   const sortOrder = int_(body.sortOrder, 'Urutan', { min: 0, max: 999, def: 0 })
   const frame = body.frameData ? decodeBase64_(body.frameData, ['image/png'], MAX_FRAME_BYTES) : null
+  if (frame && !isCompletePng_(frame.bytes)) throw new AppError('invalid_input', 'File PNG frame rusak atau terpotong. Coba simpan ulang lalu unggah lagi.')
 
   return withLock_(() => {
     const templates = table_('Templates')
@@ -86,6 +91,19 @@ function deleteTemplate_(body) {
 /* =========================
    HELPER
 ========================= */
+
+// Upload yang terputus menghasilkan PNG tanpa bagian akhir, yang langsung tampil rusak di kiosk.
+// Ditelusuri per potongan (panjang 4 byte, jenis 4 byte, isi, CRC 4 byte) sampai IEND.
+function isCompletePng_(bytes) {
+  const at = i => (bytes[i] + 256) % 256
+  if ([137, 80, 78, 71, 13, 10, 26, 10].some((b, i) => at(i) !== b)) return false
+  for (let i = 8; i + 12 <= bytes.length;) {
+    const type = String.fromCharCode(at(i + 4), at(i + 5), at(i + 6), at(i + 7))
+    i += 12 + at(i) * 16777216 + at(i + 1) * 65536 + at(i + 2) * 256 + at(i + 3)
+    if (type === 'IEND') return i <= bytes.length
+  }
+  return false
+}
 
 function templateOut_(row) {
   return {

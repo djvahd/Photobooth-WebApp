@@ -3,11 +3,12 @@
  * dilihat tamu lewat halaman download, dikelola admin.
  *
  * Alur kiosk (tahan internet putus — boleh diulang kapan saja):
- *   1. createSession  { sessionId, downloadToken, templateId, photoCount, createdAt }
+ *   1. createSession  { sessionId, downloadToken, templateId, photoCount, createdAt, theme }
  *      sessionId & downloadToken dibuat di KIOSK, supaya QR bisa langsung tampil
  *      walaupun upload belum selesai / sedang offline.
  *   2. uploadFile     { sessionId, downloadToken, kind: "photo", index: 0..n-1, data }  (per foto)
  *      uploadFile     { sessionId, downloadToken, kind: "final", data }
+ *      autoPrint: false di uploadFile = jangan dicetak otomatis
  *   Status sesi otomatis jadi "complete" setelah semua foto + final masuk.
  *
  * Struktur Drive: Photobooth/Sessions/<yyyy-MM-dd>/<sessionId>/photo-1.jpg … final.png
@@ -56,7 +57,8 @@ function createSession_(body, ctx) {
       photoCount,
       photoFileIds: new Array(photoCount).fill(''),
       finalFileId: '',
-      legacyFolderId: ''
+      legacyFolderId: '',
+      theme: sessionTheme_(body.theme)
     })
     return sessionSummary_(row)
   })
@@ -112,7 +114,8 @@ function uploadFile_(body, ctx) {
 
     const complete = !!finalFileId && ids.slice(0, fresh.photoCount).every(Boolean)
     // sebelum status disimpan: kalau gagal di sini, upload ulang masih akan membuat job cetaknya
-    if (complete) autoPrintIfEnabled_(fresh)
+    // autoPrint: false = tamu tidak menekan Simpan (waktu review habis); operator masih bisa mencetaknya
+    if (complete && body.autoPrint !== false) autoPrintIfEnabled_(fresh)
 
     return sessions.update(fresh, {
       photoFileIds: ids,
@@ -151,12 +154,14 @@ function getDownload_(body) {
   if (!row) return { status: 'processing', received: 0, expected: null }
 
   const photos = (row.photoFileIds || []).filter(Boolean).map(fileUrls_)
+  const theme = row.theme && Object.assign({ logo: fileUrls_(row.theme.logoId) }, row.theme)
 
   if (row.status !== SESSION_STATUS.COMPLETE) {
     return {
       status: 'processing',
       received: photos.length + (row.finalFileId ? 1 : 0),
-      expected: row.photoCount + 1
+      expected: row.photoCount + 1,
+      theme
     }
   }
 
@@ -164,7 +169,8 @@ function getDownload_(body) {
     status: 'complete',
     createdAt: row.createdAt,
     final: fileUrls_(row.finalFileId),
-    photos
+    photos,
+    theme
   }
   cache.put('dl_' + token, JSON.stringify(result), DOWNLOAD_CACHE_TTL)
   return result

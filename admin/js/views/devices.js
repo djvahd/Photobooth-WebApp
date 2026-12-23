@@ -5,7 +5,7 @@ import { el, fill, toast, openModal, badge, timeAgo, emptyState, confirmDialog }
 
 export function mount(root) {
   const list = el('div', { class: 'device-list' }, emptyState('Memuat…'))
-  const station = el('section', { class: 'card' })
+  const station = el('section', { class: 'card print-only' })
 
   root.append(
     el('header', { class: 'view-head' },
@@ -13,7 +13,7 @@ export function mount(root) {
       el('button', { class: 'btn btn-primary', type: 'button', text: '+ Tambah kiosk', onclick: addKiosk })
     ),
     list,
-    el('h2', { class: 'section-title', text: 'Stasiun cetak' }),
+    el('h2', { class: 'section-title print-only', text: 'Stasiun cetak' }),
     station
   )
 

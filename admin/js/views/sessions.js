@@ -85,9 +85,10 @@ export function mount(root) {
         el('div', { class: 'badges' },
           badge(label, kind),
           s.legacy ? badge('Akun lama', 'neutral') : null,
-          s.prints.done ? badge(`Dicetak ${s.prints.done}×`, 'ok') : null,
-          s.prints.queued ? badge('Antre cetak', 'warn') : null,
-          s.prints.failed ? badge('Cetak gagal', 'bad') : null
+          el('span', { class: 'badges print-only' },
+            s.prints.done ? badge(`Dicetak ${s.prints.done}×`, 'ok') : null,
+            s.prints.queued ? badge('Antre cetak', 'warn') : null,
+            s.prints.failed ? badge('Cetak gagal', 'bad') : null)
         )
       )
     )
@@ -171,13 +172,13 @@ async function openDetail(sessionId) {
           el('dt', { text: 'Foto' }), el('dd', { text: `${s.uploadedPhotos}/${s.photoCount}` }),
           el('dt', { text: 'Perangkat' }), el('dd', { class: 'mono', text: s.deviceId || '–' })
         ),
-        el('div', { class: 'detail-print' }, copies, printBtn),
+        el('div', { class: 'detail-print print-only' }, copies, printBtn),
         el('h3', { text: 'Link download tamu' }),
         qrBox,
         el('div', { class: 'row' }, copyBtn,
           el('a', { class: 'btn btn-outline', href: link, target: '_blank', rel: 'noopener', text: 'Buka' })),
-        s.printJobs.length ? el('h3', { text: 'Riwayat cetak' }) : null,
-        s.printJobs.length ? el('ul', { class: 'mini-list' },
+        s.printJobs.length ? el('h3', { class: 'print-only', text: 'Riwayat cetak' }) : null,
+        s.printJobs.length ? el('ul', { class: 'mini-list print-only' },
           s.printJobs.map(j => el('li', {}, `${fmtDate(j.createdAt)} · ${j.copies} lembar · ${j.status}${j.error ? ' (' + j.error + ')' : ''}`))) : null
       )
     ),

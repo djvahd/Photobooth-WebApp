@@ -67,6 +67,7 @@ export function summarize(status) {
       lastError: stationInfo.lastError || null,
       lastSeen: admin ? admin.at : null
     },
+    printerOff: status.printerEnabled === false,
     printQueue: status.printQueue
   }
 }
@@ -86,8 +87,7 @@ function render(bar, banner, status) {
   bar.replaceChildren(
     chip(`Kiosk online: ${s.kiosksOnline}/${s.kiosks.length}`, s.kiosks.length && !s.kiosksOnline ? 'bad' : s.kiosksOnline ? 'ok' : ''),
     chip(`Menunggu upload: ${s.pendingUploads}`, s.pendingUploads ? 'warn' : 'ok'),
-    chip(`Antrean print: ${s.printQueue.queued + s.printQueue.printing}`, s.printQueue.queued ? 'warn' : 'ok'),
-    stationChip
+    ...(s.printerOff ? [] : [chip(`Antrean print: ${s.printQueue.queued + s.printQueue.printing}`, s.printQueue.queued ? 'warn' : 'ok'), stationChip])
   )
 
   // ===== peringatan =====
@@ -95,9 +95,13 @@ function render(bar, banner, status) {
   s.kiosks.filter(k => k.heartbeat && !k.online).forEach(k => {
     alerts.push({ key: 'kiosk-' + k.id, text: `Kiosk "${k.name}" tidak terhubung (offline).` })
   })
+  s.kiosks.filter(k => k.online && k.info.cameraMissing).forEach(k => {
+    alerts.push({ key: 'camera-' + k.id, text: `Kamera "${k.info.cameraMissing}" di kiosk "${k.name}" tidak terhubung. Kiosk memakai kamera lain.` })
+  })
+  if (status.themeFramesMissing) alerts.push({ key: 'theme-frames', text: 'Semua frame pilihan tema aktif sudah dihapus atau dinonaktifkan. Kiosk memakai frame aktif lain — atur di menu Tema acara.' })
   if (s.failedUploads) alerts.push({ key: 'upload-failed', text: `${s.failedUploads} sesi gagal diupload dari kiosk — cek menu Perangkat.` })
-  if (s.printQueue.failed) alerts.push({ key: 'print-failed', text: `${s.printQueue.failed} job print gagal — buka Antrean print untuk cetak ulang.` })
-  if (s.printQueue.queued && !s.station.online) alerts.push({ key: 'station-offline', text: 'Ada foto menunggu dicetak, tapi stasiun cetak offline. Nyalakan stasiun cetak di laptop printer.' })
+  if (!s.printerOff && s.printQueue.failed) alerts.push({ key: 'print-failed', text: `${s.printQueue.failed} job print gagal — buka Antrean print untuk cetak ulang.` })
+  if (!s.printerOff && s.printQueue.queued && !s.station.online) alerts.push({ key: 'station-offline', text: 'Ada foto menunggu dicetak, tapi stasiun cetak offline. Nyalakan stasiun cetak di laptop printer.' })
   if (s.printQueue.queued && s.station.online && s.station.paused) alerts.push({ key: 'station-paused', text: 'Printer dijeda — foto tetap mengantre sampai dilanjutkan.' })
 
   banner.hidden = alerts.length === 0

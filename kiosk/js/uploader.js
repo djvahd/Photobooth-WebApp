@@ -147,7 +147,8 @@ async function uploadItem(item) {
         downloadToken: item.downloadToken,
         templateId: item.templateId,
         photoCount: item.photos.length,
-        createdAt: item.createdAt
+        createdAt: item.createdAt,
+        theme: item.theme // tema yang dilihat tamu, bukan yang aktif saat foto terkirim
       })
       item.created = true
       await outbox.put(item)
@@ -157,7 +158,7 @@ async function uploadItem(item) {
     const tasks = []
     let complete = false
     const uploadFile = async file => {
-      const result = await kioskApi('uploadFile', Object.assign({ sessionId: item.sessionId, downloadToken: item.downloadToken }, file), { timeoutMs: 120000 })
+      const result = await kioskApi('uploadFile', Object.assign({ sessionId: item.sessionId, downloadToken: item.downloadToken, autoPrint: item.autoPrint }, file), { timeoutMs: 120000 })
       if (result.status === 'complete') complete = true
     }
     // semua tercatat terkirim tapi sesi masih di sini: pastikan lagi ke server

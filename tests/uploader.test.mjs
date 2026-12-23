@@ -219,6 +219,63 @@ await uploader.retryFailed()
 check('coba lagi dengan data rusak tidak error', true)
 await idle()
 
+/* ---------- 9. cetak otomatis hanya kalau tamu menekan Simpan ---------- */
+call('saveSettings', { adminToken, settings: { autoPrint: true, autoPrintCopies: 1 } })
+const kept = newItem('simpan-01')
+const abandoned = Object.assign(newItem('ditinggal-1'), { autoPrint: false })
+await outbox.put(kept)
+await outbox.put(abandoned)
+uploader.kick()
+await until(() => download(kept) === 'complete' && download(abandoned) === 'complete')
+const printed = call('listPrintJobs', { adminToken }).data.map(j => j.sessionId)
+check('Simpan ikut dicetak, waktu habis tidak', printed.includes(kept.sessionId) && !printed.includes(abandoned.sessionId), printed.join())
+await idle()
+
+/* ---------- 10. tema acara: cache offline, logo, dan tema milik sesi ---------- */
+{
+  const admin = (action, body) => call(action, Object.assign({ adminToken }, body)).data
+  const { NO_THEME, cachedTheme, updateTheme, storeTheme } = await import('../kiosk/js/theme.js')
+  const logoData = 'data:image/png;base64,' + Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]).toString('base64')
+  const theme = admin('saveTheme', { name: 'Acara A', colors: { accent: '#112233', bg: '#ffffff' }, logoData })
+  check('kiosk baru: tampilan standar', await cachedTheme() === NO_THEME && await updateTheme(NO_THEME, null) === NO_THEME)
+
+  intercept = b => (b.action === 'getThemeLogo' ? 'putus' : undefined)
+  const partial = await updateTheme(NO_THEME, theme)
+  check('logo gagal dimuat → tema tetap dipakai', partial.theme.name === 'Acara A' && partial.logo === null)
+  check('masih gagal → tidak digambar ulang terus', await updateTheme(partial, theme) === partial)
+  intercept = null
+  const full = await updateTheme(partial, theme)
+  check('logo menyusul', full.logo === logoData && await updateTheme(full, theme) === full)
+  await storeTheme(full)
+  check('tema tersimpan untuk offline', (await cachedTheme()).logo === logoData)
+
+  // frame mengikuti tema yang TAMPIL di kiosk, bukan yang aktif di server
+  const { loadTemplates, fetchTemplates, themeTemplates } = await import('../kiosk/js/templates.js')
+  const config = { width: 500, height: 500, slots: [{ x: 0, y: 0, w: 500, h: 500 }] }
+  const [fa, fb] = ['FA', 'FB'].map(name => admin('saveTemplate', { name, config }).id)
+  const pick = async (load, templateIds) => themeTemplates(await load(), { templateIds }).map(t => t.name).join()
+  admin('activateTheme', { themeId: admin('saveTheme', { name: 'Pakai FB', colors: theme.colors, templateIds: [fb] }).id })
+  check('tema lama masih tampil → frame-nya tetap frame lama', await pick(loadTemplates, [fa]) === 'FA')
+  check('tema baru tampil → frame baru', await pick(loadTemplates, [fb]) === 'FB')
+  check('frame tema terhapus → semua frame aktif', await pick(loadTemplates, ['tpl-hilang']) === 'FA,FB')
+  intercept = b => (b.action === 'listTemplates' ? 'putus' : undefined)
+  check('offline → daftar tersimpan tetap disaring menurut tema', await pick(loadTemplates, [fa]) === 'FA')
+  check('ganti tema butuh daftar terbaru, bukan cache', await fetchTemplates().then(() => false, () => true))
+  intercept = null
+
+  admin('activateTheme', { themeId: admin('saveTheme', { name: 'Acara B', colors: theme.colors }).id })
+  const late = Object.assign(newItem('tema-telat'), { theme: full.theme })
+  const old = newItem('tema-klien-lama')
+  await outbox.put(late)
+  await outbox.put(old)
+  uploader.kick()
+  await until(() => download(late) === 'complete' && download(old) === 'complete')
+  const themeOf = item => call('getDownload', { token: item.downloadToken }).data.theme.name
+  check('foto terkirim setelah acara berganti → tetap tema acaranya', themeOf(late) === 'Acara A' && themeOf(old) === 'Acara B')
+  check('kembali ke standar', await updateTheme(full, null) === NO_THEME)
+  await idle()
+}
+
 /* ---------- hasil ---------- */
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))
