@@ -20,6 +20,16 @@ import { applyTheme } from '../../shared/theme.js'
 import qrcode from '../../shared/vendor/qrcode.mjs'
 
 const $ = id => document.getElementById(id)
+
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use')
+  svg.setAttribute('class', 'icon')
+  svg.setAttribute('aria-hidden', 'true')
+  use.setAttribute('href', `../shared/icons.svg#${name}`)
+  svg.append(use)
+  return svg
+}
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 const SCREENS = ['pair', 'home', 'frames', 'camera', 'review', 'done']
@@ -532,7 +542,7 @@ async function openReview() {
     const retake = document.createElement('button')
     retake.type = 'button'
     retake.className = 'btn'
-    retake.textContent = '↺ Ulangi'
+    retake.append(icon('arrow-counter-clockwise'), 'Ulangi')
     retake.addEventListener('click', () => openCamera([i]))
 
     item.append(img, num, retake)
