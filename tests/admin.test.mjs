@@ -73,6 +73,7 @@ globalThis.sessionStorage = storage()
 globalThis.location = { href: 'https://kiosk.test/admin/', hash: '#/frame', replace() {} }
 globalThis.matchMedia = () => Object.assign(new EventTarget(), { matches: false })
 globalThis.requestAnimationFrame = fn => setTimeout(fn, 0)
+globalThis.IntersectionObserver = class { observe() {} disconnect() {} }
 globalThis.setInterval = () => 0 // tanpa polling: tiap langkah dijalankan tes ini
 
 let expired = false // server menolak token admin
@@ -198,6 +199,29 @@ await press(top(), 'Simpan')
 check('tema sudah diubah admin lain → ditanya, belum tertimpa', await until(() => dialogs().length === 2) && themeName() === 'Tema admin lain')
 await press(top(), 'Timpa')
 check('tema ditimpa setelah setuju', await until(() => themeName() === 'Tema saya') && await until(() => !top()))
+
+/* ---------- 4. sesi yang tertahan ---------- */
+const jpg = 'data:image/jpeg;base64,eA=='
+const { deviceToken } = call('pairDevice', { code: other('createPairingCode').code, name: 'Kiosk Aula' }).data
+const kiosk = (action, data) => call(action, Object.assign({ deviceToken }, data))
+const guest = (id, kinds) => {
+  const s = { sessionId: id, downloadToken: id.padEnd(32, 'x') }
+  kiosk('createSession', { ...s, photoCount: 2 })
+  kinds.forEach(k => kiosk('uploadFile', { ...s, data: jpg, ...(k === 'final' ? { kind: k } : { kind: 'photo', index: k }) }))
+}
+guest('sesi-lengkap', ['final', 0, 1])
+guest('sesi-tertahan', [0])
+const row = store.sheets.get(store.props.SPREADSHEET_ID).sheets.find(s => s.name === 'Sessions').data.find(r => r[0] === 'sesi-tertahan')
+row[2] = new Date(Date.now() - 2 * 3600e3).toISOString() // berkas terakhir masuk dua jam lalu
+const sessionCards = () => content.all(n => n.className === 'session-card').map(c => c.textContent)
+location.hash = '#/sesi'
+window.dispatchEvent(new Event('hashchange'))
+check('daftar sesi: yang lama diam ditandai tertahan', await until(() => sessionCards().length === 2) && sessionCards().some(t => t.includes('sesi-tertahan') && t.includes('Tertahan')) && sessionCards().some(t => t.includes('sesi-lengkap') && t.includes('Selesai')), sessionCards().join(' | '))
+const filterButton = content.all(n => n.tag === 'button' && n.textContent.startsWith('Belum lengkap'))[0]
+filterButton.click()
+check('saringan: sesi, kiosk, sejak kapan, dan yang kurang', await until(() => sessionCards().length === 1) && ['sesi-tertahan', 'Dari Kiosk Aula', 'Kurang foto 2 dan hasil akhir', '2 jam lalu'].every(t => sessionCards()[0].includes(t)), sessionCards()[0])
+filterButton.click()
+await until(() => sessionCards().length === 2)
 
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))

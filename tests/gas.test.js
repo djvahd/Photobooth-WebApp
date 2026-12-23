@@ -141,6 +141,18 @@ check('getSettings', call('getSettings', { adminToken: A }).data.autoPrint === t
 const list = call('listSessions', { adminToken: A }).data
 check('listSessions: previews = 3 URL small untuk slideshow', list.items.find(s => s.id === S1).previews.length === 3 && list.items.find(s => s.id === S1).previews.every(u => /sz=w400$/.test(u)))
 check('listSessions + hitungan print', list.total === 4 && list.items.find(s => s.id === S1).prints.done === 1)
+{
+  const s = 'sesi-tertahan-1'
+  const token = 'tertahan'.repeat(4)
+  call('createSession', { deviceToken: K, sessionId: s, downloadToken: token, photoCount: 3 })
+  for (const index of [0, 2]) call('uploadFile', { deviceToken: K, sessionId: s, kind: 'photo', index, data: jpg })
+  const { items, total } = call('listSessions', { adminToken: A, status: 'uploading' }).data
+  const got = items.find(x => x.id === s)
+  check('sesi tertahan: hanya yang belum lengkap, dengan foto yang kurang', items.length === total && items.every(x => x.status === 'uploading') && got.missingPhotos.join() === '2' && got.final === null && got.updatedAt >= got.createdAt)
+  check('sesi lengkap tidak kekurangan foto', call('getSession', { adminToken: A, sessionId: S1 }).data.missingPhotos.length === 0)
+  call('uploadFile', { deviceToken: K, sessionId: s, kind: 'photo', index: 1, data: jpg })
+  call('uploadFile', { deviceToken: K, sessionId: s, kind: 'final', data: jpg, autoPrint: false })
+}
 check('listSessions filter query', call('listSessions', { adminToken: A, query: 'autoprint' }).data.total === 1)
 check('getSession detail', call('getSession', { adminToken: A, sessionId: S1 }).data.photos.length === 3)
 call('heartbeat', { deviceToken: K, info: { pendingUploads: 0 } })

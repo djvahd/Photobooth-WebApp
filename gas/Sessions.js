@@ -185,9 +185,12 @@ function listSessions_(body) {
   const offset = int_(body.offset, 'offset', { min: 0, def: 0 })
   const query = typeof body.query === 'string' ? body.query.trim().toLowerCase() : ''
 
-  // pilih halamannya dari kolom id dan waktu, baru baca baris lengkapnya
+  const status = str_(body.status, 'status', { optional: true, max: 20 })
+
+  // pilih halamannya dari beberapa kolom pertama, baru baca baris lengkapnya
   const sessions = table_('Sessions')
-  let rows = sessions.columns('id', 'createdAt')
+  let rows = sessions.columns('id', status ? 'status' : 'createdAt')
+  if (status) rows = rows.filter(r => r.status === status)
   if (query) rows = rows.filter(r => r.id.toLowerCase().indexOf(query) !== -1)
   rows.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
 
@@ -221,14 +224,18 @@ function getSession_(body) {
 function sessionSummary_(row, jobs) {
   const photoIds = (row.photoFileIds || []).filter(Boolean)
   const list = jobs || []
+  const missingPhotos = [] // nomor foto yang belum masuk, mulai dari 1
+  for (let i = 0; i < row.photoCount; i++) if (!(row.photoFileIds || [])[i]) missingPhotos.push(i + 1)
   return {
     id: row.id,
     createdAt: row.createdAt,
+    updatedAt: row.updatedAt, // selama masih mengupload: saat berkas terakhir masuk
     status: row.status,
     templateId: row.templateId,
     deviceId: row.deviceId,
     photoCount: row.photoCount,
     uploadedPhotos: photoIds.length,
+    missingPhotos,
     downloadToken: row.downloadToken,
     final: fileUrls_(row.finalFileId),
     thumb: fileUrls_(row.finalFileId || photoIds[0]),
