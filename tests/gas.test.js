@@ -153,6 +153,18 @@ check('listSessions + hitungan print', list.total === 4 && list.items.find(s => 
   call('uploadFile', { deviceToken: K, sessionId: s, kind: 'photo', index: 1, data: jpg })
   call('uploadFile', { deviceToken: K, sessionId: s, kind: 'final', data: jpg, autoPrint: false })
 }
+{
+  const day = date => call('getDayFolder', { adminToken: A, date }).data
+  const all = call('listSessions', { adminToken: A, limit: 200 }).data.items
+  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10) // zona waktu script tiruan
+  const folder = [...store.folders.values()].find(f => f.name === today)
+  const folders = store.folders.size
+  const got = day(today)
+  check('folder per tanggal: alamat dan jumlah sesinya', got.url === folder.getUrl() && got.total === all.filter(s => new Date(Date.parse(s.createdAt) + 7 * 3600e3).toISOString().startsWith(today)).length && got.uploading === all.filter(s => s.status === 'uploading').length, JSON.stringify(got))
+  check('folder per tanggal: tanggal kosong tidak membuat folder', day('2001-01-01').url === null && day('2001-01-01').total === 0 && store.folders.size === folders)
+  check('folder per tanggal: hanya admin, tanggal diperiksa', err(call('getDayFolder', { deviceToken: K, date: today })) === 'unauthorized' && err(call('getDayFolder', { adminToken: A, date: '../x' })) === 'invalid_input')
+  check('folder per tanggal: folder tidak dibagikan', !folder.sharing)
+}
 check('listSessions filter query', call('listSessions', { adminToken: A, query: 'autoprint' }).data.total === 1)
 check('getSession detail', call('getSession', { adminToken: A, sessionId: S1 }).data.photos.length === 3)
 call('heartbeat', { deviceToken: K, info: { pendingUploads: 0 } })

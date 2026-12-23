@@ -217,6 +217,20 @@ function getSession_(body) {
   })
 }
 
+// Folder Drive berisi semua foto satu tanggal, untuk diunduh sekaligus dari Drive.
+// Hanya alamatnya: folder tetap privat, jadi hanya terbuka untuk akun Google yang punya akses.
+function getDayFolder_(body) {
+  const date = str_(body.date, 'Tanggal', { pattern: /^\d{4}-\d{2}-\d{2}$/ })
+  const folder = existingFolder_(DriveApp.getFolderById(requireProp_('SESSIONS_FOLDER_ID')), date)
+  const sessions = table_('Sessions').columns('id', 'status').filter(s => dayOf_(s.createdAt) === date)
+  return {
+    date,
+    url: folder ? folder.getUrl() : null,
+    total: sessions.length,
+    uploading: sessions.filter(s => s.status === SESSION_STATUS.UPLOADING).length
+  }
+}
+
 /* =========================
    HELPER
 ========================= */
@@ -263,10 +277,13 @@ function childFolder_(parent, name) {
   return it.hasNext() ? it.next() : parent.createFolder(name)
 }
 
+function dayOf_(iso) {
+  return Utilities.formatDate(new Date(iso), Session.getScriptTimeZone(), 'yyyy-MM-dd')
+}
+
 function sessionFolder_(sessionId, createdAt) {
   const root = DriveApp.getFolderById(requireProp_('SESSIONS_FOLDER_ID'))
-  const day = Utilities.formatDate(new Date(createdAt), Session.getScriptTimeZone(), 'yyyy-MM-dd')
-  return childFolder_(childFolder_(root, day), sessionId)
+  return childFolder_(childFolder_(root, dayOf_(createdAt)), sessionId)
 }
 
 function groupBy_(rows, key) {

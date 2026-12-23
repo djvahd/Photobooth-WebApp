@@ -38,6 +38,7 @@ function routes_() {
     getDownload: { auth: 'public', handler: getDownload_ },
     listSessions: { auth: 'admin', handler: listSessions_ },
     getSession: { auth: 'admin', handler: getSession_ },
+    getDayFolder: { auth: 'admin', handler: getDayFolder_ },
 
     // print
     enqueuePrint: { auth: 'admin', handler: enqueuePrint_ },

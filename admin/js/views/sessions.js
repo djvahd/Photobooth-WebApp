@@ -64,6 +64,7 @@ export function mount(root) {
     el('header', { class: 'view-head' },
       el('div', {}, el('h1', { text: 'Sesi foto' }), count),
       el('div', { class: 'view-tools' }, search, stuckBtn,
+        el('button', { class: 'btn btn-outline', type: 'button', text: 'Semua foto per tanggal', onclick: () => openDayFolder(items[0] && items[0].createdAt) }),
         el('button', { class: 'btn btn-outline', type: 'button', icon: 'arrow-clockwise', text: 'Muat ulang', onclick: () => load(true) }))
     ),
     grid,
@@ -154,6 +155,42 @@ export function mount(root) {
   })
 
   return { destroy: () => { clearInterval(timer); offStatus() } }
+}
+
+/* =========================
+   SEMUA FOTO SATU TANGGAL
+========================= */
+
+function openDayFolder(latest) {
+  const input = el('input', { class: 'input', type: 'date', 'aria-label': 'Tanggal acara' })
+  input.value = new Date(latest || Date.now()).toLocaleDateString('sv-SE') // yyyy-mm-dd menurut jam laptop
+  const result = el('div', { 'aria-live': 'polite' })
+  openModal({
+    title: 'Semua foto per tanggal',
+    body: el('div', { class: 'day-folder' },
+      el('p', { class: 'muted', text: 'Foto disimpan di Google Drive, satu folder per tanggal. Buka foldernya, klik nama folder di bagian atas, lalu pilih Download untuk mengambil semuanya.' }),
+      input, result,
+      el('p', { class: 'muted small', text: 'Folder ini privat: hanya terbuka di browser yang masuk dengan akun Google pemilik Drive. Acara yang melewati tengah malam terbagi di dua tanggal.' }))
+  })
+
+  let request = 0
+  async function check() {
+    const mine = ++request
+    if (!input.value) return result.replaceChildren()
+    result.replaceChildren(el('p', { class: 'muted', text: 'Memeriksa…' }))
+    try {
+      const day = await adminApi('getDayFolder', { date: input.value })
+      if (mine !== request) return
+      fill(result,
+        el('p', { text: day.total ? `${day.total} sesi pada tanggal ini.` : 'Tidak ada sesi pada tanggal ini.' }),
+        day.uploading ? el('p', { class: 'error-text', text: `${day.uploading} sesi belum lengkap. Tunggu sampai semua foto terkirim supaya tidak ada yang tertinggal.` }) : null,
+        day.url && day.total ? el('a', { class: 'btn btn-primary', href: day.url, target: '_blank', rel: 'noopener', icon: 'arrow-square-out', text: 'Buka folder di Drive' }) : null)
+    } catch (err) {
+      if (mine === request) result.replaceChildren(el('p', { class: 'error-text', text: err.code === 'unknown_action' ? 'Perlu backend versi baru. Untuk sekarang, buka folder Photobooth/Sessions di Google Drive.' : err.message }))
+    }
+  }
+  input.addEventListener('change', check)
+  check()
 }
 
 /* =========================
