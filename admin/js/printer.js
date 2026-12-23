@@ -198,18 +198,31 @@ async function printNext() {
   emit()
 
   try {
-    await printImage(job.final.view, job.copies)
+    await printImage(job.final.view, job.copies, () => stillWanted(job))
     localStorage.setItem(PRINTED_KEY, job.id)
     lastError = await reportPrinted() ? null : 'Foto sudah dicetak, laporan ke server menyusul'
   } catch (err) {
     lastError = err.message
-    await adminApi('updatePrintJob', { jobId: job.id, status: 'failed', error: err.message, expect: 'printing' }).catch(() => {})
+    if (err === CHANGED) lastError = null // keputusan operator, bukan kegagalan
+    else await adminApi('updatePrintJob', { jobId: job.id, status: 'failed', error: err.message, expect: 'printing' }).catch(() => {})
   } finally {
     sessionStorage.removeItem(CURRENT_KEY)
     busy = false
     currentJob = null
     emit()
     sendHeartbeat()
+  }
+}
+
+const CHANGED = new Error('Job sudah diubah operator')
+
+// Memuat gambar bisa makan waktu; operator mungkin sudah membatalkan job ini sementara itu.
+// Server tidak terjangkau: tetap cetak, karena job ini sudah diambil stasiun ini.
+async function stillWanted(job) {
+  try {
+    await adminApi('updatePrintJob', { jobId: job.id, status: 'printing', expect: 'printing' }, { timeoutMs: 15000 })
+  } catch (err) {
+    if (['conflict', 'not_found', 'printer_off'].includes(err.code)) throw CHANGED
   }
 }
 
@@ -223,9 +236,10 @@ function waitForImage(img) {
 
 /**
  * Cetak gambar lewat iframe tersembunyi (1 halaman per salinan).
+ * beforePrint dipanggil setelah gambar siap; kalau gagal, tidak jadi dicetak.
  * Ukuran kertas mengikuti pengaturan printer; gambar dipaskan ke halaman.
  */
-export function printImage(src, copies = 1) {
+export function printImage(src, copies = 1, beforePrint = async () => {}) {
   return new Promise((resolve, reject) => {
     const frame = document.createElement('iframe')
     frame.setAttribute('aria-hidden', 'true')
@@ -257,15 +271,18 @@ export function printImage(src, copies = 1) {
     Promise.all(images.map(waitForImage))
       .then(() => {
         clearTimeout(timer)
+        return beforePrint()
+      })
+      .then(() => {
         frame.contentWindow.focus()
         frame.contentWindow.print()
         cleanup()
         resolve()
       })
-      .catch(() => {
+      .catch(err => {
         clearTimeout(timer)
         cleanup()
-        reject(new Error('Gambar tidak bisa dimuat'))
+        reject(err === CHANGED ? err : new Error('Gambar tidak bisa dimuat'))
       })
   })
 }

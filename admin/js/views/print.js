@@ -74,12 +74,13 @@ export function mount(root) {
 
   async function setStatus(job, status, message) {
     try {
-      await adminApi('updatePrintJob', { jobId: job.id, status })
+      // expect: daftar di layar bisa basi (mis. fotonya baru saja selesai dicetak)
+      await adminApi('updatePrintJob', { jobId: job.id, status, expect: job.status })
       toast(message, 'ok')
-      load()
     } catch (err) {
-      toast(err.message, 'bad')
+      toast(err.code === 'conflict' ? 'Status job ini baru saja berubah. Periksa lagi daftarnya.' : err.message, 'bad')
     }
+    load()
   }
 
   function table(jobs, withActions) {
