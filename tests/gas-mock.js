@@ -57,6 +57,7 @@ function makeSheet(name) {
     name, data, maxRows: 1000, frozen: 0,
     getName() { return name },
     getLastRow() { let n = data.length; while (n > 0 && data[n - 1].every(v => v === '' || v === undefined)) n--; return n },
+    getLastColumn() { return Math.max(0, ...data.map(r => { let n = r.length; while (n > 0 && (r[n - 1] === '' || r[n - 1] === undefined)) n--; return n })) },
     getMaxRows() { return this.maxRows },
     insertRowsAfter(_, n) { this.maxRows += n },
     setFrozenRows(n) { this.frozen = n },

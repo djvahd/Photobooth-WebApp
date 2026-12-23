@@ -1,5 +1,7 @@
 // Menggabungkan foto + frame menjadi satu gambar (di browser, dengan canvas).
 // Format template sama dengan backend (lihat gas/Templates.js).
+import { applyLook, hasLook } from './looks.js'
+import { drawDecor } from './decor.js'
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -29,6 +31,20 @@ function drawCover(ctx, img, x, y, w, h) {
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h)
 }
 
+// foto dengan filter: diproses di canvas seukuran kotaknya, lalu ditempel
+function drawPhoto(ctx, img, s, scale, look) {
+  const canvas = document.createElement('canvas')
+  // fish eye memperbesar bagian tengah dua kali: ambil piksel lebih banyak selama fotonya punya
+  const size = scale * (look.fisheye ? Math.min(2, Math.max(1, Math.min(img.width / (s.w * scale), img.height / (s.h * scale)))) : 1)
+  canvas.width = Math.max(1, Math.round(s.w * size))
+  canvas.height = Math.max(1, Math.round(s.h * size))
+  const own = canvas.getContext('2d', { willReadFrequently: true })
+  own.imageSmoothingQuality = 'high'
+  drawCover(own, img, 0, 0, canvas.width, canvas.height)
+  applyLook(own, look)
+  ctx.drawImage(canvas, s.x, s.y, s.w, s.h)
+}
+
 function drawPlaceholder(ctx, index, s) {
   ctx.fillStyle = '#e2e8f0'
   ctx.fillRect(s.x, s.y, s.w, s.h)
@@ -43,7 +59,9 @@ function drawPlaceholder(ctx, index, s) {
  * @param template   { config: { width, height, outputWidth, frameLayer, background, slots, texts } }
  * @param photos     array data URL (boleh kosong untuk pratinjau)
  * @param frameSrc   data URL / URL same-origin PNG frame, atau null
- * @param opts       { width, placeholders, type, quality }
+ * @param opts       { width, placeholders, type, quality, look, decor, onProblem }
+ *                   look: { filter, fisheye, date }, lihat looks.js; decor: hiasan tamu, lihat decor.js.
+ *                   Kalau salah satunya gagal, foto dipasang tanpa itu dan onProblem(err, 'Filter' | 'Hiasan') dipanggil.
  * @returns data URL
  */
 export async function composeImage(template, photos, frameSrc, opts = {}) {
@@ -69,8 +87,20 @@ export async function composeImage(template, photos, frameSrc, opts = {}) {
 
   for (let i = 0; i < c.slots.length; i++) {
     const s = c.slots[i]
-    if (photos && photos[i]) drawCover(ctx, await loadImage(photos[i]), s.x, s.y, s.w, s.h)
-    else if (opts.placeholders) drawPlaceholder(ctx, i, s)
+    if (photos && photos[i]) {
+      const img = await loadImage(photos[i])
+      let drawn = false
+      if (hasLook(opts.look)) {
+        try {
+          drawPhoto(ctx, img, s, scale, opts.look)
+          drawn = true
+        } catch (err) {
+          // lebih baik foto tanpa filter daripada tamu kehilangan fotonya
+          if (opts.onProblem) opts.onProblem(err, 'Filter')
+        }
+      }
+      if (!drawn) drawCover(ctx, img, s.x, s.y, s.w, s.h)
+    } else if (opts.placeholders) drawPlaceholder(ctx, i, s)
   }
 
   if (frame && frameAbove) ctx.drawImage(frame, 0, 0, c.width, c.height)
@@ -81,6 +111,17 @@ export async function composeImage(template, photos, frameSrc, opts = {}) {
     ctx.textAlign = t.align || 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText(t.text, t.x, t.y)
+  }
+
+  if (opts.decor && opts.decor.length) {
+    let plain = null
+    try {
+      plain = ctx.getImageData(0, 0, canvas.width, canvas.height) // bisa gagal kalau memori habis
+      drawDecor(ctx, opts.decor, c.width)
+    } catch (err) {
+      if (plain) ctx.putImageData(plain, 0, 0) // jangan tinggalkan hiasan setengah jadi
+      if (opts.onProblem) opts.onProblem(err, 'Hiasan')
+    }
   }
 
   return canvas.toDataURL(opts.type || 'image/jpeg', opts.quality || 0.92)

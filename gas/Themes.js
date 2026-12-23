@@ -5,13 +5,17 @@
  * semua halaman memakai tampilan standar.
  *
  * Warna: { accent, bg, ink } dalam #rrggbb; ink '' = otomatis dari kontras (dihitung di frontend).
- * templateIds kosong = semua frame aktif.
+ * templateIds kosong = semua frame aktif (atau hanya gaya siap pakai, kalau ada yang dicentang).
+ * options: { filters, styles, fisheye, stickers } = yang boleh dipilih tamu. Nama filter dan gaya ada di
+ * kiosk/js/looks.js dan kiosk/js/styles.js; di sini hanya bentuknya yang diperiksa, jadi menambah
+ * filter tidak perlu rilis backend, dan kiosk mengabaikan nama yang tidak dikenalnya.
  *
  * File logo lama sengaja TIDAK dibuang saat logo diganti atau tema dihapus:
  * halaman unduh sesi lama masih menampilkannya.
  */
 
 const MAX_LOGO_BYTES = 500 * 1024
+const NO_OPTIONS = { filters: [], styles: [], fisheye: false, stickers: false }
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i
 const LOGO_SIGNATURES = {
   'image/png': hex => hex.indexOf('89504e470d0a1a0a') === 0,
@@ -19,10 +23,11 @@ const LOGO_SIGNATURES = {
   'image/webp': hex => hex.indexOf('52494646') === 0 && hex.slice(16, 24) === '57454250'
 }
 
-// sheet dibuat saat tema pertama disimpan, jadi setup() tidak perlu dijalankan ulang
+// sheet dibuat (atau ditambah kolomnya) saat tema disimpan, jadi setup() tidak perlu dijalankan ulang
 function themesTable_() {
   const ss = spreadsheet_()
-  if (!ss.getSheetByName('Themes')) ensureSheet_(ss, 'Themes', SHEETS.Themes)
+  const sheet = ss.getSheetByName('Themes')
+  if (!sheet || sheet.getLastColumn() < SHEETS.Themes.length) ensureSheet_(ss, 'Themes', SHEETS.Themes)
   return table_('Themes')
 }
 
@@ -45,7 +50,8 @@ function themeOut_(row) {
     tagline: row.tagline,
     logoId: row.logoFileId,
     colors: row.colors,
-    templateIds: row.templateIds || []
+    templateIds: row.templateIds || [],
+    options: row.options || NO_OPTIONS
   }
 }
 
@@ -70,6 +76,7 @@ function saveTheme_(body) {
   const colors = themeColors_(body.colors)
   const templateIds = (Array.isArray(body.templateIds) ? body.templateIds : []).slice(0, 100)
     .map(t => str_(t, 'Frame', { pattern: /^[A-Za-z0-9-]{2,64}$/ }))
+  const options = body.options === undefined ? null : themeOptions_(body.options)
   const logo = body.logoData ? decodeLogo_(body.logoData) : null
 
   return withLock_(() => {
@@ -86,7 +93,11 @@ function saveTheme_(body) {
       logoFileId = file.getId()
     }
 
-    const data = { id: themeId, name, tagline, logoFileId, colors, templateIds, updatedAt: nowIso_() }
+    const data = {
+      id: themeId, name, tagline, logoFileId, colors, templateIds, updatedAt: nowIso_(),
+      // admin versi lama tidak mengirim options: pengaturan yang tersimpan jangan terhapus
+      options: options || (existing && existing.options) || NO_OPTIONS
+    }
     return themeOut_(existing ? themes.update(existing, data) : themes.insert(data))
   })
 }
@@ -125,7 +136,7 @@ function themeTemplates_(activeRows, theme) {
 
 // true = tema punya pilihan frame, tapi tidak ada satu pun yang bisa dipakai (operator perlu tahu)
 function themeFramesMissing_(theme) {
-  if (!theme || !theme.templateIds.length) return false
+  if (!theme || !theme.templateIds.length || theme.options.styles.length) return false
   return !table_('Templates').all().some(t => t.active && theme.templateIds.indexOf(t.id) !== -1)
 }
 
@@ -165,6 +176,13 @@ function themeColors_(input) {
     bg: str_(c.bg, 'Warna latar', { pattern: COLOR_PATTERN }).toLowerCase(),
     ink: str_(c.ink, 'Warna teks', { optional: true, pattern: COLOR_PATTERN }).toLowerCase()
   }
+}
+
+function themeOptions_(input) {
+  const o = input || {}
+  const ids = (list, name) => (Array.isArray(list) ? list : []).slice(0, 30)
+    .map(id => str_(id, name, { pattern: /^[a-z0-9-]{1,30}$/ }))
+  return { filters: ids(o.filters, 'Filter'), styles: ids(o.styles, 'Gaya'), fisheye: o.fisheye === true, stickers: o.stickers === true }
 }
 
 function decodeLogo_(data) {

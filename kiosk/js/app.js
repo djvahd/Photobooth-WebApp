@@ -12,6 +12,9 @@ import {
 } from './camera.js'
 import { composeImage } from './compose.js'
 import { loadTemplates, fetchTemplates, themeTemplates, getFrameSrc, preloadFrames } from './templates.js'
+import { NO_FILTER, lookOptions } from './looks.js'
+import { renderFilterBar, startLivePreview } from './look-bar.js'
+import { editDecor } from './decor.js'
 import { NO_THEME, cachedTheme, updateTheme, storeTheme, sameTheme } from './theme.js'
 import { applyTheme } from '../../shared/theme.js'
 import qrcode from '../../shared/vendor/qrcode.mjs'
@@ -21,6 +24,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 const SCREENS = ['pair', 'home', 'frames', 'camera', 'review', 'done']
 const video = $('video')
+const stage = video.parentElement
 
 let currentScreen = null
 let screenTimers = []   // dibersihkan setiap pindah layar
@@ -28,19 +32,26 @@ let flowId = 0          // naik setiap pindah layar, untuk membatalkan alur asyn
 
 // data sesi yang sedang berjalan
 let session = null
+let stopPreview = () => {} // pratinjau filter di layar kamera
 
 /* =========================
    NAVIGASI
 ========================= */
 
 function show(name) {
-  screenTimers.forEach(t => clearTimeout(t))
-  screenTimers = []
+  clearTimers()
   flowId++
+  stopPreview()
   if ($('discard-dialog').open) $('discard-dialog').close()
+  if ($('decor-dialog').open) $('decor-dialog').close()
   SCREENS.forEach(s => { $('screen-' + s).hidden = s !== name })
   currentScreen = name
   document.body.dataset.screen = name
+}
+
+function clearTimers() {
+  screenTimers.forEach(t => clearTimeout(t))
+  screenTimers = []
 }
 
 function after(ms, fn) {
@@ -219,6 +230,7 @@ async function openFrames() {
   const err = $('frames-error')
   err.hidden = true
   grid.replaceChildren()
+  guestLook = {}
 
   after(CONFIG.IDLE_TIMEOUT_SECONDS * 1000, goHome)
 
@@ -281,18 +293,7 @@ async function selectTemplate(template, card) {
   try {
     const frameSrc = await getFrameSrc(template)
     if (myFlow !== flowId) return // tamu sudah kembali ke awal saat frame dimuat
-    const now = new Date()
-    session = {
-      // dibuat di awal supaya sesi yang dipulihkan setelah crash tidak tersimpan dua kali
-      sessionId: newSessionId(now),
-      downloadToken: randomToken(),
-      startedAt: now.toISOString(),
-      template,
-      theme: shownTheme.theme,
-      frameSrc,
-      photos: new Array(template.config.slots.length).fill(null),
-      final: null
-    }
+    session = newSession(template, frameSrc)
     openCamera(session.photos.map((_, i) => i))
   } catch (error) {
     if (card) card.classList.remove('is-loading')
@@ -303,11 +304,66 @@ async function selectTemplate(template, card) {
   }
 }
 
+function newSession(template, frameSrc) {
+  const now = new Date()
+  return {
+    // dibuat di awal supaya sesi yang dipulihkan setelah crash tidak tersimpan dua kali
+    sessionId: newSessionId(now),
+    downloadToken: randomToken(),
+    startedAt: now.toISOString(),
+    template,
+    theme: shownTheme.theme,
+    look: firstLook(template),
+    frameSrc,
+    photos: new Array(template.config.slots.length).fill(null),
+    final: null
+  }
+}
+
+/* filter dan fish eye: satu pilihan untuk semua foto di sesi ini */
+let guestLook = {} // yang diketuk tamu; dibawa saat frame diganti
+
+function firstLook(template) {
+  const options = lookOptions(shownTheme.theme, template)
+  // gaya siap pakai membawa filternya sendiri; frame biasa meneruskan pilihan tamu
+  const own = template.filter && template.filter !== NO_FILTER
+  return { filter: !own && options.filters.includes(guestLook.filter) ? guestLook.filter : options.filter, fisheye: options.fisheye && !!guestLook.fisheye }
+}
+
+const lookOf = s => Object.assign({ date: s.startedAt }, s.look)
+
+let drawThumbs = () => {}
+
+function renderCameraLooks() {
+  drawThumbs = renderFilterBar($('filter-bar'), {
+    options: lookOptions(session.theme, session.template),
+    look: lookOf(session),
+    onChange: change => {
+      if (mode !== 'ready') return
+      Object.assign(session.look, change)
+      Object.assign(guestLook, change)
+      armStart() // tamu masih memilih: jangan difoto dulu
+    }
+  })
+  // mengulang foto: filter diganti di layar review, karena berlaku untuk semua foto
+  if (session.photos.some(Boolean)) $('filter-bar').hidden = true
+}
+
 /* =========================
    KAMERA
 ========================= */
 
 let pendingShots = [] // foto yang belum diambil di layar kamera ini
+let mode = 'loading'  // loading | ready | shooting | error
+
+function setMode(next) {
+  mode = next
+  $('screen-camera').dataset.mode = next // judul dan baris filter mengikuti ini di CSS
+  $('camera-loading').hidden = next !== 'loading'
+  $('camera-actions').hidden = next !== 'ready'
+  $('camera-error').hidden = next !== 'error'
+  $('countdown').hidden = true
+}
 
 // kotak foto di frame: menentukan bagian gambar kamera yang dilihat tamu dan yang dipotret
 function slotAspect(index) {
@@ -315,26 +371,25 @@ function slotAspect(index) {
   return slot.w / slot.h
 }
 
+let shownShot = 0
+
+function showShot(index) {
+  shownShot = index
+  stage.style.setProperty('--shot', slotAspect(index))
+  $('shot-progress').textContent = session.photos[index]
+    ? `Ulangi foto ${index + 1}`
+    : `Foto ${index + 1} dari ${session.photos.length}`
+}
+
 async function openCamera(indices) {
   show('camera')
   pendingShots = indices
-  video.style.setProperty('--shot', slotAspect(indices[0]))
   const myFlow = flowId
-  const total = session.photos.length
-
-  $('camera-error').hidden = true
-  $('countdown').hidden = true
-  // selama kamera menyala hanya tampil "Menyalakan kamera…"; tombol Mulai baru muncul setelah siap
-  $('camera-actions').hidden = true
-  $('camera-loading').hidden = false
-  $('shot-progress').textContent = session.photos[indices[0]]
-    ? `Ulangi foto ${indices[0] + 1}`
-    : `Foto ${indices[0] + 1} dari ${total}`
+  setMode('loading')
+  showShot(indices[0])
 
   // kamera tidak kunjung siap (mis. izin tidak dijawab) → jangan macet di layar ini
-  after(CONFIG.IDLE_TIMEOUT_SECONDS * 1000, () => {
-    if (!$('camera-loading').hidden) leaveCamera()
-  })
+  after(CONFIG.IDLE_TIMEOUT_SECONDS * 1000, leaveCamera)
 
   try {
     await startCamera(video)
@@ -346,18 +401,22 @@ async function openCamera(indices) {
     if (currentScreen !== 'camera') stopCamera(video) // layar sudah ditinggalkan: matikan kamera
     return
   }
-  $('camera-loading').hidden = true
-  $('camera-actions').hidden = false
+  setMode('ready')
+  renderCameraLooks()
+  stopPreview = startLivePreview(video, $('camera-fx'), () => ({ look: lookOf(session), aspect: slotAspect(shownShot), drawThumbs }))
+  armStart()
+}
 
-  let started = false
-  const begin = () => {
-    if (started) return
-    started = true
-    shoot(indices, myFlow)
-  }
-  $('shoot-btn').onclick = begin
+function armStart() {
+  clearTimers()
   countdownText($('auto-start'), CONFIG.AUTO_START_SECONDS, begin)
 }
+
+function begin() {
+  if (mode === 'ready') shoot(pendingShots, flowId)
+}
+
+$('shoot-btn').addEventListener('click', begin)
 
 // ulangi foto: foto lain sudah ada, jadi kembali ke review; selain itu ke awal
 function leaveCamera() {
@@ -366,12 +425,11 @@ function leaveCamera() {
 }
 
 function showCameraError(err, indices) {
+  stopPreview()
   stopCamera(video)
-  $('camera-loading').hidden = true
-  $('camera-actions').hidden = true
-  $('countdown').hidden = true
+  clearTimers()
+  setMode('error')
   $('camera-error-text').textContent = cameraErrorMessage(err)
-  $('camera-error').hidden = false
   $('camera-retry').onclick = () => openCamera(indices)
   $('camera-leave').textContent = session.photos.every(Boolean) ? 'Pakai foto sebelumnya' : 'Kembali ke awal'
   $('camera-leave').onclick = leaveCamera
@@ -386,7 +444,7 @@ onCameraLost(() => {
 // kamera dipasang lagi: coba otomatis, tanpa menunggu tombol "Coba lagi"
 onCamerasChanged(() => {
   checkCamera()
-  if (currentScreen === 'camera' && !$('camera-error').hidden) openCamera(pendingShots)
+  if (currentScreen === 'camera' && mode === 'error') openCamera(pendingShots)
 })
 
 let cameraMissing = null // nama kamera pilihan operator yang tidak terpasang
@@ -400,14 +458,13 @@ async function checkCamera() {
 }
 
 async function shoot(indices, myFlow) {
-  $('camera-actions').hidden = true
-  const total = session.photos.length
+  clearTimers()
+  setMode('shooting')
 
   for (let n = 0; n < indices.length; n++) {
     const index = indices[n]
     pendingShots = indices.slice(n)
-    video.style.setProperty('--shot', slotAspect(index))
-    if (indices.length > 1 || total === 1) $('shot-progress').textContent = `Foto ${index + 1} dari ${total}`
+    showShot(index)
 
     await bigCountdown(CONFIG.COUNTDOWN_SECONDS, myFlow)
     if (myFlow !== flowId) return
@@ -482,44 +539,130 @@ async function openReview() {
     list.append(item)
   })
 
-  const confirmBtn = $('confirm-btn')
-  confirmBtn.disabled = true
   $('review-final').removeAttribute('src')
+  $('decor-btn').hidden = !(session.theme && session.theme.options && session.theme.options.stickers)
+  renderReviewLooks(myFlow)
+  renderFinal(myFlow)
+}
+
+function renderReviewLooks(myFlow) {
+  const first = new Image()
+  const drawThumbs = renderFilterBar($('review-filter-bar'), {
+    options: lookOptions(session.theme, session.template),
+    look: lookOf(session),
+    onChange: change => {
+      if (finishing) return
+      session.look = Object.assign({}, session.look, change)
+      saveDraft(session)
+      drawFirst()
+      renderFinal(myFlow)
+    }
+  })
+  const drawFirst = () => {
+    if (myFlow !== flowId) return
+    try {
+      drawThumbs(first, first.naturalWidth, first.naturalHeight)
+    } catch (err) {
+      console.error('Pratinjau filter gagal digambar:', err) // hasil akhir tetap harus disusun
+    }
+  }
+  first.onload = drawFirst
+  first.src = session.photos[0]
+}
+
+let lastGood = null // hasil terakhir yang berhasil, beserta foto, filter, dan hiasannya
+let composing = 0 // naik setiap kali hasil akhir disusun; hanya yang terakhir dipakai
+
+async function renderFinal(myFlow) {
+  const mine = ++composing
+  const confirmBtn = $('confirm-btn')
+  clearTimers() // waktu habis di tengah penyusunan akan menyimpan hasil yang lama
+  confirmBtn.disabled = true
+  $('decor-btn').disabled = true
+  $('review-final').classList.add('is-stale')
   reviewError('')
 
   let result
   try {
     result = await composeFinal(session)
   } catch (error) {
-    if (myFlow !== flowId) return
+    if (myFlow !== flowId || mine !== composing) return
+    // filter atau hiasan baru gagal: kembali ke hasil sebelumnya, asalkan fotonya masih sama
+    if (lastGood && lastGood.session === session && lastGood.photos.every((p, i) => p === session.photos[i])) {
+      session.look = lastGood.look
+      session.decor = lastGood.decor
+      saveDraft(session)
+      renderReviewLooks(myFlow)
+      showFinal(lastGood.final)
+      reviewError('Perubahan tadi gagal diproses, jadi hasil sebelumnya yang dipakai.')
+      return
+    }
     reviewError('Foto gagal diproses. Ulangi salah satu foto, atau panggil petugas.')
     after(CONFIG.REVIEW_TIMEOUT_SECONDS * 1000, goHome)
     return
   }
-  if (myFlow !== flowId) return
-  session.final = result.final
+  if (myFlow !== flowId || mine !== composing) return
+  lastGood = { session, final: result.final, photos: session.photos.slice(), look: session.look, decor: structuredClone(session.decor) }
   if (result.withoutFrame) reviewError('Frame gagal dimuat, jadi foto disimpan tanpa frame.')
+  else if (result.missing) reviewError(`${result.missing} gagal dipasang, jadi foto disimpan tanpa ${result.missing.toLowerCase()}.`)
+  showFinal(result.final)
+}
 
-  $('review-final').src = session.final
+function showFinal(final) {
+  session.final = final
+  $('review-final').src = final
+  $('review-final').classList.remove('is-stale')
+  $('decor-btn').disabled = false
+  const confirmBtn = $('confirm-btn')
   confirmBtn.disabled = false
   confirmBtn.onclick = () => finishSession(true)
   startReviewTimer()
 }
 
-async function composeFinal({ template, photos, frameSrc }) {
-  const compose = src => composeImage(template, photos, src, { quality: CONFIG.FINAL_QUALITY })
+// stiker dan coretan. Hitung mundur review berhenti selama menghias; dialognya menutup sendiri kalau ditinggal.
+$('decor-btn').addEventListener('click', async () => {
+  if (finishing || !session.final) return
+  const myFlow = flowId
+  clearTimers()
+  $('screen-review').inert = true
   try {
-    return { final: await compose(frameSrc), withoutFrame: false }
+    const { final: base } = await composeFinal(Object.assign({}, session, { decor: [] }))
+    // disimpan tiap perubahan, supaya refresh di tengah menghias tidak menghilangkannya
+    const save = items => {
+      if (myFlow !== flowId) return
+      session.decor = items
+      saveDraft(session)
+    }
+    await editDecor($('decor-dialog'), { base, items: session.decor || [], idleSeconds: CONFIG.REVIEW_TIMEOUT_SECONDS, onChange: save })
+  } catch (err) {
+    console.error('Layar hias gagal dibuka:', err)
+  } finally {
+    $('screen-review').inert = false
+  }
+  if (myFlow === flowId) renderFinal(myFlow)
+})
+
+async function composeFinal(s) {
+  const { template, photos, frameSrc } = s
+  let missing = '' // 'Filter' atau 'Hiasan' yang gagal dipasang
+  const onProblem = (err, what) => {
+    console.error(`${what} gagal dipasang:`, err)
+    missing = missing && missing !== what ? 'Filter dan hiasan' : what
+  }
+  const compose = (src, extras) => composeImage(template, photos, src, Object.assign({ quality: CONFIG.FINAL_QUALITY, onProblem }, extras))
+  const extras = { look: lookOf(s), decor: s.decor }
+  try {
+    return { final: await compose(frameSrc, extras), withoutFrame: false, missing }
   } catch (err) {
     console.error('Frame gagal dipasang:', err)
     // lebih baik foto tanpa frame daripada tamu kehilangan fotonya
-    return { final: await compose(null), withoutFrame: true }
+    // dan kalau itu pun gagal, fotonya saja
+    return { final: await compose(null, extras).catch(() => compose(null)), withoutFrame: true, missing }
   }
 }
 
 function startReviewTimer() {
-  screenTimers.forEach(t => clearTimeout(t))
-  screenTimers = []
+  clearTimers()
   countdownText($('review-timer'), CONFIG.REVIEW_TIMEOUT_SECONDS, () => finishSession(false))
 }
 
@@ -541,6 +684,8 @@ async function finishSession(saved) {
   session.wantsPrint = session.wantsPrint || saved // tetap berlaku kalau penyimpanan harus diulang
   $('confirm-btn').disabled = true
   $('discard-btn').disabled = true
+  $('review-filter-bar').inert = true
+  $('decor-btn').disabled = true
 
   try {
     await queueSession(session, session.wantsPrint)
@@ -555,6 +700,8 @@ async function finishSession(saved) {
     finishing = false
     $('confirm-btn').disabled = false
     $('discard-btn').disabled = false
+    $('review-filter-bar').inert = false
+    $('decor-btn').disabled = false
   }
 }
 

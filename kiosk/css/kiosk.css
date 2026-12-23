@@ -11,6 +11,7 @@ body {
 
 .kiosk {
   height: 100dvh;
+  background: linear-gradient(135deg, var(--surface), var(--accent-tint));
 }
 
 .screen {
@@ -24,7 +25,7 @@ body {
 .screen-center {
   align-items: center;
   justify-content: center;
-  background: var(--surface);
+  background: none;
 }
 
 .muted {
@@ -191,6 +192,11 @@ body {
   color: var(--muted);
 }
 
+.start-btn.btn {
+  border: 5px solid var(--bg);
+  height: 104px;
+}
+
 .home-status {
   position: absolute;
   bottom: clamp(16px, 3vh, 32px);
@@ -198,10 +204,6 @@ body {
   right: 0;
   display: flex;
   justify-content: center;
-}
-
-.frame-grid:empty {
-  display: none; /* daftar kosong tidak boleh memakan ruang (spinner tetap di tengah) */
 }
 
 /* ===== indikator memuat ===== */
@@ -237,20 +239,25 @@ body {
   flex-wrap: wrap;
   align-content: flex-start;
   justify-content: center;
-  gap: 20px;
-  padding: 8px;
+  gap: 22px;
+  padding: 12px;
+}
+
+.frame-grid:empty {
+  display: none; /* daftar kosong tidak boleh memakan ruang (spinner tetap di tengah) */
 }
 
 .frame-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: clamp(180px, 22vw, 260px);
-  padding: 16px;
-  border: 2px solid var(--line);
+  padding: 14px 14px 18px;
+  border: 3px solid transparent;
   border-radius: var(--radius);
   background: var(--bg);
+  box-shadow: var(--shadow-sm);
   font: inherit;
   color: var(--ink);
   cursor: pointer;
@@ -258,7 +265,8 @@ body {
 }
 
 .frame-card:hover,
-.frame-card:focus-visible {
+.frame-card:focus-visible,
+.frame-card.is-loading {
   border-color: var(--accent);
   box-shadow: var(--shadow);
   transform: translateY(-2px);
@@ -273,6 +281,7 @@ body {
 .frame-thumb {
   width: 100%;
   height: clamp(200px, 38vh, 340px);
+  padding: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -283,6 +292,7 @@ body {
 .frame-thumb img {
   max-width: 100%;
   max-height: 100%;
+  border-radius: 4px;
   box-shadow: var(--shadow-sm);
 }
 
@@ -293,12 +303,15 @@ body {
 }
 
 .frame-count {
-  font-size: 0.9rem;
-  color: var(--muted);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 /* ===== kamera ===== */
-/* kamera memenuhi seluruh layar; judul dan tombol melayang di atas video */
+/* kamera memenuhi layar; judul, tombol, dan filter melayang di atasnya */
 .camera {
   position: relative;
   padding: 0;
@@ -309,8 +322,8 @@ body {
   position: relative;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
-  background: #1a1a1a;
+  padding: clamp(8px, 1.6vmin, 20px);
+  container-type: size; /* ukuran video dihitung dari kotak ini (cqw/cqh) */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -318,10 +331,21 @@ body {
 
 /* --shot = rasio kotak foto di frame, jadi yang terlihat di sini = yang masuk ke hasil foto */
 .camera-view {
-  width: min(100vw, calc(100dvh * var(--shot, 1.5)));
+  width: min(100cqw, calc(100cqh * var(--shot, 1.5)));
   aspect-ratio: var(--shot, 1.5);
   object-fit: cover;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  background: var(--surface-2);
   /* sengaja TIDAK di-mirror: tampilan = hasil foto */
+}
+
+/* pratinjau filter: menumpuk persis di atas video, di bawah hitung mundur */
+canvas.camera-view {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  box-shadow: none;
 }
 
 .countdown {
@@ -337,14 +361,16 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: min(48vh, 400px);
-  height: min(48vh, 400px);
+  width: min(44vh, 60vw, 360px);
+  aspect-ratio: 1;
+  border: 8px solid var(--bg);
   border-radius: 50%;
   background: rgba(var(--accent-rgb), 0.92);
+  box-shadow: 0 0 0 5px var(--accent);
   color: var(--accent-ink);
   font-family: var(--font-heading);
   font-weight: 800;
-  font-size: min(30vh, 250px);
+  font-size: min(26vh, 34vw, 220px);
   animation: tick 1s ease-out;
 }
 
@@ -371,6 +397,7 @@ body {
   to { opacity: 0; }
 }
 
+.camera-loading,
 .camera-error {
   position: absolute;
   inset: 0;
@@ -378,14 +405,18 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 18px;
   padding: 24px;
-  background: var(--surface);
+  background: linear-gradient(135deg, var(--surface), var(--accent-tint));
   text-align: center;
-  font-size: 1.1rem;
+  font-size: clamp(1.1rem, 2.6vh, 1.6rem);
 }
 
-.camera-actions,
+.camera-loading p,
+.camera-error p {
+  margin: 0;
+}
+
 .review-actions {
   display: flex;
   flex-direction: column;
@@ -393,72 +424,118 @@ body {
   gap: 10px;
 }
 
-/* "Foto x dari 3": teks kecil polos di kiri atas, di atas video */
+/* "Foto x dari 3": label kecil di kiri atas, hanya selama memotret */
 .camera .screen-head {
   position: absolute;
   z-index: 1; /* elemen berposisi yang muncul lebih akhir (video) akan menimpa tanpa ini */
-  top: clamp(16px, 3vh, 28px);
-  left: clamp(16px, 3vw, 32px);
+  top: clamp(20px, 4vh, 40px);
+  left: clamp(20px, 3.5vw, 44px);
   display: block;
   pointer-events: none;
 }
 
-/* label baru muncul setelah foto dimulai: sembunyikan selama tombol Mulai tampil (atau kamera error) */
-.camera:has(.camera-actions:not([hidden])) .screen-head,
-.camera:has(.camera-loading:not([hidden])) .screen-head,
-.camera:has(.camera-error:not([hidden])) .screen-head {
+.camera:not([data-mode="shooting"]) .screen-head,
+.camera:not([data-mode="ready"]) .filter-bar {
   display: none;
 }
 
-/* kamera sedang menyala: spinner di tengah, di atas lapisan gelap yang sama dengan layar Mulai */
-.camera .camera-loading {
+.camera .screen-title h2,
+.camera-hint {
+  margin: 0;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: var(--shadow-sm);
+  font-family: var(--font-body);
+  font-size: clamp(1rem, 2.2vh, 1.4rem);
+  font-weight: 600;
+}
+
+/* tombol mulai di tengah, seperti tombol rana: isi aksen, cincin putih, cincin aksen */
+.camera-actions {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 24px;
-  background: rgba(10, 10, 10, 0.6);
-  color: #fff;
-  font-size: clamp(1.6rem, 3.6vh, 2.6rem);
+  gap: clamp(20px, 3.4vh, 36px);
+  pointer-events: none; /* baris filter di bawahnya harus bisa diketuk */
 }
 
-.camera .camera-loading p {
-  margin: 0;
+.camera-actions .btn {
+  pointer-events: auto;
+  height: clamp(110px, 19vh, 220px);
+  padding: 0 clamp(3rem, 7vw, 7rem);
+  border: 7px solid var(--bg);
+  box-shadow: 0 0 0 5px var(--accent), var(--shadow);
+  font-size: clamp(2.2rem, 6vh, 4.4rem);
 }
 
-.camera .screen-title {
-  text-align: left;
+/* ===== filter ===== */
+.filter-bar {
+  flex: none;
+  display: flex;
+  gap: 10px;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 
-.camera .screen-title h2 {
-  font-family: var(--font-body);
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: #fff;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
-}
-
-/* tombol mulai + hitung mundur otomatis di tengah, di atas lapisan gelap.
-   Lapisan ini ikut hilang saat .camera-actions disembunyikan (pemotretan mulai). */
-.camera .camera-actions {
+.camera .filter-bar {
   position: absolute;
-  inset: 0;
-  justify-content: center;
-  gap: 24px;
-  background: rgba(10, 10, 10, 0.6);
+  z-index: 1;
+  bottom: clamp(16px, 3vh, 32px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 8px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: var(--shadow);
 }
 
-.camera .camera-actions .btn-xl {
-  height: clamp(140px, 24vh, 280px);
-  padding: 0 clamp(4rem, 10vw, 10rem);
-  font-size: clamp(2.8rem, 7.5vh, 5.5rem);
+.filter-chip {
+  flex: none;
+  width: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 6px;
+  border: 3px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.camera .camera-actions .muted {
-  color: #fff;
-  font-size: clamp(1.6rem, 3.6vh, 2.6rem);
+.filter-chip canvas {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+
+.filter-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+
+.filter-chip:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}
+
+.filter-bar[inert] {
+  opacity: 0.5;
 }
 
 /* ===== review ===== */
@@ -492,8 +569,9 @@ body {
   position: relative;
   border-radius: var(--radius-sm);
   overflow: hidden;
-  border: 1px solid var(--line);
-  background: var(--surface);
+  border: 5px solid var(--bg);
+  background: var(--bg);
+  box-shadow: var(--shadow-sm);
 }
 
 .review-photo img {
@@ -539,13 +617,129 @@ body {
   justify-content: center;
   padding: 16px;
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--bg);
+  box-shadow: var(--shadow-sm);
 }
 
 .review-final img {
   max-width: 100%;
   max-height: 100%;
   box-shadow: var(--shadow);
+  transition: opacity 0.15s ease;
+}
+
+/* ===== hias foto ===== */
+.review-final {
+  position: relative;
+}
+
+.decor-btn {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.decor[open] {
+  display: flex;
+  gap: clamp(16px, 3vw, 40px);
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: clamp(12px, 3vw, 32px);
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.decor-stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.decor-stage canvas {
+  max-width: 100%;
+  max-height: 100%;
+  box-shadow: var(--shadow);
+  touch-action: none; /* jari menggambar, bukan menggulir */
+  cursor: crosshair;
+}
+
+.decor-side {
+  flex: none;
+  width: min(380px, 42vw);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  overflow-y: auto;
+}
+
+.decor-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.decor-row[inert] {
+  opacity: 0.4;
+}
+
+.decor-sticker {
+  width: 72px;
+  height: 72px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.decor-sticker canvas {
+  display: block;
+  width: 100%;
+}
+
+.decor-row .btn {
+  padding: 0 1.1rem;
+}
+
+.decor-pen {
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.decor-pen[aria-pressed="true"] {
+  outline: 4px solid var(--accent);
+  outline-offset: 3px;
+}
+
+#decor-pens {
+  gap: 14px;
+  padding: 7px;
+}
+
+.decor-end {
+  display: flex;
+  gap: 10px;
+}
+
+.decor-end .btn {
+  flex: 1;
+  padding: 0 1rem;
+}
+
+/* hasil lama, selagi yang baru disusun */
+.review-final img.is-stale {
+  opacity: 0.45;
 }
 
 .review-buttons {
@@ -637,6 +831,21 @@ body {
   background: #1a1a1a;
 }
 
+/* ada baris filter: tombol turun ke atasnya, supaya tamu melihat wajahnya saat memilih filter */
+@media (min-width: 821px) and (min-height: 521px) and (orientation: landscape) {
+  .camera:has(.filter-bar:not([hidden])) .camera-actions {
+    justify-content: flex-end;
+    gap: 14px;
+    padding-bottom: calc(clamp(16px, 3vh, 32px) + 120px);
+  }
+
+  .camera:has(.filter-bar:not([hidden])) .camera-actions .btn {
+    height: clamp(76px, 11vh, 130px);
+    padding: 0 2.6rem;
+    font-size: clamp(1.5rem, 3.6vh, 2.6rem);
+  }
+}
+
 /* ===== layar kecil / potret ===== */
 @media (max-width: 820px), (orientation: portrait) {
   .review-body {
@@ -654,21 +863,9 @@ body {
     height: 45dvh;
   }
 
-  /* tombol di bawah pratinjau, bukan menutupi wajah tamu */
-  .camera .camera-actions {
-    justify-content: flex-end;
-    padding-bottom: 5dvh;
-    background: none;
-  }
-
-  .camera .camera-actions .btn-xl {
-    height: clamp(88px, 11dvh, 140px);
-    padding: 0 3rem;
-    font-size: clamp(1.6rem, 4dvh, 3rem);
-  }
-
-  .camera .camera-actions .muted {
-    font-size: clamp(1.1rem, 2.2dvh, 1.6rem);
+  /* tombol hias ada di hasil akhir: tampilkan tanpa perlu menggulir */
+  .review-final:has(.decor-btn:not([hidden])) {
+    order: -1;
   }
 
   .review-photos {
@@ -681,5 +878,74 @@ body {
     height: 64px;
     padding: 0 1.8rem;
     font-size: 1.25rem;
+  }
+}
+
+@media (orientation: portrait) {
+  .decor[open] {
+    flex-direction: column;
+  }
+
+  .decor-side {
+    width: auto;
+    gap: 10px;
+    justify-content: flex-end;
+  }
+
+  .decor-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .decor-row > * {
+    flex: none;
+  }
+}
+
+@media (max-width: 820px), (orientation: portrait) {
+  /* tombol di bawah, bukan menutupi wajah tamu */
+  .camera-actions {
+    justify-content: flex-end;
+    padding-bottom: 5dvh;
+  }
+
+  .camera-actions .btn {
+    height: clamp(84px, 10dvh, 132px);
+    padding: 0 2.6rem;
+    font-size: clamp(1.5rem, 3.6dvh, 2.6rem);
+  }
+
+  /* baris filter di atas, supaya tidak bertumpuk dengan tombol */
+  .camera .filter-bar {
+    top: clamp(12px, 2dvh, 28px);
+    bottom: auto;
+  }
+}
+
+/* HP mendatar: nama filter saja, thumbnail akan menutupi kamera */
+@media (max-height: 520px) and (orientation: landscape) {
+  .filter-chip {
+    width: auto;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0 12px;
+  }
+
+  .filter-chip canvas {
+    display: none;
+  }
+
+  .camera-actions {
+    justify-content: center;
+    padding-bottom: 0;
+  }
+
+  .camera-actions .btn {
+    height: 80px;
+  }
+
+  .camera .filter-bar {
+    top: auto;
+    bottom: 12px;
   }
 }

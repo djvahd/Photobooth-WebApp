@@ -758,6 +758,14 @@ body.printer-off .print-only { display: none !important; }
 
 .theme-frame img { width: 40px; height: 56px; object-fit: contain; }
 
+.theme-styles { max-height: none; }
+
+.theme-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+
 /* ===== pengaturan ===== */
 .settings-grid {
   display: grid;
