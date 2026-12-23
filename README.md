@@ -62,6 +62,11 @@ Butuh **Node.js** (sudah terpasang kalau `node -v` di terminal menampilkan versi
 3. Kalau log menulis *"Belum selesai"*, klik **Run** lagi sampai muncul *"Selesai"*.
    File disalin (bukan dipindah), jadi data di akun lama tetap utuh.
 
+### Mencari file yang tidak terpakai di Drive
+
+Di editor Apps Script: buka **Orphans.gs** → pilih fungsi **laporanFileYatim** → ▶ **Run** → lihat Execution log.
+Hanya laporan, tidak ada yang dihapus. Kalau log menulis *"Belum selesai"*, klik **Run** lagi.
+
 ### Tes backend
 
 ```bash
@@ -108,6 +113,8 @@ Alur tamu: **Mulai → pilih frame → foto (hitung mundur, otomatis) → review
   pilih fungsi **buatKodePairing** → ▶ Run → lihat kodenya di *Execution log* (berlaku 10 menit).
 - **Tahan internet putus:** setiap sesi disimpan dulu di perangkat (IndexedDB), lalu diupload di
   belakang layar. QR langsung muncul; kalau internet putus atau halaman di-refresh, upload melanjutkan sendiri.
+- **Dibuka tanpa internet:** setelah sekali dibuka saat online, `/kiosk/` tetap bisa dibuka dan dimuat ulang saat offline
+  (`kiosk/sw.js`). Pakai alamat `/kiosk/`, bukan `/`. Versi baru dipakai saat halaman dibuka lagi, tidak di tengah sesi tamu.
 - **Pengaturan tersembunyi:** tekan lama 5 detik pada judul di halaman awal → status upload,
   pilihan kamera, coba upload lagi, layar penuh. Memutus kiosk dilakukan dari admin: **Perangkat → Cabut akses**.
 - **Ubah durasi hitung mundur, kualitas foto, dll.:** `kiosk/js/config.js`. Nama acara dan logo (`shared/logo.svg`): `shared/brand.js`.
@@ -122,6 +129,8 @@ Disarankan membuka kiosk di Chrome mode kiosk supaya layar penuh dan tidak bisa 
 ```bash
 chrome --kiosk https://<situs-cloudflare>/kiosk/
 ```
+
+Sebelum dipakai acara, jalankan uji perangkat asli: [docs/uji-perangkat.md](docs/uji-perangkat.md).
 
 ---
 

@@ -50,6 +50,7 @@ function saveTemplate_(body) {
   const config = validateTemplateConfig_(body.config)
   const active = body.active === undefined ? true : !!body.active
   const sortOrder = int_(body.sortOrder, 'Urutan', { min: 0, max: 999, def: 0 })
+  const baseVersion = str_(body.baseVersion, 'baseVersion', { optional: true, max: 40 })
   const frame = body.frameData ? decodeBase64_(body.frameData, ['image/png'], MAX_FRAME_BYTES) : null
   if (frame && !isCompletePng_(frame.bytes)) throw new AppError('invalid_input', 'File PNG frame rusak atau terpotong. Coba simpan ulang lalu unggah lagi.')
 
@@ -57,6 +58,7 @@ function saveTemplate_(body) {
     const templates = table_('Templates')
     const existing = id ? templates.findBy('id', id) : null
     if (id && !existing) throw new AppError('not_found', 'Template tidak ditemukan')
+    if (existing) requireVersion_(existing, baseVersion)
 
     const templateId = existing ? existing.id : 'tpl-' + randomHex_().slice(0, 8)
     let frameFileId = existing ? existing.frameFileId : ''

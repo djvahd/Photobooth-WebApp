@@ -102,6 +102,14 @@ function str_(value, name, opts) {
   return v
 }
 
+// Dua admin mengubah frame atau tema yang sama: baseVersion = versi yang dibuka pemanggil.
+// Tidak dikirim (admin versi lama, atau sengaja menimpa) → tidak diperiksa.
+function requireVersion_(row, baseVersion) {
+  if (baseVersion && row.updatedAt !== baseVersion) {
+    throw new AppError('conflict', 'Data ini sudah diubah sejak kamu membukanya')
+  }
+}
+
 function int_(value, name, opts) {
   const o = opts || {}
   if ((value === undefined || value === null || value === '') && o.def !== undefined) return o.def

@@ -82,6 +82,16 @@ export async function retryFailed() {
   kick(0)
 }
 
+// permintaan "coba lagi" dari admin; penandanya disimpan supaya refresh tidak mengulanginya
+const RETRY_KEY = 'pb.kiosk.retryUploads'
+
+export async function handleRetryRequest(request) {
+  if (!request || localStorage.getItem(RETRY_KEY) === request) return false
+  await retryFailed()
+  localStorage.setItem(RETRY_KEY, request) // setelah berhasil: kalau gagal, dicoba lagi di heartbeat berikutnya
+  return true
+}
+
 async function run() {
   if (!getDevice()) return // belum di-pairing: antrean menunggu
   if (running) {

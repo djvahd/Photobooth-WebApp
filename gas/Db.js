@@ -62,6 +62,13 @@ function table_(name) {
         .map((values, i) => decode(values, i + 2))
     },
 
+    // isi satu kolom saja, untuk menghitung tanpa membaca seluruh tabel
+    column(name) {
+      const last = sheet.getLastRow()
+      if (last < 2) return []
+      return sheet.getRange(2, headers.indexOf(name) + 1, last - 1, 1).getValues().map(v => decodeValue_(name, v[0]))
+    },
+
     // baca satu kolom dulu, baru satu baris yang cocok (jauh lebih ringan daripada all())
     findBy(column, value) {
       const col = headers.indexOf(column)

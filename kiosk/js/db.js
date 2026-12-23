@@ -15,7 +15,11 @@ function open() {
         if (!db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox', { keyPath: 'sessionId' })
         if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv')
       }
-      req.onsuccess = () => resolve(req.result)
+      req.onsuccess = () => {
+        // browser bisa menutup paksa koneksi (mis. disk bermasalah): panggilan berikutnya membuka yang baru
+        req.result.onclose = () => { dbPromise = null }
+        resolve(req.result)
+      }
       req.onerror = () => reject(req.error)
     })
     // gagal dibuka → percobaan berikutnya membuka ulang, bukan memakai kegagalan yang sama

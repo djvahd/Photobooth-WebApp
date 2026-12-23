@@ -148,6 +148,16 @@ call('heartbeat', { adminToken: A, info: { printer: 'ready' } })
 const st = call('getStatus', { adminToken: A }).data
 check('getStatus: heartbeat kiosk & admin + antrian', st.admin.info.printer === 'ready' && st.devices.find(d => d.name === 'Kiosk Utama').heartbeat && st.printQueue.queued === 1)
 
+/* ---------- permintaan coba lagi upload ---------- */
+{
+  const kiosks = call('listDevices', { adminToken: A }).data
+  const id = kiosks.find(d => d.name === 'Kiosk Utama').id
+  const asked = token => call('heartbeat', { deviceToken: token }).data.config.retryUploads
+  check('tanpa permintaan → kosong', asked(K) === '')
+  const r = call('retryUploads', { adminToken: A, deviceId: id })
+  check('permintaan coba lagi sampai ke kiosk yang dituju saja', r.ok && asked(K) === r.data.requestedAt && asked(K2) === '')
+  check('coba lagi hanya untuk admin dan perangkat yang ada', err(call('retryUploads', { deviceToken: K, deviceId: id })) === 'unauthorized' && err(call('retryUploads', { adminToken: A, deviceId: 'dev-tidak-ada' })) === 'not_found')
+}
 /* ---------- 9. cabut perangkat ---------- */
 const devId = call('listDevices', { adminToken: A }).data.find(d => d.name === 'Kiosk 2').id
 call('revokeDevice', { adminToken: A, deviceId: devId })
@@ -411,6 +421,67 @@ check('error tak terduga → "internal" tanpa detail', err(r4) === 'internal' &&
   check('kolom baru ditambahkan sendiri saat tema disimpan', columns[7] === 'options' && same(kioskTheme().options, none3)
     && same(save3({ options }).data.options, options) && sheet.getRange(1, 8, 1, 1).getValues()[0][0] === 'options' && kioskTheme().name === 'Tiga')
   check('kembali ke tampilan standar', admin('activateTheme', { themeId: '' }).ok && kioskTheme() === null)
+}
+/* ---------- dua admin mengubah data yang sama ---------- */
+{
+  const token = call('adminLogin', { password: 'rahasia-admin' }).data.adminToken
+  const admin = (action, body) => call(action, Object.assign({ adminToken: token }, body))
+  const config = { width: 500, height: 500, slots: [{ x: 0, y: 0, w: 500, h: 500 }] }
+  const colors = { accent: '#111111', bg: '#ffffff' }
+  const pause = () => { const t = Date.now(); while (Date.now() - t < 3); } // versi = waktu simpan
+  for (const [action, list, base] of [
+    ['saveTemplate', () => admin('listTemplates').data, { name: 'Awal', config }],
+    ['saveTheme', () => admin('listThemes').data.items, { name: 'Awal', colors }]
+  ]) {
+    const opened = admin(action, base).data // dibuka admin A dan B bersamaan
+    const save = body => admin(action, Object.assign({}, base, { id: opened.id }, body))
+    const name = () => list().find(x => x.id === opened.id).name
+    pause()
+    const first = save({ name: 'Admin A', baseVersion: opened.version })
+    pause()
+    const files = store.files.size
+    check(`${action}: simpanan kedua dari versi lama ditolak`, first.ok && err(save({ name: 'Admin B', baseVersion: opened.version, frameData: png })) === 'conflict' && name() === 'Admin A' && store.files.size === files)
+    check(`${action}: versi terbaru boleh menyimpan`, save({ name: 'Admin A2', baseVersion: first.data.version }).ok)
+    check(`${action}: menimpa dan admin versi lama (tanpa baseVersion) tetap bisa`, save({ name: 'Admin B' }).ok && name() === 'Admin B')
+  }
+}
+
+/* ---------- laporan file yatim ---------- */
+{
+  const old = f => { f.created = new Date(Date.now() - 2 * 3600e3); return f }
+  const put = (folder, name) => old(makeFile({ name, bytes: [1, 2, 3], mime: 'image/jpeg' }, folder))
+  const byName = (name, parent) => [...store.folders.values()].find(f => f.name === name && f.parent === parent)
+  const sessionsFolder = store.folders.get(store.props.SESSIONS_FOLDER_ID)
+  const framesFolder = store.folders.get(store.props.FRAMES_FOLDER_ID)
+  for (const f of store.files.values()) if (f.bytes) old(f)
+  gas.laporanFileYatim() // sisa dari tes-tes di atas
+  const before = gas.laporanFileYatim()
+  check('laporan yatim: file yang dipakai sesi, frame, dan tema tidak ikut', before.done && before.checked > before.orphans.length
+    && !before.orphans.some(o => /\/photo-\d+\.jpg$/.test(o.path) && ss.getSheetByName('Sessions').data.some(r => String(r[9]).includes(o.url.split('/').pop()))))
+
+  const day = sessionsFolder.createFolder('2026-02-01')
+  const a = put(day.createFolder('sesi-tanpa-baris'), 'photo-1.jpg')
+  put(framesFolder, 'tpl-hilang.png')
+  put(day, 'sampah.jpg').trashed = true
+  makeFile({ name: 'baru.jpg', bytes: [1], mime: 'image/jpeg' }, day) // mungkin sedang diunggah
+  const snapshot = () => JSON.stringify([...store.files.values()].map(f => [f.id, f.name, f.parent, f.trashed, f.sharing])) + store.folders.size + JSON.stringify(ss.sheets.map(s => s.data))
+  const state = snapshot()
+  const report = gas.laporanFileYatim()
+  const extra = report.orphans.map(o => o.path).filter(p => !before.orphans.some(o => o.path === p))
+  check('laporan yatim: menemukan sisa file, melewati sampah dan file baru', extra.sort().join() === 'Frames/tpl-hilang.png,Sessions/2026-02-01/sesi-tanpa-baris/photo-1.jpg', extra.join())
+  check('laporan yatim: tidak mengubah file, folder, atau Sheets', snapshot() === state && !a.trashed)
+
+  // waktu habis di tengah jalan: putaran berikutnya melanjutkan, tanpa ada yang terlewat atau dobel
+  useFakeClock(true)
+  const found = []
+  let rounds = 0
+  for (const f of store.folders.values()) { f.realGetFiles = f.getFiles; f.getFiles = function () { ctx.__clock.t += 90 * 1000; return this.realGetFiles() } }
+  ctx.__clock.t = Date.now()
+  let part
+  do { part = gas.laporanFileYatim(); found.push(...part.orphans.map(o => o.path)); rounds++ } while (!part.done && rounds < 100)
+  for (const f of store.folders.values()) f.getFiles = f.realGetFiles
+  useFakeClock(false)
+  check('laporan yatim: dilanjutkan setelah waktu habis', part.done && rounds > 2 && found.sort().join() === report.orphans.map(o => o.path).sort().join(), `${rounds} putaran, ${found.length} file`)
 }
 check('tulisan Sheets selalu di-flush sebelum lock dilepas', store.unsafeReleases === 0, String(store.unsafeReleases))
 

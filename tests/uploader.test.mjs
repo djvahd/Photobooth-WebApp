@@ -288,6 +288,23 @@ await idle()
   await idle()
 }
 
+/* ---------- admin meminta coba lagi ---------- */
+{
+  const failed = newItem('admin-ulang')
+  await outbox.put(failed)
+  intercept = b => (b.sessionId === failed.sessionId ? 'forbidden' : undefined)
+  uploader.kick()
+  const isFailed = async () => ((await outbox.get(failed.sessionId)) || {}).failed
+  await until(isFailed)
+  await idle()
+  check('backend lama (tanpa permintaan) → tidak ada yang berubah', await uploader.handleRetryRequest(undefined) === false && await isFailed())
+  check('masih ditolak → foto tetap ada', await uploader.handleRetryRequest('t1') && await until(async () => !uploader.getUploadState().uploading && await isFailed()))
+  check('permintaan yang sama tidak dikerjakan dua kali', await uploader.handleRetryRequest('t1') === false)
+  intercept = null
+  check('permintaan baru → sesi terkirim', await uploader.handleRetryRequest('t2') && await until(() => download(failed) === 'complete'))
+  await idle()
+}
+
 /* ---------- hasil ---------- */
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))
