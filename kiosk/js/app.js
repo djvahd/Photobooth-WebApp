@@ -6,7 +6,7 @@ import { api } from '../../shared/api.js'
 import { getDevice, setDevice, clearDevice, kioskApi } from './device.js'
 import { outbox } from './db.js'
 import { saveDraft, clearDraft, readDraft } from './draft.js'
-import { kick, onUploadState, getUploadState, refreshCounts, retryFailed } from './uploader.js'
+import { kick, onUploadState, getUploadState, refreshCounts, retryFailed, handleRetryRequest } from './uploader.js'
 import {
   startCamera, stopCamera, capturePhoto, cameraErrorMessage, listCameras, currentDeviceId,
   getCameraChoice, setCameraChoice, missingCamera, onCameraLost, onCamerasChanged
@@ -854,6 +854,7 @@ async function sendHeartbeat() {
     config = beat.config || {}
     localStorage.setItem(AUTO_PRINT_KEY, config.autoPrint ? '1' : '0')
     renderPrintNote()
+    handleRetryRequest(config.retryUploads).catch(err => console.error('Permintaan coba lagi gagal dijalankan:', err))
     await receiveTheme(config.theme || null)
   } catch (err) {
     if (err.code === 'unauthorized') handleUnauthorized()

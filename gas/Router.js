@@ -28,6 +28,7 @@ function routes_() {
     pairDevice: { auth: 'public', handler: pairDevice_ },
     listDevices: { auth: 'admin', handler: listDevices_ },
     revokeDevice: { auth: 'admin', handler: revokeDevice_ },
+    retryUploads: { auth: 'admin', handler: retryUploads_ },
     heartbeat: { auth: 'any', handler: heartbeat_ },
     getStatus: { auth: 'admin', handler: getStatus_ },
 

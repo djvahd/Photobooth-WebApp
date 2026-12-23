@@ -34,6 +34,8 @@ export function mount(root) {
         k.info.lastError ? el('dt', { text: 'Error terakhir' }) : null,
         k.info.lastError ? el('dd', { class: 'error-text', text: String(k.info.lastError) }) : null
       ),
+      Number(k.info.failedUploads) || (Number(k.info.pendingUploads) && k.info.lastError)
+        ? el('button', { class: 'btn btn-sm btn-outline', type: 'button', icon: 'arrow-clockwise', text: 'Coba upload lagi', onclick: () => retry(k) }) : null,
       el('button', { class: 'btn btn-sm btn-ghost', type: 'button', icon: 'link-break', text: 'Cabut akses', onclick: () => revoke(k) })
     )) : [emptyState('Belum ada kiosk. Klik "Tambah kiosk" untuk menghubungkan perangkat pertama.')]))
 
@@ -78,6 +80,15 @@ export function mount(root) {
       timer.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
       if (!left) clearInterval(tick)
     }, 1000)
+  }
+
+  async function retry(device) {
+    try {
+      await adminApi('retryUploads', { deviceId: device.id })
+      toast(device.online ? 'Permintaan terkirim. Kiosk mencoba lagi dalam satu menit.' : 'Permintaan disimpan. Kiosk mencoba lagi begitu online.', 'ok')
+    } catch (err) {
+      toast(err.code === 'unknown_action' ? 'Perlu backend versi baru. Untuk sekarang, tekan "Coba upload lagi" di pengaturan kiosk.' : err.message, 'bad')
+    }
   }
 
   async function revoke(device) {

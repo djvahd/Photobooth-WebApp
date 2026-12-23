@@ -148,6 +148,16 @@ call('heartbeat', { adminToken: A, info: { printer: 'ready' } })
 const st = call('getStatus', { adminToken: A }).data
 check('getStatus: heartbeat kiosk & admin + antrian', st.admin.info.printer === 'ready' && st.devices.find(d => d.name === 'Kiosk Utama').heartbeat && st.printQueue.queued === 1)
 
+/* ---------- permintaan coba lagi upload ---------- */
+{
+  const kiosks = call('listDevices', { adminToken: A }).data
+  const id = kiosks.find(d => d.name === 'Kiosk Utama').id
+  const asked = token => call('heartbeat', { deviceToken: token }).data.config.retryUploads
+  check('tanpa permintaan → kosong', asked(K) === '')
+  const r = call('retryUploads', { adminToken: A, deviceId: id })
+  check('permintaan coba lagi sampai ke kiosk yang dituju saja', r.ok && asked(K) === r.data.requestedAt && asked(K2) === '')
+  check('coba lagi hanya untuk admin dan perangkat yang ada', err(call('retryUploads', { deviceToken: K, deviceId: id })) === 'unauthorized' && err(call('retryUploads', { adminToken: A, deviceId: 'dev-tidak-ada' })) === 'not_found')
+}
 /* ---------- 9. cabut perangkat ---------- */
 const devId = call('listDevices', { adminToken: A }).data.find(d => d.name === 'Kiosk 2').id
 call('revokeDevice', { adminToken: A, deviceId: devId })

@@ -3,7 +3,7 @@
  *
  * Kiosk dan halaman admin mengirim heartbeat berkala. Disimpan di cache
  * (bukan Sheets) karena sering berubah dan tidak perlu disimpan permanen.
- * Balasan heartbeat kiosk membawa "config" (status cetak dan tema), jadi tidak perlu request terpisah.
+ * Balasan heartbeat kiosk membawa "config" (status cetak, tema, permintaan coba lagi upload), jadi tidak perlu request terpisah.
  * "info" bebas diisi klien, mis. { printer: "ready" } atau { pendingUploads: 2 }.
  */
 
@@ -15,7 +15,21 @@ function heartbeat_(body, ctx) {
 
   const beat = { at: nowIso_(), info }
   CacheService.getScriptCache().put(key, JSON.stringify(beat), HEARTBEAT_TTL)
-  return ctx.role === 'admin' ? beat : Object.assign({ config: kioskConfig_() }, beat)
+  if (ctx.role === 'admin') return beat
+  const retryUploads = CacheService.getScriptCache().get('retry_' + ctx.deviceId) || ''
+  return Object.assign({ config: Object.assign({ retryUploads }, kioskConfig_()) }, beat)
+}
+
+// Admin meminta satu kiosk mencoba lagi upload yang gagal. Permintaannya dititipkan di balasan heartbeat;
+// kiosk mengingat yang terakhir dikerjakan, jadi satu permintaan tidak dikerjakan berulang.
+function retryUploads_(body) {
+  const deviceId = str_(body.deviceId, 'deviceId', { max: 40 })
+  const device = table_('Devices').findBy('id', deviceId)
+  if (!device || device.revoked) throw new AppError('not_found', 'Perangkat tidak ditemukan')
+
+  const requestedAt = nowIso_()
+  CacheService.getScriptCache().put('retry_' + deviceId, requestedAt, HEARTBEAT_TTL)
+  return { id: deviceId, requestedAt }
 }
 
 function getStatus_() {
