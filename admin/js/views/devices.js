@@ -10,7 +10,7 @@ export function mount(root) {
   root.append(
     el('header', { class: 'view-head' },
       el('div', {}, el('h1', { text: 'Perangkat' }), el('p', { class: 'muted', text: 'Kiosk yang terhubung ke sistem.' })),
-      el('button', { class: 'btn btn-primary', type: 'button', text: '+ Tambah kiosk', onclick: addKiosk })
+      el('button', { class: 'btn btn-primary', type: 'button', icon: 'plus', text: 'Tambah kiosk', onclick: addKiosk })
     ),
     list,
     el('h2', { class: 'section-title print-only', text: 'Stasiun cetak' }),
@@ -32,7 +32,7 @@ export function mount(root) {
         k.info.lastError ? el('dt', { text: 'Error terakhir' }) : null,
         k.info.lastError ? el('dd', { class: 'error-text', text: String(k.info.lastError) }) : null
       ),
-      el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Cabut akses', onclick: () => revoke(k) })
+      el('button', { class: 'btn btn-sm btn-ghost', type: 'button', icon: 'link-break', text: 'Cabut akses', onclick: () => revoke(k) })
     )) : [emptyState('Belum ada kiosk. Klik "Tambah kiosk" untuk menghubungkan perangkat pertama.')]))
 
     const st = s.station

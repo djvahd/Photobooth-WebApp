@@ -96,11 +96,11 @@ export function mount(root) {
     notifCard.replaceChildren(
       el('h2', { text: 'Notifikasi' }),
       el('p', { class: 'muted', text: 'Tampilkan notifikasi browser saat kiosk offline, upload gagal, atau print bermasalah.' }),
-      permission === 'granted' ? el('p', { class: 'ok-text', text: '✓ Notifikasi aktif di browser ini' })
+      permission === 'granted' ? el('p', { class: 'ok-text', icon: 'check', text: 'Notifikasi aktif di browser ini' })
         : permission === 'denied' ? el('p', { class: 'error-text', text: 'Notifikasi diblokir. Izinkan lewat ikon gembok di address bar.' })
           : permission === 'unsupported' ? el('p', { class: 'muted', text: 'Browser ini tidak mendukung notifikasi.' })
             : el('button', {
-              class: 'btn btn-outline', type: 'button', text: 'Aktifkan notifikasi',
+              class: 'btn btn-outline', type: 'button', icon: 'bell', text: 'Aktifkan notifikasi',
               onclick: async () => { await Notification.requestPermission(); renderNotif() }
             })
     )
@@ -112,7 +112,7 @@ export function mount(root) {
       el('h2', { text: 'Akun' }),
       el('p', { class: 'muted', text: 'Password admin diatur di Apps Script: Project Settings → Script Properties → ADMIN_PASSWORD.' }),
       el('button', {
-        class: 'btn btn-outline', type: 'button', text: 'Keluar',
+        class: 'btn btn-outline', type: 'button', icon: 'sign-out', text: 'Keluar',
         onclick: async () => { await logout(); location.hash = '' ; location.reload() }
       })
     )

@@ -29,7 +29,7 @@ export function mount(root) {
     el('header', { class: 'view-head' },
       el('div', {}, el('h1', { text: 'Sesi foto' }), count),
       el('div', { class: 'view-tools' }, search,
-        el('button', { class: 'btn btn-outline', type: 'button', text: '↻ Muat ulang', onclick: () => load(true) }))
+        el('button', { class: 'btn btn-outline', type: 'button', icon: 'arrow-clockwise', text: 'Muat ulang', onclick: () => load(true) }))
     ),
     grid,
     el('div', { class: 'center' }, more)
@@ -131,7 +131,7 @@ async function openDetail(sessionId) {
     [1, 2, 3, 4, 5].map(n => el('option', { value: String(n), text: `${n} lembar` }))
   )
   const printBtn = el('button', {
-    class: 'btn btn-primary', type: 'button', text: '🖨 Cetak',
+    class: 'btn btn-primary', type: 'button', icon: 'printer', text: 'Cetak',
     disabled: s.status !== 'complete',
     onclick: async () => {
       printBtn.disabled = true
@@ -147,7 +147,7 @@ async function openDetail(sessionId) {
   })
 
   const copyBtn = el('button', {
-    class: 'btn btn-outline', type: 'button', text: 'Salin link',
+    class: 'btn btn-outline', type: 'button', icon: 'copy', text: 'Salin link',
     onclick: async () => {
       try {
         await navigator.clipboard.writeText(link)
@@ -176,7 +176,7 @@ async function openDetail(sessionId) {
         el('h3', { text: 'Link download tamu' }),
         qrBox,
         el('div', { class: 'row' }, copyBtn,
-          el('a', { class: 'btn btn-outline', href: link, target: '_blank', rel: 'noopener', text: 'Buka' })),
+          el('a', { class: 'btn btn-outline', href: link, target: '_blank', rel: 'noopener', icon: 'arrow-square-out', text: 'Buka' })),
         s.printJobs.length ? el('h3', { class: 'print-only', text: 'Riwayat cetak' }) : null,
         s.printJobs.length ? el('ul', { class: 'mini-list print-only' },
           s.printJobs.map(j => el('li', {}, `${fmtDate(j.createdAt)} · ${j.copies} lembar · ${j.status}${j.error ? ' (' + j.error + ')' : ''}`))) : null

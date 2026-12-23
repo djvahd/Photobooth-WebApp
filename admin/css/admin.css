@@ -98,7 +98,7 @@ body.printer-off .print-only { display: none !important; }
 .nav a {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 10px;
   padding: 10px 14px;
   border-radius: 999px;
   color: var(--ink);
@@ -110,6 +110,7 @@ body.printer-off .print-only { display: none !important; }
 .nav a.is-active { background: var(--accent-tint); font-weight: 700; }
 
 .nav-count {
+  margin-left: auto;
   min-width: 22px;
   height: 22px;
   padding: 0 6px;

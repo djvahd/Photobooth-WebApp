@@ -47,7 +47,7 @@ export function mount(root) {
       station.enabled ? el('div', { class: 'row' },
         el('button', {
           class: `btn ${station.paused ? 'btn-primary' : 'btn-outline'}`, type: 'button',
-          text: station.paused ? '▶ Lanjutkan cetak' : '⏸ Jeda (printer belum tersambung)',
+          icon: station.paused ? 'play' : 'pause', text: station.paused ? 'Lanjutkan cetak' : 'Jeda (printer belum tersambung)',
           onclick: () => setPaused(!station.paused)
         })
       ) : null,
@@ -98,10 +98,10 @@ export function mount(root) {
           el('td', {}, badge(label, kind), job.error ? el('div', { class: 'error-text small', text: job.error }) : null),
           el('td', { class: 'muted', text: withActions ? timeAgo(job.createdAt) : fmtDate(job.updatedAt) }),
           withActions ? el('td', { class: 'actions' },
-            job.status !== 'queued' ? el('button', { class: 'btn btn-sm btn-primary', type: 'button', text: 'Cetak ulang', onclick: () => setStatus(job, 'queued', 'Masuk antrean lagi') }) : null,
-            el('button', { class: 'btn btn-sm btn-outline', type: 'button', text: 'Tandai selesai', onclick: () => setStatus(job, 'done', 'Ditandai selesai') }),
+            job.status !== 'queued' ? el('button', { class: 'btn btn-sm btn-primary', type: 'button', icon: 'printer', text: 'Cetak ulang', onclick: () => setStatus(job, 'queued', 'Masuk antrean lagi') }) : null,
+            el('button', { class: 'btn btn-sm btn-outline', type: 'button', icon: 'check', text: 'Tandai selesai', onclick: () => setStatus(job, 'done', 'Ditandai selesai') }),
             el('button', {
-              class: 'btn btn-sm btn-ghost', type: 'button', text: 'Batalkan',
+              class: 'btn btn-sm btn-ghost', type: 'button', icon: 'x', text: 'Batalkan',
               onclick: async () => { if (await confirmDialog('Batalkan job print ini?', { okText: 'Ya, batalkan', danger: true })) setStatus(job, 'cancelled', 'Job dibatalkan') }
             })
           ) : null

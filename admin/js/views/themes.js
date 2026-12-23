@@ -46,7 +46,7 @@ export function mount(root) {
         el('h1', { text: 'Tema acara' }),
         el('p', { class: 'muted', text: 'Tema aktif mengatur nama, logo, warna, dan frame di kiosk, halaman unduh tamu, dan admin. Kiosk berganti tema dalam satu menit, saat berada di layar awal.' })
       ),
-      el('button', { class: 'btn btn-primary', type: 'button', text: '+ Buat tema', onclick: () => openThemeEditor(null, load) })
+      el('button', { class: 'btn btn-primary', type: 'button', icon: 'plus', text: 'Buat tema', onclick: () => openThemeEditor(null, load) })
     ),
     grid
   )
@@ -81,8 +81,8 @@ export function mount(root) {
       ),
       el('div', { class: 'row' },
         el('button', { class: `btn btn-sm ${active ? 'btn-outline' : 'btn-primary'}`, type: 'button', text: active ? 'Nonaktifkan' : 'Aktifkan', onclick: () => activate(active ? '' : theme.id) }),
-        el('button', { class: 'btn btn-sm btn-outline', type: 'button', text: 'Edit', onclick: () => openThemeEditor(theme, load) }),
-        el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Hapus', onclick: () => remove(theme, active) })
+        el('button', { class: 'btn btn-sm btn-outline', type: 'button', icon: 'pencil-simple', text: 'Edit', onclick: () => openThemeEditor(theme, load) }),
+        el('button', { class: 'btn btn-sm btn-ghost', type: 'button', icon: 'trash', text: 'Hapus', onclick: () => remove(theme, active) })
       )
     )
   }
@@ -215,7 +215,7 @@ function openThemeEditor(theme, onSaved) {
   const inkWarning = el('div', { class: 'theme-warning', role: 'status' })
   const frameBox = el('div', { class: 'theme-frames' }, el('p', { class: 'muted small', text: 'Memuat frame…' }))
   const removeLogoBtn = el('button', {
-    class: 'btn btn-sm btn-ghost', type: 'button', text: 'Hapus logo',
+    class: 'btn btn-sm btn-ghost', type: 'button', icon: 'trash', text: 'Hapus logo',
     onclick: () => { state.newLogo = null; state.removeLogo = true; logo = null; render() }
   })
   const fileInput = el('input', {
@@ -262,7 +262,7 @@ function openThemeEditor(theme, onSaved) {
     el('div', { class: 'field' }, el('label', { text: 'Tagline' }), taglineInput),
     el('div', { class: 'field' }, el('label', { text: 'Logo' }), fileInput,
       el('div', { class: 'row' },
-        el('button', { class: 'btn btn-sm btn-outline', type: 'button', text: 'Pilih logo…', onclick: () => fileInput.click() }), removeLogoBtn),
+        el('button', { class: 'btn btn-sm btn-outline', type: 'button', icon: 'upload-simple', text: 'Pilih logo…', onclick: () => fileInput.click() }), removeLogoBtn),
       el('span', { class: 'muted small', text: 'PNG, JPG, atau WebP. Ukuran disesuaikan otomatis. Tanpa logo sendiri, logo kamera bawaan tampil dengan warna tema.' })),
     el('div', { class: 'field' }, el('label', { text: 'Paket warna' }),
       PRESETS.map(([group, use, colors]) => el('div', { class: 'theme-presets' },
@@ -280,7 +280,7 @@ function openThemeEditor(theme, onSaved) {
       el('span', { class: 'muted small', text: 'Tidak ada frame maupun gaya yang dicentang = semua frame aktif dipakai.' }),
       frameBox,
       el('div', { class: 'row' }, el('button', {
-        class: 'btn btn-sm btn-outline', type: 'button', text: 'Unggah frame baru', disabled: false,
+        class: 'btn btn-sm btn-outline', type: 'button', icon: 'upload-simple', text: 'Unggah frame baru', disabled: false,
         onclick: () => openFrameEditor(null, null, created => {
           templates = (templates || []).concat(created)
           state.templateIds.push(created.id)
