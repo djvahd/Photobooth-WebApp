@@ -46,7 +46,7 @@ body {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--warning);
+  color: var(--eyebrow);
 }
 
 /* ===== header tiap layar ===== */
@@ -140,6 +140,19 @@ body {
   height: auto;
 }
 
+/* logo tema: bentuknya bebas dan bisa transparan */
+[data-theme] .brand-logo {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+[data-theme] .brand-logo img {
+  width: auto;
+  height: auto;
+  max-width: min(70vw, 480px);
+  max-height: clamp(96px, 22vh, 200px);
+}
+
 .home-title {
   font-size: clamp(2.6rem, 7vw, 5rem);
   font-weight: 800;
@@ -155,7 +168,7 @@ body {
 .start-btn {
   position: relative;
   min-width: 280px;
-  box-shadow: 0 12px 30px -10px rgba(245, 184, 0, 0.75);
+  box-shadow: 0 12px 30px -10px rgba(var(--accent-rgb), 0.75);
 }
 
 .start-btn::after {
@@ -297,7 +310,7 @@ body {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  background: var(--ink);
+  background: #1a1a1a;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -327,7 +340,7 @@ body {
   width: min(48vh, 400px);
   height: min(48vh, 400px);
   border-radius: 50%;
-  background: rgba(245, 184, 0, 0.92);
+  background: rgba(var(--accent-rgb), 0.92);
   color: var(--accent-ink);
   font-family: var(--font-heading);
   font-weight: 800;
@@ -497,6 +510,7 @@ body {
   height: 52px;
   padding: 0 1.4rem;
   background: rgba(255, 255, 255, 0.95);
+  color: #1a1a1a;
   box-shadow: var(--shadow-sm);
 }
 
@@ -512,6 +526,7 @@ body {
   align-items: center;
   justify-content: center;
   background: var(--accent);
+  color: var(--accent-ink);
   font-weight: 700;
   font-size: 0.9rem;
 }

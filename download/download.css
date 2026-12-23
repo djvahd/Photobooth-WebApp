@@ -24,7 +24,7 @@ body {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--warning);
+  color: var(--eyebrow);
 }
 
 /* ===== brand ===== */
@@ -43,6 +43,13 @@ body {
   display: block;
   width: 64px;
   height: 64px;
+}
+
+[data-theme] .brand-logo img {
+  width: auto;
+  height: auto;
+  max-width: 220px;
+  max-height: 96px;
 }
 
 .event-name {
@@ -120,7 +127,7 @@ body {
   /* tetap terlihat di bawah layar saat foto strip yang tinggi di-scroll */
   position: sticky;
   bottom: 16px;
-  box-shadow: 0 10px 24px -8px rgba(245, 184, 0, 0.8);
+  box-shadow: 0 10px 24px -8px rgba(var(--accent-rgb), 0.8);
 }
 
 .tip {

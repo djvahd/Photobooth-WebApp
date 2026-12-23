@@ -1,0 +1,317 @@
+// views/themes.js — tema acara: daftar, editor dengan pratinjau kiosk, aktif/nonaktif.
+import { adminApi } from '../auth.js'
+import { setTheme, loadLogo } from '../theme.js'
+import { applyTheme, autoInk, contrast, MIN_CONTRAST } from '../../../shared/theme.js'
+import { composeImage } from '../../../kiosk/js/compose.js'
+import { loadFrameSrc } from './frames.js'
+import { openEditor as openFrameEditor } from './frame-editor.js'
+import { el, fill, toast, badge, openModal, emptyState, errorState, confirmDialog } from '../ui.js'
+
+const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+const LOGO_MAX_CHARS = 640 * 1024 // base64 dari ±480KB; batas backend 500KB
+const PRESETS = [
+  ['Kuning cerah', '#f5b800', '#ffffff'],
+  ['Biru kampus', '#1d4ed8', '#f5f8ff'],
+  ['Malam emas', '#d4a72c', '#14161c'],
+  ['Merah muda', '#db2777', '#fff5f9'],
+  ['Hijau daun', '#15803d', '#f4faf2'],
+  ['Ungu pesta', '#a78bfa', '#1e1033']
+]
+
+export function mount(root) {
+  const grid = el('div', { class: 'frame-grid' }, emptyState('Memuat…'))
+  root.append(
+    el('header', { class: 'view-head' },
+      el('div', {},
+        el('h1', { text: 'Tema acara' }),
+        el('p', { class: 'muted', text: 'Tema aktif mengatur nama, logo, warna, dan frame di kiosk, halaman unduh tamu, dan admin. Kiosk berganti tema dalam satu menit, saat berada di layar awal.' })
+      ),
+      el('button', { class: 'btn btn-primary', type: 'button', text: '+ Buat tema', onclick: () => openThemeEditor(null, load) })
+    ),
+    grid
+  )
+
+  async function load() {
+    let result
+    try {
+      result = await adminApi('listThemes')
+    } catch (err) {
+      if (err.code === 'unknown_action') return grid.replaceChildren(emptyState('Tema acara perlu backend versi baru. Rilis backend lebih dulu.'))
+      if (err.code !== 'unauthorized') grid.replaceChildren(errorState(err, load))
+      return
+    }
+    setTheme(result.items.find(t => t.id === result.activeId) || null)
+    grid.replaceChildren(...(result.items.length
+      ? result.items.map(t => card(t, t.id === result.activeId))
+      : [emptyState('Belum ada tema. Semua halaman memakai tampilan standar.')]))
+  }
+
+  function card(theme, active) {
+    const preview = kioskPreview()
+    preview.update(theme, null)
+    loadLogo(theme).then(logo => preview.update(theme, logo)).catch(() => {})
+
+    return el('article', { class: 'card frame-card' },
+      preview.node,
+      el('div', { class: 'frame-info' },
+        el('h3', { text: theme.name }),
+        el('div', { class: 'badges' },
+          active ? badge('Aktif', 'ok') : badge('Tidak dipakai', 'neutral'),
+          badge(theme.templateIds.length ? `${theme.templateIds.length} frame` : 'Semua frame', 'neutral'))
+      ),
+      el('div', { class: 'row' },
+        el('button', { class: `btn btn-sm ${active ? 'btn-outline' : 'btn-primary'}`, type: 'button', text: active ? 'Nonaktifkan' : 'Aktifkan', onclick: () => activate(active ? '' : theme.id) }),
+        el('button', { class: 'btn btn-sm btn-outline', type: 'button', text: 'Edit', onclick: () => openThemeEditor(theme, load) }),
+        el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Hapus', onclick: () => remove(theme, active) })
+      )
+    )
+  }
+
+  async function activate(themeId) {
+    try {
+      await adminApi('activateTheme', { themeId })
+      toast(themeId ? 'Tema diaktifkan' : 'Kembali ke tampilan standar', 'ok')
+      load()
+    } catch (err) {
+      toast(err.message, 'bad')
+    }
+  }
+
+  async function remove(theme, active) {
+    const effect = active ? ' Kiosk dan admin kembali ke tampilan standar.' : ''
+    if (!await confirmDialog(`Hapus tema "${theme.name}"?${effect} QR sesi lama tetap memakai tema ini.`, { okText: 'Hapus', danger: true })) return
+    try {
+      await adminApi('deleteTheme', { themeId: theme.id })
+      toast('Tema dihapus', 'ok')
+      load()
+    } catch (err) {
+      toast(err.message, 'bad')
+    }
+  }
+
+  load()
+  return { destroy() {}, reload: load }
+}
+
+/* =========================
+   PRATINJAU LAYAR AWAL KIOSK
+========================= */
+
+function kioskPreview() {
+  const logo = el('img', { class: 'theme-preview-logo', alt: '', hidden: true })
+  const name = el('strong', { class: 'theme-preview-name' })
+  const tagline = el('span', { class: 'theme-preview-tagline' })
+  const node = el('div', { class: 'theme-preview', role: 'img', 'aria-label': 'Pratinjau layar awal kiosk' },
+    logo, name, tagline,
+    el('span', { class: 'theme-preview-btn', text: 'Mulai' }),
+    el('span', { class: 'theme-preview-hint', text: 'Ketuk untuk memulai sesi foto' }))
+
+  return {
+    node,
+    update(theme, logoSrc) {
+      applyTheme(theme, node)
+      name.textContent = theme.name || 'Nama acara'
+      tagline.textContent = theme.tagline
+      logo.hidden = !logoSrc
+      if (logoSrc) logo.src = logoSrc
+    }
+  }
+}
+
+/* =========================
+   LOGO
+========================= */
+
+// dikecilkan di browser: sisi terpanjang 512px, lalu diperkecil lagi sampai muat
+async function readLogo(file) {
+  if (!LOGO_TYPES.includes(file.type)) throw new Error('Logo harus PNG, JPG, atau WebP')
+  let bitmap
+  try {
+    bitmap = await createImageBitmap(file)
+  } catch (err) {
+    throw new Error('Gambar tidak bisa dibaca. Coba file lain.')
+  }
+  for (let size = 512; size >= 128; size /= 2) {
+    const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const dataUrl = canvas.toDataURL('image/webp', 0.9) // Safari tidak bisa WebP dan otomatis memberi PNG
+    if (dataUrl.length <= LOGO_MAX_CHARS) return dataUrl
+  }
+  throw new Error('Logo terlalu besar. Coba gambar yang lebih sederhana.')
+}
+
+/* =========================
+   EDITOR
+========================= */
+
+function openThemeEditor(theme, onSaved) {
+  const state = {
+    name: theme ? theme.name : '',
+    tagline: theme ? theme.tagline : '',
+    colors: theme ? { ...theme.colors } : { accent: PRESETS[0][1], bg: PRESETS[0][2], ink: '' },
+    templateIds: theme ? theme.templateIds.slice() : [],
+    newLogo: null,
+    removeLogo: false
+  }
+  let logo = null // yang sedang tampil di pratinjau
+  let templates = null
+
+  const snapshot = () => JSON.stringify([state.name, state.tagline, state.colors, state.templateIds, state.newLogo && state.newLogo.length, state.removeLogo])
+  const saved = snapshot()
+
+  const preview = kioskPreview()
+  const text = (key, maxlength, placeholder) => el('input', {
+    class: 'input', value: state[key], maxlength: String(maxlength), placeholder, 'aria-label': placeholder,
+    oninput: e => { state[key] = e.target.value; render() }
+  })
+  const color = (key, label) => el('input', { type: 'color', 'aria-label': label, oninput: e => { state.colors[key] = e.target.value; render() } })
+
+  const nameInput = text('name', 60, 'Nama acara')
+  const taglineInput = text('tagline', 120, 'Tagline (boleh kosong)')
+  const accentInput = color('accent', 'Warna utama')
+  const bgInput = color('bg', 'Warna latar')
+  const inkInput = color('ink', 'Warna teks')
+  const inkAuto = el('input', { type: 'checkbox', onchange: e => { state.colors.ink = e.target.checked ? '' : autoInk(state.colors.bg); render() } })
+  const inkWarning = el('div', { class: 'theme-warning', role: 'status' })
+  const frameBox = el('div', { class: 'theme-frames' }, el('p', { class: 'muted small', text: 'Memuat frame…' }))
+  const removeLogoBtn = el('button', {
+    class: 'btn btn-sm btn-ghost', type: 'button', text: 'Hapus logo',
+    onclick: () => { state.newLogo = null; state.removeLogo = true; logo = null; render() }
+  })
+  const fileInput = el('input', {
+    type: 'file', accept: LOGO_TYPES.join(), hidden: true,
+    onchange: async e => {
+      const file = e.target.files[0]
+      e.target.value = ''
+      if (!file) return
+      try {
+        logo = state.newLogo = await readLogo(file)
+        state.removeLogo = false
+        render()
+      } catch (err) {
+        toast(err.message, 'bad')
+      }
+    }
+  })
+
+  const saveBtn = el('button', { class: 'btn btn-outline', type: 'button', text: 'Simpan', onclick: () => save(false) })
+  const saveActiveBtn = el('button', { class: 'btn btn-primary', type: 'button', text: 'Simpan & aktifkan', onclick: () => save(true) })
+
+  const form = el('div', { class: 'editor-form' },
+    el('div', { class: 'field' }, el('label', { text: 'Nama acara' }), nameInput),
+    el('div', { class: 'field' }, el('label', { text: 'Tagline' }), taglineInput),
+    el('div', { class: 'field' }, el('label', { text: 'Logo' }), fileInput,
+      el('div', { class: 'row' },
+        el('button', { class: 'btn btn-sm btn-outline', type: 'button', text: 'Pilih logo…', onclick: () => fileInput.click() }), removeLogoBtn),
+      el('span', { class: 'muted small', text: 'PNG, JPG, atau WebP. Ukuran disesuaikan otomatis.' })),
+    el('div', { class: 'field' }, el('label', { text: 'Paket warna' }),
+      el('div', { class: 'row' }, PRESETS.map(([label, accent, bg]) => el('button', {
+        class: 'theme-preset', type: 'button', title: label, 'aria-label': `Paket warna ${label}`,
+        style: { background: `linear-gradient(135deg, ${bg} 50%, ${accent} 50%)` },
+        onclick: () => { state.colors = { accent, bg, ink: '' }; render() }
+      })))),
+    el('label', { class: 'theme-color' }, accentInput, 'Warna utama (tombol)'),
+    el('label', { class: 'theme-color' }, bgInput, 'Warna latar'),
+    el('label', { class: 'theme-color' }, inkInput, 'Warna teks'),
+    el('label', { class: 'switch' }, inkAuto, el('span', { text: 'Warna teks otomatis' })),
+    inkWarning,
+    el('div', { class: 'field' }, el('label', { text: 'Frame untuk tema ini' }),
+      el('span', { class: 'muted small', text: 'Tidak ada yang dicentang = semua frame aktif dipakai.' }),
+      frameBox,
+      el('div', { class: 'row' }, el('button', {
+        class: 'btn btn-sm btn-outline', type: 'button', text: 'Unggah frame baru', disabled: false,
+        onclick: () => openFrameEditor(null, null, created => {
+          templates = (templates || []).concat(created)
+          state.templateIds.push(created.id)
+          renderFrames()
+        })
+      })))
+  )
+
+  const modal = openModal({
+    title: theme ? `Edit tema: ${theme.name}` : 'Buat tema',
+    wide: true,
+    body: el('div', { class: 'editor' }, el('div', { class: 'editor-left theme-stage' }, preview.node), form),
+    actions: [el('button', { class: 'btn btn-outline', type: 'button', text: 'Batal', onclick: () => modal.tryClose() }), saveBtn, saveActiveBtn],
+    canClose: () => snapshot() === saved || confirmDialog('Perubahan tema belum disimpan. Tutup tanpa menyimpan?', { okText: 'Tutup tanpa menyimpan', danger: true })
+  })
+
+  function render() {
+    const { accent, bg, ink } = state.colors
+    preview.update(state, logo)
+    accentInput.value = accent
+    bgInput.value = bg
+    inkInput.value = ink || autoInk(bg)
+    inkAuto.checked = !ink
+    removeLogoBtn.hidden = !logo
+
+    const ratio = ink ? contrast(ink, bg) : MIN_CONTRAST
+    const weak = ratio < MIN_CONTRAST
+    const faint = contrast(accent, bg) < 1.3
+    inkWarning.hidden = !weak && !faint
+    fill(inkWarning,
+      weak ? el('p', { text: `Teks sulit dibaca di latar ini (kontras ${ratio.toFixed(1)}:1, sebaiknya minimal 4,5:1).` }) : null,
+      weak ? el('button', { class: 'btn btn-sm btn-standard', type: 'button', text: 'Kembali ke otomatis', onclick: () => { state.colors.ink = ''; render() } }) : null,
+      faint ? el('p', { text: 'Warna utama hampir sama dengan latar, jadi tombol sulit terlihat.' }) : null)
+  }
+
+  function renderFrames() {
+    fill(frameBox, templates.length ? templates.map(t => {
+      const img = el('img', { alt: '' })
+      loadFrameSrc(t)
+        .then(src => composeImage(t, [], src, { width: 90, placeholders: true, type: 'image/png' }))
+        .then(dataUrl => { img.src = dataUrl })
+        .catch(() => {})
+      return el('label', { class: 'theme-frame' },
+        el('input', {
+          type: 'checkbox', checked: state.templateIds.includes(t.id),
+          onchange: e => { state.templateIds = state.templateIds.filter(id => id !== t.id).concat(e.target.checked ? t.id : []) }
+        }),
+        img, el('span', { text: t.name + (t.active ? '' : ' (nonaktif)') }))
+    }) : el('p', { class: 'muted small', text: 'Belum ada frame. Kiosk memakai frame bawaan.' }))
+  }
+
+  async function loadFrames() {
+    try {
+      const list = await adminApi('listTemplates')
+      // frame yang diunggah selagi daftar dimuat jangan hilang
+      templates = list.concat((templates || []).filter(t => !list.some(x => x.id === t.id)))
+      renderFrames()
+    } catch (err) {
+      if (err.code !== 'unauthorized') frameBox.replaceChildren(errorState(err, loadFrames))
+    }
+  }
+
+  async function save(activate) {
+    if (!state.name.trim()) return toast('Nama acara wajib diisi', 'bad')
+    const buttons = [saveBtn, saveActiveBtn]
+    buttons.forEach(b => { b.disabled = true })
+    try {
+      const result = await adminApi('saveTheme', {
+        id: theme ? theme.id : undefined,
+        name: state.name.trim(),
+        tagline: state.tagline.trim(),
+        colors: state.colors,
+        // frame yang sudah dihapus tidak ikut disimpan lagi
+        templateIds: templates ? state.templateIds.filter(id => templates.some(t => t.id === id)) : state.templateIds,
+        logoData: state.newLogo || undefined,
+        removeLogo: state.removeLogo || undefined
+      }, { timeoutMs: 120000 })
+      theme = result // kalau aktivasi gagal, Simpan berikutnya mengubah tema ini, bukan membuat kembar
+      if (activate) await adminApi('activateTheme', { themeId: result.id })
+      toast(activate ? 'Tema disimpan dan diaktifkan' : 'Tema disimpan', 'ok')
+      modal.close()
+      onSaved()
+    } catch (err) {
+      toast(err.message, 'bad')
+      buttons.forEach(b => { b.disabled = false })
+    }
+  }
+
+  render()
+  loadFrames()
+  if (theme) loadLogo(theme).then(src => { if (!state.newLogo && !state.removeLogo) { logo = src; render() } }).catch(() => {})
+}

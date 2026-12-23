@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-const FILES = ['gas.test.js', 'uploader.test.mjs', 'api.test.mjs', 'printer.test.mjs', 'draft.test.mjs', 'camera.test.mjs']
+const FILES = ['gas.test.js', 'uploader.test.mjs', 'api.test.mjs', 'printer.test.mjs', 'draft.test.mjs', 'camera.test.mjs', 'theme.test.mjs']
 const codes = await Promise.all(FILES.map(file => new Promise(resolve => {
   const child = spawn(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', fileURLToPath(new URL(file, import.meta.url))])
   let out = ''

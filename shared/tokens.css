@@ -13,16 +13,22 @@
   --line: #e2e8f0;
 
   --accent: #f5b800;
+  --accent-rgb: 245, 184, 0;
   --accent-hover: #e0a800;
   --accent-ink: #1a1a1a;          /* teks di atas kuning harus gelap supaya terbaca */
   --accent-tint: #fff7d6;
 
+  /* status: tidak ikut berubah oleh tema acara (shared/theme.js) */
+  --warn-fill: #f5b800;
+  --warn-fill-tint: #fff7d6;
   --success: #1e8e3e;
   --success-tint: #e6f4ea;
   --warning: #b06000;
   --warning-tint: #fef7e0;
   --danger: #d93025;
   --danger-tint: #fce8e6;
+
+  --eyebrow: var(--warning);
 
   --font-heading: "Montserrat", system-ui, sans-serif;
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -168,7 +174,7 @@ h3 {
 .input:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(245, 184, 0, 0.25);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.25);
 }
 
 /* ===== chip status ===== */
@@ -194,13 +200,27 @@ h3 {
 }
 
 .chip.is-ok::before { background: var(--success); }
-.chip.is-warn::before { background: var(--accent); }
+.chip.is-warn::before { background: var(--warn-fill); }
 .chip.is-bad::before { background: var(--danger); }
 
 .error-text {
   color: var(--danger);
   font-size: 0.95rem;
   margin: 0;
+}
+
+/* ===== hanya saat tema acara aktif ===== */
+[data-theme] dialog,
+[data-theme].theme-preview {
+  color: var(--ink);
+  background: var(--bg);
+}
+
+/* merah tetap merah, jadi latarnya yang dijaga supaya terbaca di warna apa pun */
+[data-theme] .error-text {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--danger-tint);
 }
 
 @media (prefers-reduced-motion: reduce) {

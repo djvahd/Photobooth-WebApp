@@ -259,7 +259,7 @@ export function openEditor(template, frameSrc, onSaved) {
     saveBtn.disabled = true
     saveBtn.textContent = state.newFrameData ? 'Mengupload frame…' : 'Menyimpan…'
     try {
-      await adminApi('saveTemplate', {
+      const result = await adminApi('saveTemplate', {
         id: state.id || undefined,
         name: state.name.trim(),
         active: state.active,
@@ -269,7 +269,7 @@ export function openEditor(template, frameSrc, onSaved) {
       }, { timeoutMs: 180000 })
       toast('Frame disimpan', 'ok')
       modal.close()
-      if (onSaved) onSaved()
+      if (onSaved) onSaved(result)
     } catch (err) {
       toast(err.message, 'bad')
       saveBtn.disabled = false

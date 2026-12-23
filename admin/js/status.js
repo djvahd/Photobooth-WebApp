@@ -98,6 +98,7 @@ function render(bar, banner, status) {
   s.kiosks.filter(k => k.online && k.info.cameraMissing).forEach(k => {
     alerts.push({ key: 'camera-' + k.id, text: `Kamera "${k.info.cameraMissing}" di kiosk "${k.name}" tidak terhubung. Kiosk memakai kamera lain.` })
   })
+  if (status.themeFramesMissing) alerts.push({ key: 'theme-frames', text: 'Semua frame pilihan tema aktif sudah dihapus atau dinonaktifkan. Kiosk memakai frame aktif lain — atur di menu Tema acara.' })
   if (s.failedUploads) alerts.push({ key: 'upload-failed', text: `${s.failedUploads} sesi gagal diupload dari kiosk — cek menu Perangkat.` })
   if (!s.printerOff && s.printQueue.failed) alerts.push({ key: 'print-failed', text: `${s.printQueue.failed} job print gagal — buka Antrean print untuk cetak ulang.` })
   if (!s.printerOff && s.printQueue.queued && !s.station.online) alerts.push({ key: 'station-offline', text: 'Ada foto menunggu dicetak, tapi stasiun cetak offline. Nyalakan stasiun cetak di laptop printer.' })
