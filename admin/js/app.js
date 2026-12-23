@@ -10,17 +10,19 @@ import * as devicesView from './views/devices.js'
 import * as framesView from './views/frames.js'
 import * as themesView from './views/themes.js'
 import * as settingsView from './views/settings.js'
+import * as setupView from './views/setup.js'
 
 const ROUTES = {
   sesi: sessionsView,
   print: printView,
   perangkat: devicesView,
+  siapkan: setupView,
   frame: framesView,
   tema: themesView,
   pengaturan: settingsView
 }
 
-const MORE_ROUTES = ['frame', 'tema', 'pengaturan'] // di HP ada di dalam menu Lainnya
+const MORE_ROUTES = ['siapkan', 'frame', 'tema', 'pengaturan'] // di HP ada di dalam menu Lainnya
 
 const $ = id => document.getElementById(id)
 let currentView = null

@@ -276,7 +276,31 @@ document.activeElement = uploads
 kiosk('heartbeat', { info: { pendingUploads: 3 } })
 await refreshBar()
 check('angka berubah → fokus keyboard tetap di status yang sama', bar.children[1] !== uploads && focused === bar.children[1] && focused.textContent === 'Menunggu upload: 3' && banner.hidden, bar.textContent)
-stopStatus()
+/* ---------- panduan "Siapkan acara" ---------- */
+const steps = () => content.all(n => n.tag === 'li').map(li => ({ text: li.textContent, href: li.all(n => n.tag === 'a')[0].attrs.href }))
+const step = title => steps().find(s => s.text.startsWith(title)) || { text: '' }
+other('saveSettings', { settings: { printerEnabled: false } })
+location.hash = '#/siapkan'
+window.dispatchEvent(new Event('hashchange'))
+await until(() => steps().length === 5)
+await refreshBar()
+check('panduan: tema aktif disebut', step('Tema acara').text.includes('"Tema saya" sedang aktif') && step('Tema acara').text.includes('Siap'), JSON.stringify(steps()))
+check('panduan: printer dimatikan bukan pekerjaan yang tersisa', step('Printer').text.includes('Tidak dipakai') && step('Printer').href === '#/pengaturan', step('Printer').text)
+check('panduan: PIN belum dipasang → diarahkan ke Pengaturan', step('PIN kiosk').text.includes('Perlu diatur') && step('PIN kiosk').href === '#/pengaturan')
+check('panduan: kiosk online', step('Kiosk').text.includes('1 dari 1 kiosk online'), step('Kiosk').text)
+other('saveSettings', { settings: { printerEnabled: true } })
+kiosk('heartbeat', { info: { cameraMissing: 'Webcam USB' } })
+await refreshBar()
+check('panduan ikut berubah saat status berubah', step('Kiosk').text.includes('Bermasalah') && step('Kiosk').text.includes('Webcam USB') && step('Printer').text.includes('Stasiun cetak offline'))
+const { setupSteps } = await import('../admin/js/views/setup.js')
+const old = { settings: { autoPrint: false }, templates: [], themes: { activeId: '', items: [] }, status: { devices: [], admin: null, printQueue: {} } }
+check('panduan jalan dengan backend lama dan akun kosong', setupSteps(old).map(s => s.title).join() === 'Tema acara,Frame,Printer,Kiosk' && setupSteps(old).every(s => s.state === 'todo'))
+location.hash = '#/sesi'
+window.dispatchEvent(new Event('hashchange'))
+await until(() => sessionCards().length)
+const again = content.all(n => n.tag === 'input' && n.type === 'search')[0]
+type(again, 'tertahan')
+await until(() => sessionCards().length === 1)
 
 /* ---------- 5. menghapus sesi ---------- */
 sessionCards() // hasil pencarian terakhir: sesi-tertahan
@@ -302,6 +326,7 @@ await press(top(), 'Selesaikan penghapusan')
 await press(top(), 'Hapus sesi')
 check('setuju → sesi terhapus dan hilang dari daftar', await until(() => !top() && sessionCards().length === 0) && !exists())
 
+stopStatus()
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))
 console.log(`\n${results.length - fails.length}/${results.length} lolos (admin)`)
