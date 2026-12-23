@@ -130,6 +130,8 @@ Disarankan membuka kiosk di Chrome mode kiosk supaya layar penuh dan tidak bisa 
 chrome --kiosk https://<situs-cloudflare>/kiosk/
 ```
 
+Sebelum dipakai acara, jalankan uji perangkat asli: [docs/uji-perangkat.md](docs/uji-perangkat.md).
+
 ---
 
 ## Halaman download tamu (`/download/#t=…`)
