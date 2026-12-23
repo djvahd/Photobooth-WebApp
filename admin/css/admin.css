@@ -897,3 +897,10 @@ body.printer-off .print-only { display: none !important; }
   .editor { grid-template-columns: minmax(0, 1fr); }
   .editor-canvas { height: 55vh; }
 }
+
+/* kartu kecil: petunjuk tidak terbaca, beri tempat untuk logo */
+@container (max-width: 320px) {
+  .theme-preview-hint { display: none; }
+  .theme-preview-name { font-size: 1rem; }
+  .theme-preview-btn { padding: 0.4em 1.6em; }
+}

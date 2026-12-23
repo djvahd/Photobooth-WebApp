@@ -2,7 +2,7 @@
 // Token ada di bagian "#", jadi tidak terkirim ke server hosting / tidak masuk log.
 import { api } from '../shared/api.js'
 import { BRAND } from '../shared/brand.js'
-import { applyTheme } from '../shared/theme.js'
+import { applyTheme, themeLogo } from '../shared/theme.js'
 
 const $ = id => document.getElementById(id)
 
@@ -148,7 +148,9 @@ function showTheme(theme) {
   }
   $('event-name').textContent = theme.name
   document.title = `Fotomu · ${theme.name}`
-  $('brand-logo').hidden = !theme.logo
+  const logo = themeLogo(theme)
+  $('brand-logo').hidden = !logo && !theme.logo
+  if (logo) $('brand-logo-img').src = logo
   if (theme.logo) driveImage($('brand-logo-img'), theme.logo.small, theme.logo, 400)
 }
 

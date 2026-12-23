@@ -16,7 +16,7 @@ import { NO_FILTER, lookOptions } from './looks.js'
 import { renderFilterBar, startLivePreview } from './look-bar.js'
 import { editDecor } from './decor.js'
 import { NO_THEME, cachedTheme, updateTheme, storeTheme, sameTheme } from './theme.js'
-import { applyTheme } from '../../shared/theme.js'
+import { applyTheme, themeLogo } from '../../shared/theme.js'
 import qrcode from '../../shared/vendor/qrcode.mjs'
 
 const $ = id => document.getElementById(id)
@@ -152,7 +152,7 @@ function showTheme() {
   const { theme, logo } = shownTheme
 
   const name = theme ? theme.name : CONFIG.EVENT_NAME
-  const logoSrc = theme ? logo : CONFIG.EVENT_LOGO
+  const logoSrc = theme ? themeLogo(theme, logo) : CONFIG.EVENT_LOGO
   $('event-name').textContent = name
   $('event-tagline').textContent = theme ? theme.tagline : CONFIG.EVENT_TAGLINE
   document.title = name

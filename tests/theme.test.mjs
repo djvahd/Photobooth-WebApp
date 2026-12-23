@@ -1,5 +1,6 @@
 // Tes warna tema (shared/theme.js): semua pasangan teks dan latar harus terbaca.
-import { autoInk, contrast, themeVars, MIN_CONTRAST } from '../shared/theme.js'
+import { readFileSync } from 'node:fs'
+import { autoInk, contrast, logoSvg, themeLogo, themeVars, MIN_CONTRAST } from '../shared/theme.js'
 const results = []
 const check = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? '  → ' + extra : ''}`)
 
@@ -24,6 +25,12 @@ check(`teks otomatis selalu minimal ${MIN_CONTRAST}:1 (${colors.length * accents
 const manual = themeVars({ accent: '#f5b800', bg: '#ffffff', ink: '#dddddd' })
 check('warna teks manual dihormati walau kurang kontras', manual['--ink'] === '#dddddd' && manual['--accent-ink'] === '#1a1a1a')
 check('warna status tidak ikut tema', !Object.keys(manual).some(k => /success|warning|danger|warn/.test(k)))
+
+const file = readFileSync(new URL('../shared/logo.svg', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+check('logo bertema sebentuk dengan logo.svg', logoSvg('#ff78ae') === file)
+const t = { colors: { accent: '#7f1d2d' } }
+check('tema tanpa logo → logo bawaan ikut warna tema', decodeURIComponent(themeLogo(t)).includes('#7f1d2d'))
+check('logo unggahan didahulukan', themeLogo({ ...t, logoId: 'x' }, 'data:unggahan') === 'data:unggahan' && themeLogo({ ...t, logoId: 'x' }) === null)
 
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))
