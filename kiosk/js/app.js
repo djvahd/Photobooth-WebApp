@@ -13,7 +13,7 @@ import {
 } from './camera.js'
 import { composeImage } from './compose.js'
 import { checkStorage, storageLow, markStorageLow } from './storage.js'
-import { exportOutbox } from './export.js'
+import { exportOutbox, exportSession } from './export.js'
 import { loadTemplates, fetchTemplates, themeTemplates, getFrameSrc, preloadFrames } from './templates.js'
 import { NO_FILTER, lookOptions } from './looks.js'
 import { renderFilterBar, startLivePreview } from './look-bar.js'
@@ -558,6 +558,7 @@ async function openReview() {
   })
 
   $('review-final').removeAttribute('src')
+  $('review-export').hidden = true
   $('decor-btn').hidden = !(session.theme && session.theme.options && session.theme.options.stickers)
   renderReviewLooks(myFlow)
   renderFinal(myFlow)
@@ -716,6 +717,8 @@ async function finishSession(saved) {
     renderStatus(getUploadState())
     sendHeartbeat()
     reviewError('Foto belum tersimpan karena penyimpanan perangkat bermasalah. Coba lagi, atau panggil petugas.')
+    if ($('review-export').hidden) $('review-export-info').hidden = true
+    $('review-export').hidden = false
     startReviewTimer()
   } finally {
     finishing = false
@@ -725,6 +728,21 @@ async function finishSession(saved) {
     $('decor-btn').disabled = false
   }
 }
+
+// Sesi yang gagal disimpan: petugas menyalin fotonya ke file. Sesinya tetap di layar ini dan tetap
+// dicoba lagi, karena browser tidak memberi tahu apakah filenya benar-benar tertulis.
+$('review-export-btn').addEventListener('click', () => {
+  if (!session || !session.final) return
+  const info = $('review-export-info')
+  info.hidden = false
+  try {
+    downloadFile(exportSession(session), `foto-${session.sessionId}.zip`)
+    info.textContent = 'Foto disalin ke file ZIP di folder unduhan. Buka dan periksa dulu filenya sebelum menekan Batal. Selama belum tersimpan, tamu tidak mendapat QR, jadi kirim fotonya langsung.'
+  } catch (err) {
+    console.error('Foto gagal disalin:', err)
+    info.textContent = 'Foto gagal disalin. Coba lagi, atau foto layar ini.'
+  }
+})
 
 // pindahkan sesi ke antrean upload; cadangannya baru dihapus setelah itu berhasil
 async function queueSession(s, autoPrint) {

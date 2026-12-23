@@ -84,7 +84,7 @@ body {
 .pair-pending {
   display: grid;
   gap: 10px;
-  justify-items: start;
+  justify-items: center;
   padding: 12px 14px;
   border-radius: var(--radius-sm);
   background: #fff7d6;
@@ -774,6 +774,16 @@ canvas.camera-view {
   flex-wrap: wrap;
   justify-content: center;
   gap: 16px;
+}
+
+.review-export {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+.review-export[hidden] {
+  display: none;
 }
 
 .discard-text {
