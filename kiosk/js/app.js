@@ -1,6 +1,7 @@
 // app.js — alur kiosk:
 //   (pairing) → Awal → Pilih frame → Kamera → Review/Ulangi → QR → Awal
 import { CONFIG } from './config.js'
+import { icon } from '../../shared/icon.js'
 import { api } from '../../shared/api.js'
 import { getDevice, setDevice, clearDevice, kioskApi } from './device.js'
 import { outbox } from './db.js'
@@ -21,15 +22,6 @@ import qrcode from '../../shared/vendor/qrcode.mjs'
 
 const $ = id => document.getElementById(id)
 
-function icon(name) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use')
-  svg.setAttribute('class', 'icon')
-  svg.setAttribute('aria-hidden', 'true')
-  use.setAttribute('href', `../shared/icons.svg#${name}`)
-  svg.append(use)
-  return svg
-}
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 const SCREENS = ['pair', 'home', 'frames', 'camera', 'review', 'done']
