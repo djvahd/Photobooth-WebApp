@@ -185,15 +185,20 @@ function listSessions_(body) {
   const offset = int_(body.offset, 'offset', { min: 0, def: 0 })
   const query = typeof body.query === 'string' ? body.query.trim().toLowerCase() : ''
 
-  const jobsBySession = groupBy_(table_('PrintJobs').all(), 'sessionId')
-
-  let rows = table_('Sessions').all()
+  // pilih halamannya dari kolom id dan waktu, baru baca baris lengkapnya
+  const sessions = table_('Sessions')
+  let rows = sessions.columns('id', 'createdAt')
   if (query) rows = rows.filter(r => r.id.toLowerCase().indexOf(query) !== -1)
   rows.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
 
+  const page = rows.slice(offset, offset + limit)
+  const byRow = {}
+  sessions.rows(page.map(r => r._row)).forEach(r => { byRow[r._row] = r })
+  const jobsBySession = groupBy_(table_('PrintJobs').findAll('sessionId', page.map(r => r.id)), 'sessionId')
+
   return {
     total: rows.length,
-    items: rows.slice(offset, offset + limit).map(r => sessionSummary_(r, jobsBySession[r.id]))
+    items: page.map(r => sessionSummary_(byRow[r._row], jobsBySession[r.id]))
   }
 }
 
@@ -202,7 +207,7 @@ function getSession_(body) {
   const row = table_('Sessions').findBy('id', id)
   if (!row) throw new AppError('not_found', 'Sesi tidak ditemukan')
 
-  const jobs = table_('PrintJobs').all().filter(j => j.sessionId === id)
+  const jobs = table_('PrintJobs').findAll('sessionId', [id])
   return Object.assign(sessionSummary_(row, jobs), {
     photos: (row.photoFileIds || []).filter(Boolean).map(fileUrls_),
     printJobs: jobs.map(clean_)
