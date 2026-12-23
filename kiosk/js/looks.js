@@ -50,6 +50,20 @@ export const isFilter = id => id === NO_FILTER || Object.prototype.hasOwnPropert
 // true = gambar perlu diproses; look: { filter, fisheye, date }
 export const hasLook = look => !!look && (!!look.fisheye || Object.prototype.hasOwnProperty.call(RECIPES, look.filter))
 
+// yang boleh dipilih tamu untuk frame atau gaya ini, dan yang terpasang lebih dulu
+export function lookOptions(theme, template) {
+  const options = (theme && theme.options) || {}
+  const allowed = (options.filters || []).filter(isFilter)
+  const own = template.filter && template.filter !== NO_FILTER ? template.filter : null // bawaan gaya siap pakai
+  const fisheye = !!options.fisheye
+  if (allowed.length < 2) {
+    const only = own || allowed[0] || NO_FILTER
+    return { filters: [only], filter: only, fisheye }
+  }
+  const filters = own && !allowed.includes(own) ? [own, ...allowed] : allowed
+  return { filters, filter: own || (allowed.includes(NO_FILTER) ? NO_FILTER : allowed[0]), fisheye }
+}
+
 function contrast(v, k) {
   return (v - 0.5) * k + 0.5
 }

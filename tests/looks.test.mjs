@@ -1,5 +1,5 @@
 // Tes filter foto (kiosk/js/looks.js): pratinjau kecil dan hasil besar harus terlihat sama.
-import { FILTERS, NO_FILTER, applyPixels, hasLook, isFilter, stampText } from '../kiosk/js/looks.js'
+import { FILTERS, NO_FILTER, applyPixels, hasLook, isFilter, lookOptions, stampText } from '../kiosk/js/looks.js'
 const results = []
 const check = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? '  → ' + extra : ''}`)
 
@@ -58,6 +58,13 @@ check('fish eye bisa tanpa filter', hasLook({ filter: NO_FILTER, fisheye: true }
 const a = run(300, 200, { filter: 'film', fisheye: true })
 const z = run(1500, 1000, { filter: 'film', fisheye: true })
 check('fish eye + filter: pratinjau = hasil akhir', POINTS.every(([u, v]) => at(a, 300, 200, u, v).every((n, c) => Math.abs(n - at(z, 1500, 1000, u, v)[c]) <= 5)))
+
+const opt = (filters, own, extra) => { const o = lookOptions(filters && { options: Object.assign({ filters }, extra) }, { filter: own }); return `${o.filters.join()}>${o.filter}` }
+check('tanpa tema, atau tema lama → foto asli, tidak ditanya', opt(null) === 'asli>asli' && lookOptions({ name: 'x' }, {}).filters.length === 1 && !lookOptions(null, {}).fisheye)
+check('satu filter dicentang → langsung dipakai', opt(['sepia']) === 'sepia>sepia' && opt(['sepia'], 'asli') === 'sepia>sepia')
+check('beberapa filter → mulai dari Asli kalau ada', opt(['asli', 'bw']) === 'asli,bw>asli' && opt(['bw', 'film']) === 'bw,film>bw')
+check('gaya memakai filternya sendiri', opt([], 'bw') === 'bw>bw' && opt(['sepia'], 'bw') === 'bw>bw' && opt(['asli', 'bw'], 'bw') === 'asli,bw>bw' && opt(['asli', 'film'], 'bw') === 'bw,asli,film>bw')
+check('filter dari versi lebih baru diabaikan', opt(['asli', 'masa-depan']) === 'asli>asli')
 
 check('cap tanggal', stampText(new Date(2026, 11, 3)) === "03 12 '26" && stampText('bukan tanggal') === '')
 

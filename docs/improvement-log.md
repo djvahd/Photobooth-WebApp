@@ -48,6 +48,16 @@ Temuan keamanan yang masih terbuka tidak ditulis di sini karena repo ini publik.
 | 29 | PNG frame terpotong diterima | `tests/gas.test.js` |
 | 30 | Pemeriksaan bagian yang berubah: tema baru sempat memakai frame lama, saklar cetak tidak sinkron antar tab, tampilan HP dan kiosk tegak | ketujuh berkas tes, browser |
 
+## Round 31-40 (mulai 2026-12-23, belum selesai)
+
+| Round | Masalah | Bukti |
+|---|---|---|
+| 33 | Belum ada filter; pratinjau, hasil akhir, dan cetak harus memakai hitungan yang sama | `tests/looks.test.mjs`, browser |
+| 35 | Belum ada gaya siap pakai: strip, 4-cut Korea, koran, struk, polaroid, minimalis | `tests/styles.test.mjs`, browser |
+| 36 | Operator belum bisa memilih filter dan gaya per tema | `tests/gas.test.js`, browser |
+| 37 | Efek fish eye | `tests/looks.test.mjs` |
+| 38 | Percobaan Live Frame, tanpa mengubah aplikasi. MP4 H.264 3 detik: 185 KB (lebar 540) sampai 660 KB (lebar 720), tambahan proses sekitar 3 detik, 1,2 ms per gambar di laptop 12 inti. Belum terbukti: pemutaran di iPhone, tablet lambat, lama upload ke Drive | diukur di browser, kamera tiruan |
+
 Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 
 ## Antrean berikutnya
@@ -65,6 +75,9 @@ Dipilih saat pengerjaan round 21-30:
 - Foto mentah dipotong sesuai rasio kotak frame, supaya sama dengan pratinjau.
 - Tema berganti hanya di layar awal, bersama daftar frame-nya. Sesi menyimpan salinan tema, jadi QR lama tidak berubah.
 - Logo tema lama tidak dihapus dari Drive karena masih dipakai sesi lama.
+- Filter dihitung per piksel, bukan `ctx.filter`, karena Safari tidak mendukungnya.
+- Hanya gaya yang dicentang tanpa frame: kiosk memakai gaya itu saja. Tanpa tema: tanpa filter dan gaya, seperti sebelumnya.
+- Gaya memakai font bawaan perangkat dan bingkai yang digambar kode, jadi tidak ada aset berlisensi. Bentuk hurufnya bisa sedikit berbeda antar perangkat.
 - Pemeriksaan terakhir sebelum mencetak gagal karena internet putus: tetap dicetak.
 
 ## Belum teruji
