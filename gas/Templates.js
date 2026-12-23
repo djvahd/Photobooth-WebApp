@@ -19,7 +19,7 @@
 
 function listTemplates_(body, ctx) {
   let rows = table_('Templates').all()
-  if (ctx.role !== 'admin') rows = rows.filter(t => t.active)
+  if (ctx.role !== 'admin') rows = themeTemplates_(rows.filter(t => t.active), activeTheme_())
 
   rows.sort((a, b) => (a.sortOrder - b.sortOrder) || a.name.localeCompare(b.name))
   return rows.map(templateOut_)

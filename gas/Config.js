@@ -15,11 +15,13 @@ const APP_VERSION = '2.0.0'
 const SHEETS = {
   Sessions: [
     'id', 'createdAt', 'updatedAt', 'status', 'templateId', 'deviceId',
-    'downloadToken', 'folderId', 'photoCount', 'photoFileIds', 'finalFileId', 'legacyFolderId'
+    'downloadToken', 'folderId', 'photoCount', 'photoFileIds', 'finalFileId', 'legacyFolderId',
+    'theme'
   ],
   PrintJobs: ['id', 'sessionId', 'copies', 'status', 'error', 'createdAt', 'updatedAt'],
   Devices: ['id', 'name', 'tokenHash', 'createdAt', 'revoked'],
-  Templates: ['id', 'name', 'active', 'sortOrder', 'frameFileId', 'config', 'updatedAt']
+  Templates: ['id', 'name', 'active', 'sortOrder', 'frameFileId', 'config', 'updatedAt'],
+  Themes: ['id', 'name', 'tagline', 'logoFileId', 'colors', 'templateIds', 'updatedAt']
 }
 
 // Tipe kolom selain string (semua disimpan sebagai teks di Sheets)
@@ -30,7 +32,10 @@ const COLUMN_TYPES = {
   revoked: 'bool',
   active: 'bool',
   photoFileIds: 'json',
-  config: 'json'
+  config: 'json',
+  theme: 'json',
+  colors: 'json',
+  templateIds: 'json'
 }
 
 const ADMIN_TOKEN_TTL = 6 * 60 * 60   // detik (maks CacheService = 21600)
@@ -159,7 +164,7 @@ function decodeBase64_(data, allowedMimeTypes, maxBytes) {
   } catch (err) {
     throw new AppError('invalid_input', 'Data file bukan base64 yang valid')
   }
-  if (bytes.length > maxBytes) throw new AppError('too_large', `Ukuran file maksimal ${Math.round(maxBytes / 1024 / 1024)}MB`)
+  if (bytes.length > maxBytes) throw new AppError('too_large', `Ukuran file maksimal ${maxBytes < 1024 * 1024 ? Math.round(maxBytes / 1024) + 'KB' : Math.round(maxBytes / 1024 / 1024) + 'MB'}`)
   if (mimeType && allowedMimeTypes.indexOf(mimeType) === -1) throw new AppError('invalid_input', 'Jenis file tidak diizinkan')
 
   return { bytes, mimeType }

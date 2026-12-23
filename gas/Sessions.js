@@ -3,7 +3,7 @@
  * dilihat tamu lewat halaman download, dikelola admin.
  *
  * Alur kiosk (tahan internet putus — boleh diulang kapan saja):
- *   1. createSession  { sessionId, downloadToken, templateId, photoCount, createdAt }
+ *   1. createSession  { sessionId, downloadToken, templateId, photoCount, createdAt, theme }
  *      sessionId & downloadToken dibuat di KIOSK, supaya QR bisa langsung tampil
  *      walaupun upload belum selesai / sedang offline.
  *   2. uploadFile     { sessionId, downloadToken, kind: "photo", index: 0..n-1, data }  (per foto)
@@ -57,7 +57,8 @@ function createSession_(body, ctx) {
       photoCount,
       photoFileIds: new Array(photoCount).fill(''),
       finalFileId: '',
-      legacyFolderId: ''
+      legacyFolderId: '',
+      theme: sessionTheme_(body.theme)
     })
     return sessionSummary_(row)
   })
@@ -153,12 +154,14 @@ function getDownload_(body) {
   if (!row) return { status: 'processing', received: 0, expected: null }
 
   const photos = (row.photoFileIds || []).filter(Boolean).map(fileUrls_)
+  const theme = row.theme && Object.assign({ logo: fileUrls_(row.theme.logoId) }, row.theme)
 
   if (row.status !== SESSION_STATUS.COMPLETE) {
     return {
       status: 'processing',
       received: photos.length + (row.finalFileId ? 1 : 0),
-      expected: row.photoCount + 1
+      expected: row.photoCount + 1,
+      theme
     }
   }
 
@@ -166,7 +169,8 @@ function getDownload_(body) {
     status: 'complete',
     createdAt: row.createdAt,
     final: fileUrls_(row.finalFileId),
-    photos
+    photos,
+    theme
   }
   cache.put('dl_' + token, JSON.stringify(result), DOWNLOAD_CACHE_TTL)
   return result

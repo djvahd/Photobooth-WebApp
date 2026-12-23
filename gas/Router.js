@@ -49,7 +49,14 @@ function routes_() {
     listTemplates: { auth: 'any', handler: listTemplates_ },
     getFrame: { auth: 'any', handler: getFrame_ },
     saveTemplate: { auth: 'admin', handler: saveTemplate_ },
-    deleteTemplate: { auth: 'admin', handler: deleteTemplate_ }
+    deleteTemplate: { auth: 'admin', handler: deleteTemplate_ },
+
+    // tema acara (kiosk menerima tema aktif lewat balasan heartbeat, admin lewat getStatus)
+    listThemes: { auth: 'admin', handler: listThemes_ },
+    getThemeLogo: { auth: 'any', handler: getThemeLogo_ },
+    saveTheme: { auth: 'admin', handler: saveTheme_ },
+    deleteTheme: { auth: 'admin', handler: deleteTheme_ },
+    activateTheme: { auth: 'admin', handler: activateTheme_ }
   }
 }
 

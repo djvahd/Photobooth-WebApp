@@ -162,5 +162,5 @@ function clearPrintQueue_() {
 // yang perlu diketahui kiosk; getSettings tetap khusus admin
 function kioskConfig_() {
   const settings = readSettings_()
-  return { autoPrint: settings.printerEnabled && settings.autoPrint }
+  return { autoPrint: settings.printerEnabled && settings.autoPrint, theme: activeTheme_() }
 }

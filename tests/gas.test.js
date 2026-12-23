@@ -15,7 +15,7 @@ gas.setup()
 check('setup membuat properti', ['ROOT_FOLDER_ID', 'SESSIONS_FOLDER_ID', 'FRAMES_FOLDER_ID', 'SPREADSHEET_ID'].every(k => store.props[k]))
 check('setup memperingatkan ADMIN_PASSWORD kosong', store.logs.some(l => l.includes('ADMIN_PASSWORD belum diisi')))
 const ss = store.sheets.get(store.props.SPREADSHEET_ID)
-check('sheet dibuat + Sheet1 dihapus', ss.sheets.map(s => s.name).join(',') === 'Sessions,PrintJobs,Devices,Templates', ss.sheets.map(s => s.name).join(','))
+check('sheet dibuat + Sheet1 dihapus', ss.sheets.map(s => s.name).join(',') === 'Sessions,PrintJobs,Devices,Templates,Themes', ss.sheets.map(s => s.name).join(','))
 const propsBefore = JSON.stringify(store.props); gas.setup()
 check('setup ulang tidak membuat duplikat', JSON.stringify(store.props) === propsBefore && store.sheets.size === 1)
 check('login sebelum password diisi → not_configured', err(call('adminLogin', { password: 'x' })) === 'not_configured')
@@ -308,6 +308,82 @@ check('error tak terduga → "internal" tanpa detail', err(r4) === 'internal' &&
   check('cetak otomatis jalan lagi', jobs().filter(j => j.sessionId === 'saklar-nyala' && j.status === 'queued').length === 1)
   check('getSettings tetap khusus admin', err(call('getSettings', { deviceToken })) === 'unauthorized')
   save({ autoPrint: false, autoPrintCopies: 1 })
+}
+/* ---------- tema acara ---------- */
+{
+  const adminToken = call('adminLogin', { password: 'rahasia-admin' }).data.adminToken
+  const deviceToken = call('pairDevice', { code: call('createPairingCode', { adminToken }).data.code }).data.deviceToken
+  const admin = (action, body) => call(action, Object.assign({ adminToken }, body))
+  const image = (mime, ...head) => `data:${mime};base64,` + Buffer.concat([Buffer.from(head), Buffer.alloc(20)]).toString('base64')
+  const realPng = image('image/png', 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
+  const colors = { accent: '#1D4ED8', bg: '#ffffff', ink: '' }
+  const kioskTheme = () => call('heartbeat', { deviceToken, info: {} }).data.config.theme
+
+  // spreadsheet yang dibuat sebelum ada tema: tanpa setup ulang
+  ss.sheets = ss.sheets.filter(s => s.name !== 'Themes')
+  check('tanpa sheet Themes semua tetap jalan', admin('listThemes').data.items.length === 0 && kioskTheme() === null && admin('getStatus').data.theme === null)
+
+  const t1 = admin('saveTheme', { name: 'Wisuda', tagline: 'Selamat!', colors, logoData: realPng })
+  check('tema disimpan, warna dirapikan', t1.ok && t1.data.colors.accent === '#1d4ed8' && !!t1.data.logoId, JSON.stringify(t1.error || ''))
+  check('belum diaktifkan → kiosk tetap standar', kioskTheme() === null)
+  check('warna ngawur ditolak', err(admin('saveTheme', { name: 'x', colors: { accent: 'red;}', bg: '#fff' } })) === 'invalid_input')
+  check('nama wajib', err(admin('saveTheme', { colors })) === 'invalid_input')
+  const logo = logoData => err(admin('saveTheme', { name: 'x', colors, logoData }))
+  check('logo SVG ditolak', logo('data:image/svg+xml;base64,' + Buffer.from('<svg/>').toString('base64')) === 'invalid_input')
+  check('isi file tidak cocok dengan jenisnya → ditolak', logo(png) === 'invalid_input' && logo(image('image/webp', 0xff, 0xd8, 0xff)) === 'invalid_input')
+  check('logo tanpa jenis ditolak', logo(realPng.split(',')[1]) === 'invalid_input')
+  check('JPG dan WebP diterima', logo(image('image/jpeg', 0xff, 0xd8, 0xff)) === 'ok' && logo(image('image/webp', 0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50)) === 'ok')
+  check('logo terlalu besar ditolak', logo('data:image/png;base64,' + Buffer.alloc(600 * 1024).toString('base64')) === 'too_large')
+  admin('listThemes').data.items.filter(t => t.name === 'x').forEach(t => admin('deleteTheme', { themeId: t.id }))
+  check('kiosk tidak bisa mengubah tema', ['saveTheme', 'deleteTheme', 'activateTheme', 'listThemes'].every(a => err(call(a, { deviceToken, name: 'x', colors, themeId: t1.data.id })) === 'unauthorized'))
+
+  admin('activateTheme', { themeId: t1.data.id })
+  check('diaktifkan → sampai ke kiosk dan admin', kioskTheme().name === 'Wisuda' && admin('getStatus').data.theme.id === t1.data.id)
+  check('logo sebagai data URL untuk kiosk', call('getThemeLogo', { deviceToken, themeId: t1.data.id }).data.dataUrl === realPng)
+  check('tema tidak dikenal tidak bisa diaktifkan', err(admin('activateTheme', { themeId: 'tema-palsu' })) === 'not_found' && admin('listThemes').data.activeId === t1.data.id)
+
+  // sesi menyimpan temanya sendiri
+  const make = (sessionId, extra) => {
+    const downloadToken = tok()
+    call('createSession', Object.assign({ deviceToken, sessionId, downloadToken, photoCount: 1 }, extra))
+    call('uploadFile', { deviceToken, sessionId, kind: 'photo', index: 0, data: jpg })
+    call('uploadFile', { deviceToken, sessionId, kind: 'final', data: jpg })
+    return () => { store.cache.delete('dl_' + downloadToken); return call('getDownload', { token: downloadToken }).data }
+  }
+  const oldKiosk = make('tema-lama1')
+  const sent = make('tema-kirim1', { theme: { name: 'Acara Kemarin', tagline: '', logoId: 'abc', colors, lain: '<script>' } })
+  const none = make('tema-tanpa1', { theme: null })
+  const broken = make('tema-rusak1', { theme: { name: 5, colors: 'x' } })
+  check('kiosk versi lama → tema aktif', oldKiosk().theme.name === 'Wisuda' && /thumbnail/.test(oldKiosk().theme.logo.small))
+  check('tema yang dilihat tamu didahulukan', sent().theme.name === 'Acara Kemarin' && !('lain' in sent().theme))
+  check('kiosk tampil standar → halaman unduh standar', none().theme === null)
+  check('tema rusak tidak menahan foto', broken().status === 'complete')
+
+  // frame ikut tema
+  const config = { width: 500, height: 500, slots: [{ x: 0, y: 0, w: 500, h: 500 }] }
+  const f = ['A', 'B'].map(name => admin('saveTemplate', { name, config }).data)
+  const setActive = (t, active) => admin('saveTemplate', { id: t.id, name: t.name, config, active })
+  const kioskFrames = () => call('listTemplates', { deviceToken }).data.map(t => t.name)
+  const everything = kioskFrames().length
+  const old = t1.data.logoId
+  const t2 = admin('saveTheme', { id: t1.data.id, name: 'Reuni', colors, templateIds: [f[0].id] })
+  check('ubah tema tanpa mengirim logo → logo tetap', t2.data.logoId === old && t2.data.tagline === '')
+  check('kiosk hanya melihat frame tema', kioskFrames().join() === 'A' && admin('listTemplates').data.length > 1)
+  check('QR acara lama tidak ikut berubah', oldKiosk().theme.name === 'Wisuda')
+  setActive(f[0], false)
+  check('frame tema dinonaktifkan → pakai frame aktif lain, operator diberi tahu', kioskFrames().length === everything - 1 && admin('getStatus').data.themeFramesMissing === true)
+  setActive(f[0], true)
+  check('frame aktif lagi → kembali ke frame tema', kioskFrames().join() === 'A' && admin('getStatus').data.themeFramesMissing === false)
+  admin('deleteTemplate', { templateId: f[0].id })
+  check('frame tema dihapus → kiosk tidak kosong', kioskFrames().length > 0 && admin('getStatus').data.themeFramesMissing === true)
+
+  admin('deleteTheme', { themeId: t1.data.id })
+  check('tema aktif dihapus → tampilan standar', kioskTheme() === null && admin('listThemes').data.activeId === '')
+  check('logo sesi lama tidak ikut terbuang', !store.files.get(old).trashed)
+  const t3 = admin('saveTheme', { name: 'Tiga', colors, logoData: realPng }).data
+  check('logo bisa dilepas', admin('saveTheme', { id: t3.id, name: 'Tiga', colors, removeLogo: true }).data.logoId === '')
+  admin('activateTheme', { themeId: t3.id })
+  check('kembali ke tampilan standar', admin('activateTheme', { themeId: '' }).ok && kioskTheme() === null)
 }
 check('tulisan Sheets selalu di-flush sebelum lock dilepas', store.unsafeReleases === 0, String(store.unsafeReleases))
 

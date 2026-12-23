@@ -3,7 +3,7 @@
  *
  * Kiosk dan halaman admin mengirim heartbeat berkala. Disimpan di cache
  * (bukan Sheets) karena sering berubah dan tidak perlu disimpan permanen.
- * Balasan heartbeat kiosk membawa "config" (status cetak), jadi tidak perlu request terpisah.
+ * Balasan heartbeat kiosk membawa "config" (status cetak dan tema), jadi tidak perlu request terpisah.
  * "info" bebas diisi klien, mis. { printer: "ready" } atau { pendingUploads: 2 }.
  */
 
@@ -22,10 +22,13 @@ function getStatus_() {
   const cache = CacheService.getScriptCache()
   const jobs = table_('PrintJobs').all()
   const sessions = table_('Sessions').all()
+  const theme = activeTheme_()
 
   return {
     serverTime: nowIso_(),
     printerEnabled: readSettings_().printerEnabled,
+    theme,
+    themeFramesMissing: themeFramesMissing_(theme),
     admin: JSON.parse(cache.get('hb_admin') || 'null'),
     devices: listDevices_().filter(d => !d.revoked),
     printQueue: {
