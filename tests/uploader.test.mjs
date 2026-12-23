@@ -234,6 +234,18 @@ const printed = call('listPrintJobs', { adminToken }).data.map(j => j.sessionId)
 check('Simpan ikut dicetak, waktu habis tidak', printed.includes(kept.sessionId) && !printed.includes(abandoned.sessionId), printed.join())
 await idle()
 
+{
+  const item = newItem('dihapus-01')
+  const { deviceToken } = pair()
+  call('createSession', { deviceToken, sessionId: item.sessionId, downloadToken: item.downloadToken, photoCount: item.photos.length })
+  call('deleteSession', { adminToken, sessionId: item.sessionId })
+  await outbox.put(item)
+  uploader.kick()
+  const gone = await until(async () => !(await outbox.get(item.sessionId)))
+  check('sesi yang dihapus admin dibuang dari antrean kiosk', gone && call('getDownload', { token: item.downloadToken }).error.code === 'deleted')
+  await idle()
+}
+
 /* ---------- 10. tema acara: cache offline, logo, dan tema milik sesi ---------- */
 {
   const admin = (action, body) => call(action, Object.assign({ adminToken }, body)).data

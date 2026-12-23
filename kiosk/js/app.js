@@ -13,6 +13,8 @@ import {
 } from './camera.js'
 import { composeImage } from './compose.js'
 import { checkStorage, storageLow, markStorageLow } from './storage.js'
+import { PIN_PATTERN } from '../../shared/pin.js'
+import { storePin, pinIsSet, checkPin } from './pin.js'
 import { exportOutbox, exportSession } from './export.js'
 import { loadTemplates, fetchTemplates, themeTemplates, getFrameSrc, preloadFrames } from './templates.js'
 import { NO_FILTER, lookOptions } from './looks.js'
@@ -887,6 +889,7 @@ async function sendHeartbeat() {
     config = beat.config || {}
     localStorage.setItem(AUTO_PRINT_KEY, config.autoPrint ? '1' : '0')
     renderPrintNote()
+    storePin(config.pin)
     handleRetryRequest(config.retryUploads).catch(err => console.error('Permintaan coba lagi gagal dijalankan:', err))
     await receiveTheme(config.theme || null)
   } catch (err) {
@@ -930,13 +933,76 @@ function downloadFile(blob, name) {
   setTimeout(() => URL.revokeObjectURL(link.href), 10 * 60 * 1000) // unduhan besar butuh waktu
 }
 
-$('pair-export').addEventListener('click', () => copyWaitingPhotos($('pair-export'), $('pair-export-info')))
+$('pair-export').addEventListener('click', async () => {
+  if (await askPin()) copyWaitingPhotos($('pair-export'), $('pair-export-info'))
+})
+
+// → true kalau petugas boleh lanjut: PIN benar, atau admin tidak memasang PIN
+const PIN_IDLE_MS = 30000
+
+function askPin() {
+  if (!pinIsSet()) return true
+  sendHeartbeat() // PIN mungkin baru diganti atau dihapus admin
+  const dialog = $('pin-dialog')
+  const input = $('pin-input')
+  const error = $('pin-error')
+  if (dialog.open) return false
+
+  return new Promise(resolve => {
+    let allowed = false
+    let idle = null
+    const touch = () => { // ditinggal: jangan menutupi layar awal untuk tamu
+      clearTimeout(idle)
+      idle = setTimeout(() => dialog.close(), PIN_IDLE_MS)
+    }
+    // kiosk yang belum terhubung tidak menerima perubahan PIN sebelum pairing ulang
+    $('pin-help').textContent = 'Lupa PIN? Ganti atau hapus di halaman admin, menu Pengaturan. ' + (currentScreen === 'pair'
+      ? 'Lalu hubungkan ulang kiosk ini dengan kode pairing; foto yang menunggu ikut terkirim.'
+      : 'Kiosk menerimanya setelah terhubung ke internet.')
+    input.value = ''
+    error.hidden = true
+    input.oninput = touch
+    $('pin-cancel').onclick = () => dialog.close()
+    $('pin-form').onsubmit = async e => {
+      e.preventDefault()
+      touch()
+      if (!PIN_PATTERN.test(input.value)) { // salah ketik, jangan memakan jatah percobaan
+        error.textContent = 'PIN terdiri dari 4 sampai 8 angka.'
+        error.hidden = false
+        return input.focus()
+      }
+      $('pin-submit').disabled = true
+      let result = 'error'
+      try {
+        result = await checkPin(input.value)
+      } catch (err) {
+        console.error('PIN tidak bisa diperiksa:', err)
+      }
+      $('pin-submit').disabled = false
+      if (result === 'ok') {
+        allowed = dialog.open
+        return dialog.close()
+      }
+      input.value = ''
+      input.focus()
+      error.textContent = { wrong: 'PIN salah. Coba lagi.', locked: 'Terlalu banyak percobaan. Tunggu 1 menit, lalu coba lagi.' }[result] || 'PIN tidak bisa diperiksa di browser ini.'
+      error.hidden = false
+    }
+    dialog.addEventListener('close', () => {
+      clearTimeout(idle)
+      input.value = ''
+      resolve(allowed)
+    }, { once: true })
+    dialog.showModal()
+    touch()
+  })
+}
 
 function setupSettings() {
   const dialog = $('settings')
   let pressTimer = null
 
-  const start = () => { pressTimer = setTimeout(openSettings, 5000) }
+  const start = () => { pressTimer = setTimeout(async () => { if (await askPin() && currentScreen === 'home') openSettings() }, 5000) }
   const cancel = () => clearTimeout(pressTimer)
   const brand = $('home-brand')
   brand.addEventListener('pointerdown', start)

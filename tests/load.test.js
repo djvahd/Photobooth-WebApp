@@ -94,7 +94,7 @@ for (const [name, c] of Object.entries(cost)) results.push(`      ${name.padEnd(
 
 check('jumlah di getStatus benar', status.sessions.total === SESSIONS + 1 && status.sessions.uploading === 0 && status.printQueue.queued === SESSIONS - 4 && status.printQueue.failed === 1)
 // satu kolom berisi 501 baris ditambah satu baris hasil; lebih dari ini berarti seluruh tabel ikut terbaca
-const LIMITS = { 'listPrintJobs (stasiun)': 2600, 'listPrintJobs (kosong)': 1600, 'listPrintJobs (riwayat)': 4600, listSessions: 2100, getSession: 1100, heartbeat: 20, getStatus: 1100, 'uploadFile (foto)': 1100, 'uploadFile (terakhir)': 1600, 'getDownload (diproses)': 550, 'getDownload (ulang)': 0 }
+const LIMITS = { 'listPrintJobs (stasiun)': 2600, 'listPrintJobs (kosong)': 1600, 'listPrintJobs (riwayat)': 4600, listSessions: 3100, getSession: 1100, heartbeat: 20, getStatus: 1100, 'uploadFile (foto)': 1100, 'uploadFile (terakhir)': 1600, 'getDownload (diproses)': 550, 'getDownload (ulang)': 0 }
 for (const [name, max] of Object.entries(LIMITS)) check(`${name} tidak membaca seluruh tabel`, cost[name].cells <= max, `${cost[name].cells} sel`)
 
 console.log(results.join('\n'))

@@ -3,15 +3,17 @@ import { adminApi, logout } from '../auth.js'
 import { setPrinterOff } from '../printer.js'
 import { el, fill, toast, errorState, confirmDialog } from '../ui.js'
 import { api } from '../../../shared/api.js'
+import { PIN_PATTERN, makePin } from '../../../shared/pin.js'
 
 export function mount(root) {
   const printCard = el('section', { class: 'card' }, el('p', { class: 'muted', text: 'Memuat…' }))
+  const pinCard = el('section', { class: 'card', hidden: true })
   const notifCard = el('section', { class: 'card' })
   const accountCard = el('section', { class: 'card' })
 
   root.append(
     el('header', { class: 'view-head' }, el('h1', { text: 'Pengaturan' })),
-    el('div', { class: 'settings-grid' }, printCard, notifCard, accountCard)
+    el('div', { class: 'settings-grid' }, printCard, pinCard, notifCard, accountCard)
   )
 
   async function loadPrint() {
@@ -22,6 +24,8 @@ export function mount(root) {
       if (err.code !== 'unauthorized') printCard.replaceChildren(errorState(err, loadPrint))
       return
     }
+
+    renderPin(settings.kioskPinSet)
 
     const auto = el('input', { type: 'checkbox', checked: settings.autoPrint })
     const copies = el('select', { class: 'input input-sm' },
@@ -81,6 +85,38 @@ export function mount(root) {
       el('div', { class: 'row' }, el('span', { text: 'Jumlah per sesi' }), copies),
       el('div', { class: 'row' }, save)
     )
+  }
+
+  function renderPin(isSet) {
+    pinCard.hidden = isSet === undefined // backend lama belum mengenal PIN
+    const input = el('input', { class: 'input', inputmode: 'numeric', maxlength: '8', autocomplete: 'off', placeholder: '4 sampai 8 angka', 'aria-label': 'PIN kiosk baru' })
+    const send = async (button, pin, message) => {
+      button.disabled = true
+      try {
+        const saved = await adminApi('saveSettings', { settings: { kioskPin: pin && await makePin(pin) } })
+        toast(message, 'ok')
+        renderPin(saved.kioskPinSet)
+      } catch (err) {
+        toast(err.message, 'bad')
+        button.disabled = false
+      }
+    }
+    const save = el('button', {
+      class: 'btn btn-primary', type: 'button', text: isSet ? 'Ganti PIN' : 'Pasang PIN',
+      onclick: () => (PIN_PATTERN.test(input.value.trim()) ? send(save, input.value.trim(), 'PIN disimpan. Kiosk menerimanya dalam sekitar 1 menit.') : toast('PIN harus 4 sampai 8 angka', 'bad'))
+    })
+    const remove = el('button', {
+      class: 'btn btn-outline', type: 'button', text: 'Hapus PIN',
+      onclick: async () => { if (await confirmDialog('Hapus PIN kiosk? Siapa pun di depan kiosk bisa membuka pengaturan dan menyalin foto yang belum terkirim.', { okText: 'Hapus PIN', danger: true })) send(remove, null, 'PIN dihapus') }
+    })
+    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !save.disabled) save.click() })
+    fill(pinCard,
+      el('h2', { text: 'PIN kiosk' }),
+      el('p', { class: 'muted', text: 'Diminta saat membuka pengaturan kiosk dan menyalin foto dari layar pairing. Tetap berlaku saat kiosk offline.' }),
+      el('p', isSet ? { class: 'ok-text', icon: 'check', text: 'PIN terpasang' } : { class: 'muted', text: 'Belum ada PIN' }),
+      input,
+      el('div', { class: 'row' }, save, isSet ? remove : null),
+      el('p', { class: 'muted small', text: 'Lupa PIN? Pasang yang baru di sini. Kiosk menerimanya begitu terhubung ke internet, dan foto tetap terkirim tanpa PIN.' }))
   }
 
   async function confirmPrinterOff() {

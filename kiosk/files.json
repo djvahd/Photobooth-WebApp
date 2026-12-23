@@ -13,6 +13,7 @@
   "js/export.js",
   "js/look-bar.js",
   "js/looks.js",
+  "js/pin.js",
   "js/storage.js",
   "js/styles.js",
   "js/templates.js",
@@ -24,6 +25,7 @@
   "../shared/icon.js",
   "../shared/icons.svg",
   "../shared/logo.svg",
+  "../shared/pin.js",
   "../shared/theme.js",
   "../shared/tokens.css",
   "../shared/vendor/qrcode.mjs"

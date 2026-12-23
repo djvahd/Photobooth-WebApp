@@ -124,7 +124,7 @@ const services = {
     deleteTrigger: t => { triggers.splice(triggers.indexOf(t), 1) }
   },
   DriveApp: {
-    Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK' }, Permission: { VIEW: 'VIEW' },
+    Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK', PRIVATE: 'PRIVATE' }, Permission: { VIEW: 'VIEW' },
     createFolder: n => makeFolder(n, driveRoot),
     getFolderById: id => { const f = store.folders.get(id); if (!f) throw new Error('No folder ' + id); return f },
     getFileById: id => { const f = store.files.get(id); if (!f) throw new Error('No file ' + id); return f }

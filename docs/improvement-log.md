@@ -107,7 +107,14 @@ Temuan keamanan yang masih terbuka tidak ditulis di sini karena repo ini publik.
 | 69 | Gambar yang sekali gagal dimuat langsung menandai cetaknya gagal; sekarang diminta lagi sampai dua kali sebelum ada yang dicetak | `tests/printer.test.mjs`, browser |
 | 70 | Pemeriksaan bagian yang berubah: "Muat lebih banyak" membatalkan pencarian yang ditunggu, daftar sesi menunggu nama kiosk, saringan "Belum lengkap" tidak menyebut batas 200 sesi, layar hias terbuka di atas foto mentah, dan teks hitung mundur yang salah saat penyimpanan gagal | semua berkas tes, browser |
 
-Rencana semula round 66 (PIN pengaturan kiosk), 67 (admin menghapus sesi), dan 69 (hasil uji perangkat) diganti karena keputusan atau datanya belum ada.
+Rencana semula round 66 (PIN pengaturan kiosk), 67 (admin menghapus sesi), dan 69 (hasil uji perangkat) diganti karena keputusan atau datanya belum ada. Dua yang pertama kemudian disetujui pemilik dan dikerjakan di bawah ini.
+
+## Round 71-72 (2026-12-24)
+
+| Round | Masalah | Bukti |
+|---|---|---|
+| 71 | Admin tidak bisa menghapus sesi atas permintaan tamu. Sekarang link tamu langsung mati (termasuk yang ada di cache), izin publik file dicabut, foldernya masuk sampah Drive, cetakannya dibatalkan, dan kiosk tidak mengirimnya lagi | `tests/gas.test.js`, `tests/uploader.test.mjs`, `tests/admin.test.mjs`, browser |
+| 72 | Pengaturan kiosk dan salin foto di layar pairing terbuka untuk siapa saja; sekarang bisa dikunci PIN yang diatur dari admin dan berlaku saat offline | `tests/pin.test.mjs`, browser |
 
 Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 
@@ -115,7 +122,7 @@ Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 1. Uji perangkat asli dengan `docs/uji-perangkat.md`.
 2. Jalankan `laporanFileYatim` dan tentukan apa yang boleh dibuang.
 3. Setelah backend dirilis: jalankan `laporanMigrasi`. Folder lama jangan dihapus sebelum semuanya sama.
-4. Menunggu keputusan pemilik: PIN pengaturan kiosk, dan admin menghapus sesi atas permintaan tamu.
+4. Setelah rilis, hapus satu sesi uji di Drive asli (izin file dan sampah hanya teruji di layanan tiruan) sebelum fitur hapus dipakai untuk tamu.
 
 ## Keputusan
 Pemilik (2026-12-22):
@@ -137,6 +144,9 @@ Dipilih saat pengerjaan round 21-30:
 - Menimpa perubahan admin lain tetap boleh setelah peringatan. Admin versi lama tidak mengirim versinya, jadi tidak diperingatkan.
 - Semua foto satu acara diambil lewat folder Drive, bukan ZIP buatan sendiri: Drive sudah bisa mengunduh satu folder, sedangkan ZIP di browser terhalang izin gambar Drive dan ZIP di Apps Script terbentur batas waktu dan ukuran.
 - Setelah foto disalin ke file dari layar review, sesinya tetap di layar dan tetap dicoba simpan: browser tidak memberi tahu apakah filenya benar-benar tertulis.
+- Sesi yang dihapus tetap punya baris di Sheets sebagai penanda. Kiosk yang mengirimnya lagi dijawab "lengkap" tanpa menyimpan apa pun, jadi kiosk versi lama pun membuang salinannya.
+- Reviewer dan qa round 71-72 menemukan penghapusan yang gagal di Drive tidak bisa diulang setelah detailnya ditutup. Sekarang statusnya `deleting` dan sesinya tetap di daftar admin sampai file-nya benar-benar dibuang. Temuan lain (peringatan untuk sesi yang belum lengkap, petunjuk lupa PIN di layar pairing, jatah percobaan PIN, laporan migrasi, jarak tombol di HP) juga diperbaiki.
+- PIN diacak di browser admin (PBKDF2), jadi server, log, dan kiosk tidak pernah menyimpan PIN aslinya. Lupa PIN: ganti atau hapus di admin; foto tetap terkirim tanpa PIN.
 - Pemeriksaan terakhir sebelum mencetak gagal karena internet putus: tetap dicetak.
 
 ## Belum teruji

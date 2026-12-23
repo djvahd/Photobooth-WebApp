@@ -13,13 +13,11 @@ function enqueuePrint_(body) {
   const sessionId = str_(body.sessionId, 'sessionId', { max: 64 })
   const copies = int_(body.copies, 'Jumlah cetak', { min: 1, max: 10, def: 1 })
 
-  const session = table_('Sessions').findBy('id', sessionId)
-  if (!session) throw new AppError('not_found', 'Sesi tidak ditemukan')
-  if (session.status !== SESSION_STATUS.COMPLETE || !session.finalFileId) {
-    throw new AppError('not_ready', 'Foto final sesi ini belum selesai di-upload')
-  }
-
   return withLock_(() => {
+    const session = requireSession_(sessionId) // di dalam lock: sesinya bisa sedang dihapus
+    if (session.status !== SESSION_STATUS.COMPLETE || !session.finalFileId) {
+      throw new AppError('not_ready', 'Foto final sesi ini belum selesai di-upload')
+    }
     requirePrinter_()
     return createPrintJob_(sessionId, copies)
   })
@@ -83,12 +81,22 @@ function listPrintJobs_(body) {
   jobs = order.map(row => byRow[row]).filter(Boolean)
 
   const finalBySession = {}
-  table_('Sessions').findAll('id', jobs.map(j => j.sessionId)).forEach(s => { finalBySession[s.id] = s.finalFileId })
+  table_('Sessions').findAll('id', jobs.map(j => j.sessionId)).forEach(s => {
+    if (!isDeleted_(s.status)) finalBySession[s.id] = s.finalFileId
+  })
 
   return jobs.map(j => Object.assign(clean_(j), {
     final: fileUrls_(finalBySession[j.sessionId]),
     ageMs: Date.now() - new Date(j.updatedAt).getTime() // dihitung di sini: jam laptop bisa meleset
   }))
+}
+
+// panggil di dalam withLock_: sesi dihapus → yang belum tercetak tidak jadi dicetak
+function cancelSessionJobs_(sessionId) {
+  const jobs = table_('PrintJobs')
+  jobs.findAll('sessionId', [sessionId])
+    .filter(j => j.status !== 'done' && j.status !== 'cancelled')
+    .forEach(j => jobs.update(j, { status: 'cancelled', error: '', updatedAt: nowIso_() }))
 }
 
 function updatePrintJob_(body) {
@@ -105,6 +113,7 @@ function updatePrintJob_(body) {
     const row = jobs.findBy('id', jobId)
     if (!row) throw new AppError('not_found', 'Job print tidak ditemukan')
     if (expect && row.status !== expect) throw new AppError('conflict', 'Status job sudah berubah')
+    if (status === 'queued' || status === 'printing') requireSession_(row.sessionId)
 
     return clean_(jobs.update(row, {
       status,
@@ -129,7 +138,23 @@ function readSettings_() {
 }
 
 function getSettings_() {
-  return readSettings_()
+  return publicSettings_(readSettings_())
+}
+
+// admin hanya perlu tahu apakah PIN kiosk sudah diatur, bukan isinya
+function publicSettings_(settings) {
+  const out = Object.assign({ kioskPinSet: !!settings.kioskPin }, settings)
+  delete out.kioskPin
+  return out
+}
+
+// PIN sudah diacak di browser admin (shared/pin.js); PIN aslinya tidak pernah sampai ke server. null = hapus PIN
+function kioskPin_(input) {
+  if (!input) return null
+  return {
+    salt: str_(input.salt, 'PIN', { pattern: /^[0-9a-f]{32}$/ }),
+    hash: str_(input.hash, 'PIN', { pattern: /^[0-9a-f]{64}$/ })
+  }
 }
 
 function saveSettings_(body) {
@@ -140,13 +165,14 @@ function saveSettings_(body) {
     const settings = {
       printerEnabled: input.printerEnabled === undefined ? old.printerEnabled : !!input.printerEnabled,
       autoPrint: input.autoPrint === undefined ? old.autoPrint : !!input.autoPrint,
-      autoPrintCopies: int_(input.autoPrintCopies, 'Jumlah cetak otomatis', { min: 1, max: 10, def: old.autoPrintCopies })
+      autoPrintCopies: int_(input.autoPrintCopies, 'Jumlah cetak otomatis', { min: 1, max: 10, def: old.autoPrintCopies }),
+      kioskPin: input.kioskPin === undefined ? old.kioskPin : kioskPin_(input.kioskPin)
     }
     setProp_('SETTINGS', JSON.stringify(settings))
 
     let cancelledJobs = 0
     if (settings.printerEnabled !== old.printerEnabled) cancelledJobs = clearPrintQueue_()
-    return Object.assign({ cancelledJobs }, settings)
+    return publicSettings_(Object.assign({ cancelledJobs }, settings))
   })
 }
 
@@ -171,5 +197,5 @@ function clearPrintQueue_() {
 // yang perlu diketahui kiosk; getSettings tetap khusus admin
 function kioskConfig_() {
   const settings = readSettings_()
-  return { autoPrint: settings.printerEnabled && settings.autoPrint, theme: activeTheme_() }
+  return { autoPrint: settings.printerEnabled && settings.autoPrint, theme: activeTheme_(), pin: settings.kioskPin }
 }

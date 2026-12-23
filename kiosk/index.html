@@ -192,6 +192,23 @@
     </div>
   </dialog>
 
+  <!-- ===== PIN PETUGAS ===== -->
+  <dialog id="pin-dialog" class="card settings">
+    <form id="pin-form" novalidate>
+      <h2>PIN petugas</h2>
+      <div class="field pin-field">
+        <label for="pin-input">Masukkan PIN untuk melanjutkan</label>
+        <input id="pin-input" class="input input-code" type="password" inputmode="numeric" maxlength="8" autocomplete="off">
+      </div>
+      <p id="pin-error" class="error-text" role="alert" hidden></p>
+      <p id="pin-help" class="muted small">Lupa PIN? Ganti atau hapus di halaman admin, menu Pengaturan. Kiosk menerimanya setelah terhubung ke internet.</p>
+      <div class="settings-actions pin-actions">
+        <button id="pin-cancel" class="btn btn-outline" type="button">Tutup</button>
+        <button id="pin-submit" class="btn btn-primary" type="submit">Buka</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- ===== PENGATURAN (tekan lama 5 detik pada judul di halaman awal) ===== -->
   <dialog id="settings" class="card settings">
     <h2>Pengaturan kiosk</h2>

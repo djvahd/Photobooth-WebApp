@@ -50,10 +50,11 @@ const MAX_PHOTOS_PER_SESSION = 10
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 const MAX_FRAME_BYTES = 15 * 1024 * 1024
 
-const SESSION_STATUS = { UPLOADING: 'uploading', COMPLETE: 'complete' }
+// deleting = link sudah mati, tapi file Drive-nya belum semua dibuang (admin bisa mengulang)
+const SESSION_STATUS = { UPLOADING: 'uploading', COMPLETE: 'complete', DELETING: 'deleting', DELETED: 'deleted' }
 const PRINT_STATUS = ['queued', 'printing', 'done', 'failed', 'cancelled']
 
-const DEFAULT_SETTINGS = { printerEnabled: true, autoPrint: false, autoPrintCopies: 1 }
+const DEFAULT_SETTINGS = { printerEnabled: true, autoPrint: false, autoPrintCopies: 1, kioskPin: null }
 
 /* =========================
    ERROR

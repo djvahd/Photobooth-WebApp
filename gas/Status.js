@@ -36,7 +36,7 @@ function getStatus_() {
   const cache = CacheService.getScriptCache()
   // dipanggil tiap 15 detik oleh setiap admin yang terbuka: cukup kolom status, bukan seluruh tabel
   const jobs = table_('PrintJobs').column('status')
-  const sessions = table_('Sessions').column('status')
+  const sessions = table_('Sessions').column('status').filter(s => !isDeleted_(s))
   const theme = activeTheme_()
 
   return {

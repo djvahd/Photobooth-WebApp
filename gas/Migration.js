@@ -111,7 +111,7 @@ function laporanMigrasi() {
     const line = compareLegacyFolder_(folder, copies[folder.getId()])
     result.checked++
     if (line.problems.length) result.different.push(line)
-    console.log(`${line.problems.length ? '✗ BEDA' : '✓ sama'} | ${line.name} | lama ${line.before} file, salinan ${line.after} file` +
+    console.log(`${line.problems.length ? '✗ BEDA' : line.deleted ? '– dihapus admin' : '✓ sama'} | ${line.name} | lama ${line.before} file, salinan ${line.after} file` +
       (line.problems.length ? ' | ' + line.problems.join('; ') : ''))
     setProp_('MIGRATION_REPORT_RESUME', folder.getId())
   }
@@ -131,6 +131,11 @@ function compareLegacyFolder_(folder, session) {
   if (others.length) line.problems.push('bukan foto, tidak ikut disalin: ' + others.join(', '))
   if (!session) {
     line.problems.push('belum dipindahkan')
+    return line
+  }
+
+  if (isDeleted_(session.status)) {
+    line.deleted = true // salinannya sengaja dibuang admin, bukan gagal dipindahkan
     return line
   }
 
