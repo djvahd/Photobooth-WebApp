@@ -693,7 +693,7 @@ body.printer-off .print-only { display: none !important; }
 
 .theme-preview-logo { max-width: 60%; max-height: 24%; object-fit: contain; }
 .theme-preview-name { font-family: var(--font-heading); font-weight: 800; font-size: clamp(1rem, 7cqw, 3rem); line-height: 1.1; overflow-wrap: anywhere; }
-.theme-preview-tagline { color: var(--muted); font-size: clamp(0.7rem, 2.8cqw, 1.1rem); }
+.theme-preview-tagline { margin-top: -0.6em; color: var(--muted); font-size: clamp(0.7rem, 2.8cqw, 1.1rem); }
 .theme-preview-hint { color: var(--muted); font-size: clamp(0.6rem, 2cqw, 0.9rem); }
 
 .theme-preview-btn {
