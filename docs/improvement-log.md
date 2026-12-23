@@ -134,8 +134,8 @@ Rencana round 73-80 (diminta pemilik 2026-12-24):
 | 76 | Panduan "Siapkan acara" di admin: tema, frame, printer, PIN, lalu cek kiosk |
 | 77 | Percobaan AR foto cetak di halaman terpisah, tidak ikut terbit: tamu memindai QR di cetakan, mengarahkan kamera HP ke fotonya, lalu video pendek saat hitung mundur diputar di atas cetakan (pilihan pemilik) |
 | 78 | Ukur percobaan AR: seberapa cepat cetakan dikenali di Android dan iPhone, cahaya redup, ukuran unduhan, waktu mengolah foto, pemutaran video di iPhone, dan beban merekam di kiosk. Tidak layak: hentikan dan catat angkanya |
-| 79 | Perbaikan dari hasil uji perangkat asli, atau masalah lain dengan dampak tertinggi bila hasilnya belum ada |
-| 80 | Pemeriksaan penuh oleh reviewer dan qa |
+| 79 | Selesai lebih dulu (2026-12-24, diminta pemilik): foto satu sesi menjadi GIF yang tampil dan bisa diunduh di halaman tamu. Dirakit di HP tamu, tanpa perubahan backend, jadi sesi lama ikut dapat. Bukti: `tests/gif.test.mjs`, browser |
+| 80 | Pemeriksaan penuh oleh reviewer dan qa, dan perbaikan dari hasil uji perangkat asli bila sudah ada |
 
 ## Keputusan
 Pemilik (2026-12-22):

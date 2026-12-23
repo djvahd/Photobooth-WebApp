@@ -177,6 +177,10 @@ body {
   border-top: 1px solid var(--line);
 }
 
+.gif-card img {
+  aspect-ratio: auto;
+}
+
 .photo-card a:hover,
 .photo-card a:focus-visible {
   background: var(--accent-tint);
