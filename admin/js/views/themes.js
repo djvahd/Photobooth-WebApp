@@ -12,14 +12,31 @@ import { el, fill, toast, badge, openModal, emptyState, errorState, confirmDialo
 const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 const LOGO_MAX_CHARS = 640 * 1024 // base64 dari ±480KB; batas backend 500KB
 const PRESETS = [
-  ['Merah muda lembut', '#ff78ae', '#ffffff'],
-  ['Kuning cerah', '#f5b800', '#ffffff'],
-  ['Biru kampus', '#1d4ed8', '#f5f8ff'],
-  ['Malam emas', '#d4a72c', '#14161c'],
-  ['Merah muda tegas', '#db2777', '#fff5f9'],
-  ['Hijau daun', '#15803d', '#f4faf2'],
-  ['Ungu pesta', '#a78bfa', '#1e1033']
+  ['Netral polos', 'serbaguna, minimalis, formal', [
+    ['Putih', '#2b2b2b', '#ffffff'],
+    ['Beige', '#8a6a48', '#f6efe5'],
+    ['Abu-abu', '#4b5563', '#f0f1f3'],
+    ['Hitam', '#ffffff', '#121212']
+  ]],
+  ['Metallic', 'pernikahan, gala, pesta malam', [
+    ['Emas', '#d4a72c', '#14161c'],
+    ['Perak', '#c3c8d0', '#1b1e24'],
+    ['Rose gold', '#c98088', '#fff6f4']
+  ]],
+  ['Bold & retro', 'vintage, editorial, brand', [
+    ['Maroon', '#7f1d2d', '#fdf5ee'],
+    ['Merah', '#c81e1e', '#fff8ef'],
+    ['Biru', '#1d4ed8', '#f5f8ff'],
+    ['Burgundy', '#f0c98b', '#4a0f1f']
+  ]],
+  ['Pastel', 'wisuda, ulang tahun', [
+    ['Biru muda', '#86bfec', '#f3f9ff'],
+    ['Pink lembut', '#ff78ae', '#ffffff'],
+    ['Kuning pucat', '#f7d774', '#fffdf3']
+  ]]
 ]
+// sama dengan tampilan standar di tokens.css
+const DEFAULT_COLORS = { accent: '#ff78ae', bg: '#ffffff', ink: '' }
 
 export function mount(root) {
   const grid = el('div', { class: 'frame-grid' }, emptyState('Memuat…'))
@@ -169,7 +186,7 @@ function openThemeEditor(theme, onSaved) {
   const state = {
     name: theme ? theme.name : '',
     tagline: theme ? theme.tagline : '',
-    colors: theme ? { ...theme.colors } : { accent: PRESETS[0][1], bg: PRESETS[0][2], ink: '' },
+    colors: theme ? { ...theme.colors } : { ...DEFAULT_COLORS },
     templateIds: theme ? theme.templateIds.slice() : [],
     options: Object.assign({ filters: [], styles: [], fisheye: false, stickers: false }, theme && structuredClone(theme.options)),
     newLogo: null,
@@ -247,11 +264,12 @@ function openThemeEditor(theme, onSaved) {
         el('button', { class: 'btn btn-sm btn-outline', type: 'button', text: 'Pilih logo…', onclick: () => fileInput.click() }), removeLogoBtn),
       el('span', { class: 'muted small', text: 'PNG, JPG, atau WebP. Ukuran disesuaikan otomatis.' })),
     el('div', { class: 'field' }, el('label', { text: 'Paket warna' }),
-      el('div', { class: 'row' }, PRESETS.map(([label, accent, bg]) => el('button', {
-        class: 'theme-preset', type: 'button', title: label, 'aria-label': `Paket warna ${label}`,
-        style: { background: `linear-gradient(135deg, ${bg} 50%, ${accent} 50%)` },
-        onclick: () => { state.colors = { accent, bg, ink: '' }; render() }
-      })))),
+      PRESETS.map(([group, use, colors]) => el('div', { class: 'theme-presets' },
+        el('span', { class: 'small' }, el('b', { text: group }), ` · ${use}`),
+        el('div', { class: 'row' }, colors.map(([label, accent, bg]) => el('button', {
+          class: 'theme-preset', type: 'button', 'aria-label': `Paket warna ${label}`,
+          onclick: () => { state.colors = { accent, bg, ink: '' }; render() }
+        }, el('span', { class: 'theme-swatch', style: { background: `linear-gradient(135deg, ${bg} 50%, ${accent} 50%)` } }), label)))))),
     el('label', { class: 'theme-color' }, accentInput, 'Warna utama (tombol)'),
     el('label', { class: 'theme-color' }, bgInput, 'Warna latar'),
     el('label', { class: 'theme-color' }, inkInput, 'Warna teks'),
