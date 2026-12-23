@@ -1,10 +1,9 @@
 // app.js — halaman admin: login, menu, routing (#/sesi, #/print, …), status.
-import { adminApi, getToken, login, onUnauthorized } from './auth.js'
+import { getToken, login, onUnauthorized } from './auth.js'
 import { startStatus, stopStatus, onStatus, summarize } from './status.js'
 import { station, startStation, stopStation, setPrinterOff, onStationChange } from './printer.js'
-import { closeAllModals, confirmDialog, toast } from './ui.js'
-import { showCachedTheme, setTheme, clearTheme } from './theme.js'
-import { applyTheme } from '../../shared/theme.js'
+import { closeAllModals } from './ui.js'
+import { startMode } from './theme.js'
 import * as sessionsView from './views/sessions.js'
 import * as printView from './views/print.js'
 import * as devicesView from './views/devices.js'
@@ -83,7 +82,6 @@ function startApp() {
   startStation()
 
   onStatus(status => {
-    setTheme(status.theme || null)
     setPrinterOff(status.printerEnabled === false) // backend lama tidak mengirimnya = printer dipakai
     const s = summarize(status)
     const count = s.printQueue.queued + s.printQueue.printing
@@ -125,24 +123,6 @@ function route() {
 
 window.addEventListener('hashchange', route)
 
-// Dua tombol ini berwarna tetap. Yang di menu mengembalikan tampilan DULU, baru bertanya,
-// supaya dialognya terbaca walau warna temanya kacau.
-$('theme-reset').addEventListener('click', async () => {
-  applyTheme(null)
-  if (await confirmDialog('Kembali ke tampilan standar? Tema acara dinonaktifkan di kiosk, halaman unduh, dan admin. Temanya tetap tersimpan.', { okText: 'Ya, tampilan standar' })) {
-    try {
-      await adminApi('activateTheme', { themeId: '' })
-      clearTheme()
-      if (currentView && currentView.reload) currentView.reload()
-      return
-    } catch (err) {
-      toast(err.message, 'bad')
-    }
-  }
-  showCachedTheme()
-})
-$('login-theme-reset').addEventListener('click', clearTheme)
-
-showCachedTheme()
+startMode()
 renderPrinterSwitch()
 route()
