@@ -161,7 +161,7 @@ body {
 }
 
 .home-tagline {
-  margin: 0;
+  margin: -12px 0 0; /* satu kelompok dengan nama acara; jarak ke logo tetap */
   font-size: clamp(1.05rem, 2vw, 1.4rem);
   color: var(--muted);
 }
