@@ -109,10 +109,14 @@ Alur tamu: **Mulai → pilih frame → foto (hitung mundur, otomatis) → review
 - **Tahan internet putus:** setiap sesi disimpan dulu di perangkat (IndexedDB), lalu diupload di
   belakang layar. QR langsung muncul; kalau internet putus atau halaman di-refresh, upload melanjutkan sendiri.
 - **Pengaturan tersembunyi:** tekan lama 5 detik pada judul di halaman awal → status upload,
-  coba upload lagi, layar penuh. Memutus kiosk dilakukan dari admin: **Perangkat → Cabut akses**.
+  pilihan kamera, coba upload lagi, layar penuh. Memutus kiosk dilakukan dari admin: **Perangkat → Cabut akses**.
 - **Ubah durasi hitung mundur, kualitas foto, dll.:** `kiosk/js/config.js`. Nama acara dan logo (`shared/logo.svg`): `shared/brand.js`.
 - Kalau belum ada template di admin, kiosk memakai frame bawaan `kiosk/assets/frame.png`.
-- Foto **tidak di-mirror**: yang terlihat di layar sama dengan hasil foto.
+- Foto **tidak di-mirror**, dan pratinjau kamera sudah dipotong sesuai kotak foto di frame: yang terlihat di layar sama dengan hasil foto.
+- **Review:** *Simpan* menyimpan foto dan ikut cetak otomatis. Waktu habis: foto tersimpan, tidak dicetak otomatis. *Batal* membuang sesi.
+- **Refresh atau crash sebelum Simpan:** dalam 5 menit sesi dilanjutkan; lebih lama dari itu, foto yang sudah lengkap disimpan tanpa dicetak.
+- **Pilih kamera:** semua kamera yang terbaca browser bisa dipakai (webcam USB, kamera HP/tablet, DSLR lewat capture card atau aplikasi webcam).
+  Pilihan berlaku untuk perangkat itu saja. Kalau kameranya tidak terpasang, kiosk memakai kamera lain dan memberi tahu admin.
 
 Disarankan membuka kiosk di Chrome mode kiosk supaya layar penuh dan tidak bisa keluar:
 ```bash
@@ -128,7 +132,7 @@ Dibuka dari QR di kiosk. Menampilkan foto dengan frame + foto satu per satu, mas
 - Kalau foto belum selesai diupload, halaman menampilkan **"Fotomu sedang diproses"** dan mengecek ulang
   setiap 5 detik (maks. 10 menit), lalu terbuka sendiri begitu foto siap.
 - Token ada setelah tanda `#`, jadi tidak terkirim ke server hosting dan tidak tercatat di log.
-- Nama acara & logo (dipakai kiosk dan halaman ini): `shared/brand.js`.
+- Memakai tema acara saat sesi itu dibuat, jadi QR acara lama tidak ikut berubah. Tanpa tema: nama dan logo dari `shared/brand.js`.
 
 ---
 
@@ -143,7 +147,8 @@ Kalau muncul "Terlalu banyak percobaan", tunggu 5 menit atau jalankan fungsi **b
 | **Antrean print** | Stasiun cetak, antrean, cetak ulang / batalkan / tandai selesai, riwayat |
 | **Perangkat** | Tambah kiosk (kode pairing 6 digit), status online, upload tertunda, cabut akses |
 | **Frame** | Upload PNG frame → kotak foto terdeteksi otomatis → geser/ubah ukuran → pratinjau → simpan |
-| **Pengaturan** | Cetak otomatis setiap sesi, notifikasi browser, keluar |
+| **Tema acara** | Nama acara, tagline, logo, warna, dan pilihan frame; satu tema aktif untuk kiosk, halaman unduh, dan admin |
+| **Pengaturan** | Saklar "Pakai printer", cetak otomatis setiap sesi, notifikasi browser, keluar |
 
 Bar status di atas selalu menampilkan kiosk online, upload tertunda, antrean print, dan status printer.
 Masalah (kiosk offline, upload/print gagal, printer dijeda/offline) muncul sebagai **banner merah**,
