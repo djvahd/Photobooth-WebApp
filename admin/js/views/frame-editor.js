@@ -60,7 +60,7 @@ export function openEditor(template, frameSrc, onSaved) {
   const form = el('div', { class: 'editor-form' },
     el('div', { class: 'field' }, el('label', { text: 'Nama frame' }), nameInput),
     el('div', { class: 'field' }, el('label', { text: 'Gambar frame' }),
-      el('button', { class: 'btn btn-outline', type: 'button', text: 'Ganti gambar PNG…', onclick: () => fileInput.click() })),
+      el('button', { class: 'btn btn-outline', type: 'button', icon: 'upload-simple', text: 'Ganti gambar PNG…', onclick: () => fileInput.click() })),
     el('div', { class: 'field' }, el('label', { text: 'Posisi frame' }), layerSelect),
     el('div', { class: 'field' }, el('label', { text: 'Lebar hasil (px)' }), widthInput),
     el('label', { class: 'switch' }, activeInput, el('span', { text: 'Aktif (tampil di kiosk)' })),
@@ -69,12 +69,12 @@ export function openEditor(template, frameSrc, onSaved) {
       el('p', { class: 'muted small', text: 'Tarik kotak untuk memindahkan, tarik pojok kanan bawah untuk mengubah ukuran. Urutan = urutan foto.' }),
       slotList,
       el('div', { class: 'row' },
-        el('button', { class: 'btn btn-sm btn-outline', type: 'button', text: '+ Tambah kotak', onclick: addSlot }),
-        el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Hapus kotak terpilih', onclick: removeSlot }),
-        el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Deteksi otomatis', onclick: redetect })
+        el('button', { class: 'btn btn-sm btn-outline', type: 'button', icon: 'plus', text: 'Tambah kotak', onclick: addSlot }),
+        el('button', { class: 'btn btn-sm btn-ghost', type: 'button', icon: 'trash', text: 'Hapus kotak terpilih', onclick: removeSlot }),
+        el('button', { class: 'btn btn-sm btn-ghost', type: 'button', icon: 'magic-wand', text: 'Deteksi otomatis', onclick: redetect })
       )
     ),
-    el('button', { class: 'btn btn-outline', type: 'button', text: '👁 Pratinjau dengan foto contoh', onclick: preview }),
+    el('button', { class: 'btn btn-outline', type: 'button', icon: 'eye', text: 'Pratinjau dengan foto contoh', onclick: preview }),
     previewImg
   )
 

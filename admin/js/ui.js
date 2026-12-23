@@ -1,15 +1,19 @@
 // ui.js — helper kecil untuk membuat elemen, toast, dialog, dan format waktu.
 
+import { icon } from '../../shared/icon.js'
+
 const PROPS = ['value', 'checked', 'disabled', 'hidden', 'selected', 'type', 'min', 'max', 'step']
 
 /**
  * el('button', { class: 'btn', onclick: fn, text: 'Simpan' }, child1, child2)
+ * `icon` = nama ikon di shared/icons.svg, tampil sebelum teks.
  * Teks selalu dimasukkan sebagai teks biasa (bukan HTML) → aman dari XSS.
  */
 export function el(tag, props, ...children) {
   const node = document.createElement(tag)
   for (const [key, value] of Object.entries(props || {})) {
     if (value === null || value === undefined || value === false) continue
+    if (key === 'icon') continue
     if (key === 'class') node.className = value
     else if (key === 'text') node.textContent = value
     else if (key === 'dataset') Object.assign(node.dataset, value)
@@ -18,6 +22,7 @@ export function el(tag, props, ...children) {
     else if (PROPS.includes(key)) node[key] = value
     else node.setAttribute(key, value === true ? '' : value)
   }
+  if (props && props.icon) node.prepend(icon(props.icon), node.textContent ? ' ' : '')
   for (const child of children.flat()) {
     if (child === null || child === undefined || child === false) continue
     node.append(child instanceof Node ? child : String(child))
@@ -60,7 +65,7 @@ export function openModal({ title, body, actions = [], wide = false, onClose, ca
   const dialog = el('dialog', { class: `modal${wide ? ' modal-wide' : ''}` },
     el('div', { class: 'modal-head' },
       el('h2', { text: title }),
-      el('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Tutup', text: '✕', onclick: () => tryClose() })
+      el('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Tutup', icon: 'x', onclick: () => tryClose() })
     ),
     el('div', { class: 'modal-body' }, body),
     actions.length ? el('div', { class: 'modal-actions' }, actions) : null
@@ -153,6 +158,6 @@ export function emptyState(text) {
 export function errorState(err, onRetry) {
   return el('div', { class: 'empty empty-error' },
     el('p', { text: err && err.message ? err.message : 'Gagal memuat data' }),
-    onRetry ? el('button', { class: 'btn btn-outline', type: 'button', text: 'Coba lagi', onclick: onRetry }) : null
+    onRetry ? el('button', { class: 'btn btn-outline', type: 'button', icon: 'arrow-clockwise', text: 'Coba lagi', onclick: onRetry }) : null
   )
 }

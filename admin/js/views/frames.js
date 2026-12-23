@@ -25,7 +25,7 @@ export function mount(root) {
         el('h1', { text: 'Frame' }),
         el('p', { class: 'muted', text: 'Frame aktif muncul sebagai pilihan di kiosk. Kalau tidak ada yang aktif, kiosk memakai frame bawaan.' })
       ),
-      el('button', { class: 'btn btn-primary', type: 'button', text: '+ Tambah frame', onclick: () => openEditor(null, null, load) })
+      el('button', { class: 'btn btn-primary', type: 'button', icon: 'plus', text: 'Tambah frame', onclick: () => openEditor(null, null, load) })
     ),
     grid
   )
@@ -61,7 +61,7 @@ export function mount(root) {
       ),
       el('div', { class: 'row' },
         el('button', {
-          class: 'btn btn-sm btn-primary', type: 'button', text: 'Edit',
+          class: 'btn btn-sm btn-primary', type: 'button', icon: 'pencil-simple', text: 'Edit',
           onclick: async () => {
             try {
               openEditor(t, await loadFrameSrc(t), load)
@@ -71,7 +71,7 @@ export function mount(root) {
           }
         }),
         el('button', { class: 'btn btn-sm btn-outline', type: 'button', text: t.active ? 'Nonaktifkan' : 'Aktifkan', onclick: () => toggle(t) }),
-        el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Hapus', onclick: () => remove(t) })
+        el('button', { class: 'btn btn-sm btn-ghost', type: 'button', icon: 'trash', text: 'Hapus', onclick: () => remove(t) })
       )
     )
   }

@@ -105,7 +105,7 @@ function render(bar, banner, status) {
   if (s.printQueue.queued && s.station.online && s.station.paused) alerts.push({ key: 'station-paused', text: 'Printer dijeda — foto tetap mengantre sampai dilanjutkan.' })
 
   banner.hidden = alerts.length === 0
-  banner.replaceChildren(...alerts.map(a => el('p', { text: '⚠ ' + a.text })))
+  banner.replaceChildren(...alerts.map(a => el('p', { icon: 'warning', text: a.text })))
 
   notifyNew(alerts)
 }
