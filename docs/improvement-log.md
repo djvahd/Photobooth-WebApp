@@ -48,10 +48,11 @@ Temuan keamanan yang masih terbuka tidak ditulis di sini karena repo ini publik.
 | 29 | PNG frame terpotong diterima | `tests/gas.test.js` |
 | 30 | Pemeriksaan bagian yang berubah: tema baru sempat memakai frame lama, saklar cetak tidak sinkron antar tab, tampilan HP dan kiosk tegak | ketujuh berkas tes, browser |
 
-## Round 31-40 (mulai 2026-12-23, belum selesai)
+## Round 31-40 (selesai 2026-12-23)
 
 | Round | Masalah | Bukti |
 |---|---|---|
+| 31-32 | Tampilan baru kiosk. Percobaan satu layar untuk memilih frame dan memotret dibatalkan atas koreksi pemilik: alur lama tetap, hanya gaya visualnya yang baru | browser |
 | 33 | Belum ada filter; pratinjau, hasil akhir, dan cetak harus memakai hitungan yang sama | `tests/looks.test.mjs`, browser |
 | 34 | Tamu belum bisa memilih filter di layar foto dan review | `tests/looks.test.mjs`, `tests/draft.test.mjs`, browser |
 | 35 | Belum ada gaya siap pakai: strip, 4-cut Korea, koran, struk, polaroid, minimalis | `tests/styles.test.mjs`, browser |
@@ -59,6 +60,7 @@ Temuan keamanan yang masih terbuka tidak ditulis di sini karena repo ini publik.
 | 37 | Efek fish eye | `tests/looks.test.mjs`, browser |
 | 38 | Percobaan Live Frame, tanpa mengubah aplikasi. MP4 H.264 3 detik: 185 KB (lebar 540) sampai 660 KB (lebar 720), tambahan proses sekitar 3 detik, 1,2 ms per gambar di laptop 12 inti. Belum terbukti: pemutaran di iPhone, tablet lambat, lama upload ke Drive | diukur di browser, kamera tiruan |
 | 39 | Tamu belum bisa menghias hasil foto dengan stiker dan coretan | `tests/decor.test.mjs`, browser |
+| 40 | Pemeriksaan akhir: hiasan yang gagal bisa menghilangkan foto, hasil lama terbuang saat penyusunan ulang gagal, hiasan hilang saat refresh, Urungkan salah sasaran, tombol mulai menutupi wajah saat memilih filter | `tests/compose.test.mjs`, browser |
 
 Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 
@@ -66,7 +68,7 @@ Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 1. Sesi admin berakhir saat editor terbuka: perubahan frame hilang (sudah diberi tahu, belum dipulihkan).
 2. Layar pairing tidak menyebut ada foto yang menunggu dikirim.
 3. Frame milik tema aktif bisa dimatikan atau dihapus tanpa peringatan saat itu juga (banner admin menyusul).
-4. Kecil: status riwayat cetak berbahasa Inggris, kontras badge, tabel antrean di HP, pesan halaman download, file yatim di Drive.
+4. Kecil: tombol Ulangi menutupi foto kecil di review; tombol foto di halaman unduh setinggi 39 px; status riwayat cetak berbahasa Inggris, kontras badge, tabel antrean di HP, pesan halaman download, file yatim di Drive.
 
 ## Keputusan
 Pemilik (2026-12-22):
@@ -85,4 +87,4 @@ Dipilih saat pengerjaan round 21-30:
 - Pemeriksaan terakhir sebelum mencetak gagal karena internet putus: tetap dicetak.
 
 ## Belum teruji
-Kamera dan printer asli, fitur round 21-30 di Google Apps Script dan Drive asli (termasuk logo transparan), Safari/iPhone, layar sentuh asli, kamera yang dipasang miring (tidak ada rotasi), dua laptop sebagai stasiun cetak.
+Kamera dan printer asli, fitur round 21-40 di Google Apps Script dan Drive asli (termasuk logo transparan), Safari/iPhone, layar sentuh asli, kamera yang dipasang miring (tidak ada rotasi), dua laptop sebagai stasiun cetak.

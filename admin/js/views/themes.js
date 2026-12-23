@@ -72,10 +72,14 @@ export function mount(root) {
 
   function contents({ templateIds, options }) {
     const styles = options ? options.styles.length : 0
+    const only = options && options.filters.length === 1 && FILTERS.find(f => f.id === options.filters[0])
     const parts = [
       templateIds.length ? `${templateIds.length} frame` : '',
       styles ? `${styles} gaya` : '',
-      options && options.filters.length > 1 ? `${options.filters.length} filter` : ''
+      options && options.filters.length > 1 ? `${options.filters.length} filter` : '',
+      only && only.id !== NO_FILTER ? `Filter ${only.name}` : '', // terpasang di semua foto tanpa ditanyakan
+      options && options.fisheye ? 'Fish eye' : '',
+      options && options.stickers ? 'Stiker' : ''
     ].filter(Boolean)
     if (!templateIds.length && !styles) parts.unshift('Semua frame')
     return parts.join(' · ')

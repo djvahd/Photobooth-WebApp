@@ -114,11 +114,12 @@ export async function composeImage(template, photos, frameSrc, opts = {}) {
   }
 
   if (opts.decor && opts.decor.length) {
-    const plain = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    let plain = null
     try {
+      plain = ctx.getImageData(0, 0, canvas.width, canvas.height) // bisa gagal kalau memori habis
       drawDecor(ctx, opts.decor, c.width)
     } catch (err) {
-      ctx.putImageData(plain, 0, 0) // jangan tinggalkan hiasan setengah jadi
+      if (plain) ctx.putImageData(plain, 0, 0) // jangan tinggalkan hiasan setengah jadi
       if (opts.onProblem) opts.onProblem(err, 'Hiasan')
     }
   }

@@ -31,21 +31,24 @@ export const STICKERS = [
 export function drawDecor(ctx, items, width) {
   for (const item of items) {
     ctx.save()
-    ctx.lineJoin = 'round'
-    ctx.lineCap = 'round'
-    if (item.type === 'stroke') {
-      drawStroke(ctx, item, width)
-    } else {
-      const sticker = STICKERS.find(s => s.id === item.id)
-      if (sticker) {
-        ctx.translate(item.x * width, item.y * width)
-        ctx.rotate(item.turn)
-        ctx.scale(item.size * width, item.size * width)
-        sticker.draw(ctx)
-      }
+    try {
+      drawItem(ctx, item, width)
+    } finally {
+      ctx.restore()
     }
-    ctx.restore()
   }
+}
+
+function drawItem(ctx, item, width) {
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+  if (item.type === 'stroke') return drawStroke(ctx, item, width)
+  const sticker = STICKERS.find(s => s.id === item.id)
+  if (!sticker) return // dari versi lebih baru
+  ctx.translate(item.x * width, item.y * width)
+  ctx.rotate(item.turn)
+  ctx.scale(item.size * width, item.size * width)
+  sticker.draw(ctx)
 }
 
 function drawStroke(ctx, { color, width: thick, points: p }, width) {
@@ -199,10 +202,10 @@ export function resizeSticker(sticker, factor) {
 
 /**
  * Layar menghias. Elemen dialognya ada di index.html (#decor-dialog).
- * @param opts { base: gambar hasil tanpa hiasan (data URL), items, idleSeconds }
+ * @param opts { base: gambar hasil tanpa hiasan (data URL), items, idleSeconds, onChange(items) dipanggil setiap satu perubahan selesai }
  * @returns Promise berisi items yang baru; ditutup dengan cara apa pun, hiasan yang sudah dibuat tetap ikut
  */
-export async function editDecor(dialog, { base, items: initial, idleSeconds }) {
+export async function editDecor(dialog, { base, items: initial, idleSeconds, onChange }) {
   const image = new Image()
   image.src = base
   await image.decode()
@@ -215,6 +218,11 @@ export async function editDecor(dialog, { base, items: initial, idleSeconds }) {
   canvas.height = Math.round(image.naturalHeight * scale)
   const ctx = canvas.getContext('2d')
   const bottom = canvas.height / canvas.width // batas bawah dalam satuan lebar
+
+  // keadaan sebelum tiap perubahan, untuk Urungkan; hiasan lama bisa diurungkan satu per satu
+  const past = items.map((_, i) => items.slice(0, i))
+  // titik coretan tidak ikut disalin: coretan yang sudah jadi tidak pernah berubah
+  const remember = () => past.push(items.map(item => Object.assign({}, item)))
 
   let pen = null       // warna yang dipakai, atau null = memindahkan stiker
   let selected = -1
@@ -246,7 +254,7 @@ export async function editDecor(dialog, { base, items: initial, idleSeconds }) {
 
   function refresh() {
     $('decor-sticker-tools').inert = !items[selected]
-    $('decor-undo').disabled = !items.length
+    $('decor-undo').disabled = !past.length
     for (const b of $('decor-pens').children) b.setAttribute('aria-pressed', b.dataset.color === (pen || ''))
     paint()
   }
@@ -271,10 +279,12 @@ export async function editDecor(dialog, { base, items: initial, idleSeconds }) {
     const b = button('decor-sticker', s.name, () => {
       // sedikit bergeser tiap kali, supaya stiker berikutnya tidak menutupi yang sebelumnya
       const n = items.length % 5
+      remember()
       items.push({ type: 'sticker', id: s.id, x: 0.4 + n * 0.05, y: Math.min(bottom * 0.4, 0.5) + n * 0.03, size: STICKER_SIZE.start, turn: 0 })
       pen = null
       selected = items.length - 1
       refresh()
+      onChange(items)
     })
     const icon = document.createElement('canvas')
     icon.width = icon.height = 112
@@ -292,14 +302,22 @@ export async function editDecor(dialog, { base, items: initial, idleSeconds }) {
 
   const change = fn => () => {
     if (!items[selected]) return
+    remember()
     fn(items[selected])
     refresh()
+    onChange(items)
   }
   $('decor-bigger').onclick = change(s => resizeSticker(s, 1.2))
   $('decor-smaller').onclick = change(s => resizeSticker(s, 1 / 1.2))
   $('decor-turn').onclick = change(s => { s.turn += Math.PI / 12 })
   $('decor-remove').onclick = change(() => { items.splice(selected, 1); selected = -1 })
-  $('decor-undo').onclick = () => { items.pop(); selected = -1; refresh() }
+  $('decor-undo').onclick = () => {
+    if (!past.length) return
+    items.splice(0, items.length, ...past.pop())
+    selected = -1
+    refresh()
+    onChange(items)
+  }
 
   const point = e => {
     const r = canvas.getBoundingClientRect()
@@ -310,6 +328,7 @@ export async function editDecor(dialog, { base, items: initial, idleSeconds }) {
     const [x, y] = point(e)
     if (pen) {
       const stroke = { type: 'stroke', color: pen, width: PEN_WIDTH, points: [x, y] }
+      remember()
       items.push(stroke)
       drag = { id: e.pointerId, stroke }
     } else {
@@ -328,13 +347,20 @@ export async function editDecor(dialog, { base, items: initial, idleSeconds }) {
       if (Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) < 0.004) return
       p.push(x, y)
     } else if (items[selected]) {
+      if (!drag.moved) remember()
+      drag.moved = true
       // titik tengahnya tetap di dalam foto, supaya stiker tidak hilang
       items[selected].x = Math.min(1, Math.max(0, x + drag.dx))
       items[selected].y = Math.min(bottom, Math.max(0, y + drag.dy))
     }
     paint()
   }
-  canvas.onpointerup = canvas.onpointercancel = e => { if (drag && drag.id === e.pointerId) drag = null }
+  canvas.onpointerup = canvas.onpointercancel = e => {
+    if (!drag || drag.id !== e.pointerId) return
+    const changed = drag.stroke || drag.moved
+    drag = null
+    if (changed) onChange(items)
+  }
 
   // tamu pergi: kembali ke review, yang lalu menyimpan foto seperti biasa
   let idle

@@ -831,6 +831,21 @@ canvas.camera-view {
   background: #1a1a1a;
 }
 
+/* ada baris filter: tombol turun ke atasnya, supaya tamu melihat wajahnya saat memilih filter */
+@media (min-width: 821px) and (min-height: 521px) and (orientation: landscape) {
+  .camera:has(.filter-bar:not([hidden])) .camera-actions {
+    justify-content: flex-end;
+    gap: 14px;
+    padding-bottom: calc(clamp(16px, 3vh, 32px) + 120px);
+  }
+
+  .camera:has(.filter-bar:not([hidden])) .camera-actions .btn {
+    height: clamp(76px, 11vh, 130px);
+    padding: 0 2.6rem;
+    font-size: clamp(1.5rem, 3.6vh, 2.6rem);
+  }
+}
+
 /* ===== layar kecil / potret ===== */
 @media (max-width: 820px), (orientation: portrait) {
   .review-body {
@@ -846,6 +861,11 @@ canvas.camera-view {
 
   .review-final {
     height: 45dvh;
+  }
+
+  /* tombol hias ada di hasil akhir: tampilkan tanpa perlu menggulir */
+  .review-final:has(.decor-btn:not([hidden])) {
+    order: -1;
   }
 
   .review-photos {

@@ -540,7 +540,14 @@ async function openReview() {
   })
 
   $('review-final').removeAttribute('src')
-  const drawReviewThumbs = renderFilterBar($('review-filter-bar'), {
+  $('decor-btn').hidden = !(session.theme && session.theme.options && session.theme.options.stickers)
+  renderReviewLooks(myFlow)
+  renderFinal(myFlow)
+}
+
+function renderReviewLooks(myFlow) {
+  const first = new Image()
+  const drawThumbs = renderFilterBar($('review-filter-bar'), {
     options: lookOptions(session.theme, session.template),
     look: lookOf(session),
     onChange: change => {
@@ -551,14 +558,19 @@ async function openReview() {
       renderFinal(myFlow)
     }
   })
-  $('decor-btn').hidden = !(session.theme && session.theme.options && session.theme.options.stickers)
-  const first = new Image()
-  const drawFirst = () => { if (myFlow === flowId) drawReviewThumbs(first, first.naturalWidth, first.naturalHeight) }
+  const drawFirst = () => {
+    if (myFlow !== flowId) return
+    try {
+      drawThumbs(first, first.naturalWidth, first.naturalHeight)
+    } catch (err) {
+      console.error('Pratinjau filter gagal digambar:', err) // hasil akhir tetap harus disusun
+    }
+  }
   first.onload = drawFirst
   first.src = session.photos[0]
-  renderFinal(myFlow)
 }
 
+let lastGood = null // hasil terakhir yang berhasil, beserta foto, filter, dan hiasannya
 let composing = 0 // naik setiap kali hasil akhir disusun; hanya yang terakhir dipakai
 
 async function renderFinal(myFlow) {
@@ -575,19 +587,34 @@ async function renderFinal(myFlow) {
     result = await composeFinal(session)
   } catch (error) {
     if (myFlow !== flowId || mine !== composing) return
+    // filter atau hiasan baru gagal: kembali ke hasil sebelumnya, asalkan fotonya masih sama
+    if (lastGood && lastGood.session === session && lastGood.photos.every((p, i) => p === session.photos[i])) {
+      session.look = lastGood.look
+      session.decor = lastGood.decor
+      saveDraft(session)
+      renderReviewLooks(myFlow)
+      showFinal(lastGood.final)
+      reviewError('Perubahan tadi gagal diproses, jadi hasil sebelumnya yang dipakai.')
+      return
+    }
     reviewError('Foto gagal diproses. Ulangi salah satu foto, atau panggil petugas.')
     after(CONFIG.REVIEW_TIMEOUT_SECONDS * 1000, goHome)
     return
   }
   if (myFlow !== flowId || mine !== composing) return
-  session.final = result.final
+  lastGood = { session, final: result.final, photos: session.photos.slice(), look: session.look, decor: structuredClone(session.decor) }
   if (result.withoutFrame) reviewError('Frame gagal dimuat, jadi foto disimpan tanpa frame.')
   else if (result.missing) reviewError(`${result.missing} gagal dipasang, jadi foto disimpan tanpa ${result.missing.toLowerCase()}.`)
+  showFinal(result.final)
+}
 
-  $('review-final').src = session.final
+function showFinal(final) {
+  session.final = final
+  $('review-final').src = final
   $('review-final').classList.remove('is-stale')
-  confirmBtn.disabled = false
   $('decor-btn').disabled = false
+  const confirmBtn = $('confirm-btn')
+  confirmBtn.disabled = false
   confirmBtn.onclick = () => finishSession(true)
   startReviewTimer()
 }
@@ -600,8 +627,13 @@ $('decor-btn').addEventListener('click', async () => {
   $('screen-review').inert = true
   try {
     const { final: base } = await composeFinal(Object.assign({}, session, { decor: [] }))
-    session.decor = await editDecor($('decor-dialog'), { base, items: session.decor || [], idleSeconds: CONFIG.REVIEW_TIMEOUT_SECONDS })
-    saveDraft(session)
+    // disimpan tiap perubahan, supaya refresh di tengah menghias tidak menghilangkannya
+    const save = items => {
+      if (myFlow !== flowId) return
+      session.decor = items
+      saveDraft(session)
+    }
+    await editDecor($('decor-dialog'), { base, items: session.decor || [], idleSeconds: CONFIG.REVIEW_TIMEOUT_SECONDS, onChange: save })
   } catch (err) {
     console.error('Layar hias gagal dibuka:', err)
   } finally {
@@ -615,15 +647,17 @@ async function composeFinal(s) {
   let missing = '' // 'Filter' atau 'Hiasan' yang gagal dipasang
   const onProblem = (err, what) => {
     console.error(`${what} gagal dipasang:`, err)
-    missing = what
+    missing = missing && missing !== what ? 'Filter dan hiasan' : what
   }
-  const compose = src => composeImage(template, photos, src, { quality: CONFIG.FINAL_QUALITY, look: lookOf(s), decor: s.decor, onProblem })
+  const compose = (src, extras) => composeImage(template, photos, src, Object.assign({ quality: CONFIG.FINAL_QUALITY, onProblem }, extras))
+  const extras = { look: lookOf(s), decor: s.decor }
   try {
-    return { final: await compose(frameSrc), withoutFrame: false, missing }
+    return { final: await compose(frameSrc, extras), withoutFrame: false, missing }
   } catch (err) {
     console.error('Frame gagal dipasang:', err)
     // lebih baik foto tanpa frame daripada tamu kehilangan fotonya
-    return { final: await compose(null), withoutFrame: true, missing }
+    // dan kalau itu pun gagal, fotonya saja
+    return { final: await compose(null, extras).catch(() => compose(null)), withoutFrame: true, missing }
   }
 }
 
