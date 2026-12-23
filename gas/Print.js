@@ -19,7 +19,15 @@ function enqueuePrint_(body) {
     throw new AppError('not_ready', 'Foto final sesi ini belum selesai di-upload')
   }
 
-  return withLock_(() => createPrintJob_(sessionId, copies))
+  return withLock_(() => {
+    requirePrinter_()
+    return createPrintJob_(sessionId, copies)
+  })
+}
+
+// saklar "Pakai printer" mati → tidak ada job baru dan tidak ada yang mulai dicetak
+function requirePrinter_() {
+  if (!readSettings_().printerEnabled) throw new AppError('printer_off', 'Pencetakan sedang dimatikan di Pengaturan')
 }
 
 // panggil di dalam withLock_
@@ -41,7 +49,7 @@ function createPrintJob_(sessionId, copies) {
 // dipanggil di dalam lock saat file terakhir sesi masuk; aman diulang
 function autoPrintIfEnabled_(session) {
   const settings = readSettings_()
-  if (!settings.autoPrint || table_('PrintJobs').findBy('sessionId', session.id)) return
+  if (!settings.printerEnabled || !settings.autoPrint || table_('PrintJobs').findBy('sessionId', session.id)) return
   createPrintJob_(session.id, settings.autoPrintCopies)
 }
 
@@ -83,6 +91,7 @@ function updatePrintJob_(body) {
   const expect = str_(body.expect, 'expect', { optional: true, max: 20 })
 
   return withLock_(() => {
+    if (status === 'queued' || status === 'printing') requirePrinter_()
     const jobs = table_('PrintJobs')
     const row = jobs.findBy('id', jobId)
     if (!row) throw new AppError('not_found', 'Job print tidak ditemukan')
@@ -116,10 +125,42 @@ function getSettings_() {
 
 function saveSettings_(body) {
   const input = body.settings || {}
-  const settings = {
-    autoPrint: !!input.autoPrint,
-    autoPrintCopies: int_(input.autoPrintCopies, 'Jumlah cetak otomatis', { min: 1, max: 10, def: 1 })
-  }
-  setProp_('SETTINGS', JSON.stringify(settings))
-  return settings
+  return withLock_(() => {
+    // field yang tidak dikirim (admin versi lama) tetap memakai nilai tersimpan
+    const old = readSettings_()
+    const settings = {
+      printerEnabled: input.printerEnabled === undefined ? old.printerEnabled : !!input.printerEnabled,
+      autoPrint: input.autoPrint === undefined ? old.autoPrint : !!input.autoPrint,
+      autoPrintCopies: int_(input.autoPrintCopies, 'Jumlah cetak otomatis', { min: 1, max: 10, def: old.autoPrintCopies })
+    }
+    setProp_('SETTINGS', JSON.stringify(settings))
+
+    let cancelledJobs = 0
+    if (settings.printerEnabled !== old.printerEnabled) cancelledJobs = clearPrintQueue_()
+    return Object.assign({ cancelledJobs }, settings)
+  })
+}
+
+// Saklar printer berpindah: kosongkan antrean, supaya tidak ada yang tercetak mendadak nanti.
+// Yang sedang dicetak dibiarkan selesai; kalau saat dinyalakan lagi masih tertinggal, stasiunnya terputus.
+function clearPrintQueue_() {
+  const jobs = table_('PrintJobs')
+  const updatedAt = nowIso_()
+  const enabled = readSettings_().printerEnabled
+  let cancelled = 0
+  jobs.all().forEach(job => {
+    if (job.status === 'queued') {
+      jobs.update(job, { status: 'cancelled', updatedAt })
+      cancelled++
+    } else if (enabled && job.status === 'printing') {
+      jobs.update(job, { status: 'failed', error: 'Printer dimatikan saat foto ini dicetak. Cek dulu apakah sudah tercetak.', updatedAt })
+    }
+  })
+  return cancelled
+}
+
+// yang perlu diketahui kiosk; getSettings tetap khusus admin
+function kioskConfig_() {
+  const settings = readSettings_()
+  return { autoPrint: settings.printerEnabled && settings.autoPrint }
 }

@@ -270,6 +270,45 @@ check('error tak terduga → "internal" tanpa detail', err(r4) === 'internal' &&
   check('bukaKunciLogin dari editor → bisa login lagi', locked === 'locked' && call('adminLogin', { password: 'rahasia-admin' }).ok)
   call('saveSettings', { adminToken, settings: { autoPrint: false, autoPrintCopies: 1 } })
 }
+/* ---------- saklar printer ---------- */
+{
+  const adminToken = call('adminLogin', { password: 'rahasia-admin' }).data.adminToken
+  const deviceToken = call('pairDevice', { code: call('createPairingCode', { adminToken }).data.code }).data.deviceToken
+  const save = settings => call('saveSettings', { adminToken, settings }).data
+  const jobs = () => call('listPrintJobs', { adminToken, limit: 500 }).data
+  const set = (jobId, status) => call('updatePrintJob', { adminToken, jobId, status })
+  const config = () => call('heartbeat', { deviceToken, info: {} }).data.config
+  const session = sessionId => {
+    call('createSession', { deviceToken, sessionId, downloadToken: tok(), photoCount: 1 })
+    call('uploadFile', { deviceToken, sessionId, kind: 'photo', index: 0, data: jpg })
+    return call('uploadFile', { deviceToken, sessionId, kind: 'final', data: jpg })
+  }
+  check('printer menyala secara bawaan', call('getSettings', { adminToken }).data.printerEnabled === true && call('getStatus', { adminToken }).data.printerEnabled === true)
+  save({ autoPrint: true, autoPrintCopies: 2 })
+  check('kiosk tahu cetak otomatis menyala', config().autoPrint === true)
+  jobs().filter(j => j.status === 'queued' || j.status === 'printing').forEach(j => set(j.id, 'done'))
+  const [a, b, c] = [1, 2, 3].map(() => call('enqueuePrint', { adminToken, sessionId: S1 }).data.id)
+  set(c, 'printing')
+
+  const off = save({ printerEnabled: false })
+  const statusOf = id => jobs().find(j => j.id === id).status
+  check('dimatikan → job yang menunggu dibatalkan dan dihitung', off.cancelledJobs === 2 && statusOf(a) === 'cancelled' && statusOf(b) === 'cancelled')
+  check('pengaturan lain tidak ikut berubah', off.autoPrint === true && off.autoPrintCopies === 2)
+  check('admin versi lama tidak menyalakan printer lagi', save({ autoPrint: true, autoPrintCopies: 1 }).printerEnabled === false)
+  check('kiosk tidak menyebut cetak', config().autoPrint === false)
+  check('cetak manual ditolak', err(call('enqueuePrint', { adminToken, sessionId: S1 })) === 'printer_off')
+  check('cetak ulang ditolak', err(set(a, 'queued')) === 'printer_off' && err(set(a, 'printing')) === 'printer_off')
+  const total = jobs().length
+  check('sesi tetap lengkap tanpa job cetak', session('saklar-mati1').data.status === 'complete' && jobs().length === total)
+
+  save({ printerEnabled: true })
+  check('dinyalakan lagi → tidak ada yang tercetak mendadak', !jobs().some(j => j.status === 'queued' || j.status === 'printing') && statusOf(c) === 'failed')
+  check('laporan cetak yang terlambat tetap diterima', set(c, 'done').ok)
+  session('saklar-nyala')
+  check('cetak otomatis jalan lagi', jobs().filter(j => j.sessionId === 'saklar-nyala' && j.status === 'queued').length === 1)
+  check('getSettings tetap khusus admin', err(call('getSettings', { deviceToken })) === 'unauthorized')
+  save({ autoPrint: false, autoPrintCopies: 1 })
+}
 check('tulisan Sheets selalu di-flush sebelum lock dilepas', store.unsafeReleases === 0, String(store.unsafeReleases))
 
 console.log(results.join('\n'))

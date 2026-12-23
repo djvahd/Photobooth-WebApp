@@ -47,7 +47,7 @@ const MAX_FRAME_BYTES = 15 * 1024 * 1024
 const SESSION_STATUS = { UPLOADING: 'uploading', COMPLETE: 'complete' }
 const PRINT_STATUS = ['queued', 'printing', 'done', 'failed', 'cancelled']
 
-const DEFAULT_SETTINGS = { autoPrint: false, autoPrintCopies: 1 }
+const DEFAULT_SETTINGS = { printerEnabled: true, autoPrint: false, autoPrintCopies: 1 }
 
 /* =========================
    ERROR

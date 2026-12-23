@@ -106,6 +106,21 @@ await flush()
 await flush()
 check('status stasiun lain tidak ditimpa', admin.info.stationId === 'laptop-lain' && admin.info.printStation)
 
+/* saklar "Pakai printer" dimatikan dari admin mana pun */
+job = null
+p = await openTab()
+p.startStation()
+await flush()
+p.setPrinterOff(true)
+job = { id: 'j5', status: 'queued', final: { view: 'x' }, updatedAt: new Date().toISOString(), ageMs: 0 }
+await passMinutes(0.5)
+check('printer dimatikan → stasiun tidak mengambil job', job.status === 'queued' && !p.station.enabled && admin.info.printStation === false, job.status)
+job = null
+p.setPrinterOff(false)
+await flush()
+check('printer dinyalakan → stasiun laptop ini jalan lagi', p.station.enabled && admin.info.printStation === true)
+p.stopStation()
+
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))
 console.log(`\n${results.length - fails.length}/${results.length} lolos (printer)`)

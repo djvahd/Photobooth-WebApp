@@ -3,6 +3,7 @@
  *
  * Kiosk dan halaman admin mengirim heartbeat berkala. Disimpan di cache
  * (bukan Sheets) karena sering berubah dan tidak perlu disimpan permanen.
+ * Balasan heartbeat kiosk membawa "config" (status cetak), jadi tidak perlu request terpisah.
  * "info" bebas diisi klien, mis. { printer: "ready" } atau { pendingUploads: 2 }.
  */
 
@@ -14,7 +15,7 @@ function heartbeat_(body, ctx) {
 
   const beat = { at: nowIso_(), info }
   CacheService.getScriptCache().put(key, JSON.stringify(beat), HEARTBEAT_TTL)
-  return beat
+  return ctx.role === 'admin' ? beat : Object.assign({ config: kioskConfig_() }, beat)
 }
 
 function getStatus_() {
@@ -24,6 +25,7 @@ function getStatus_() {
 
   return {
     serverTime: nowIso_(),
+    printerEnabled: readSettings_().printerEnabled,
     admin: JSON.parse(cache.get('hb_admin') || 'null'),
     devices: listDevices_().filter(d => !d.revoked),
     printQueue: {

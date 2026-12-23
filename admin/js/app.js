@@ -1,7 +1,7 @@
 // app.js — halaman admin: login, menu, routing (#/sesi, #/print, …), status.
 import { getToken, login, onUnauthorized } from './auth.js'
 import { startStatus, stopStatus, onStatus, summarize } from './status.js'
-import { startStation, stopStation } from './printer.js'
+import { station, startStation, stopStation, setPrinterOff, onStationChange } from './printer.js'
 import { closeAllModals } from './ui.js'
 import { BRAND } from '../../shared/brand.js'
 import * as sessionsView from './views/sessions.js'
@@ -21,6 +21,7 @@ const ROUTES = {
 const $ = id => document.getElementById(id)
 let currentView = null
 let appStarted = false
+let refreshStatus = () => {}
 
 /* =========================
    LOGIN
@@ -74,11 +75,12 @@ function startApp() {
   $('login-view').hidden = true
   $('app-view').hidden = false
 
-  const refresh = startStatus($('status-bar'), $('alert-banner'))
-  devicesView.setStatusRefresher(refresh)
+  refreshStatus = startStatus($('status-bar'), $('alert-banner'))
+  devicesView.setStatusRefresher(refreshStatus)
   startStation()
 
   onStatus(status => {
+    setPrinterOff(status.printerEnabled === false) // backend lama tidak mengirimnya = printer dipakai
     const s = summarize(status)
     const count = s.printQueue.queued + s.printQueue.printing
     const badge = $('nav-print-count')
@@ -87,11 +89,23 @@ function startApp() {
   })
 }
 
+// printer dimatikan → semua yang bertanda .print-only hilang
+function renderPrinterSwitch() {
+  const changed = document.body.classList.contains('printer-off') !== station.printerOff
+  document.body.classList.toggle('printer-off', station.printerOff)
+  if (changed && appStarted) refreshStatus()
+  if (station.printerOff && currentView && routeName() === 'print') location.hash = '#/sesi'
+}
+onStationChange(renderPrinterSwitch)
+
+const routeName = () => location.hash.replace(/^#\/?/, '').split('/')[0] || 'sesi'
+
 function route() {
   if (!getToken()) return showLogin()
   startApp()
 
-  const name = location.hash.replace(/^#\/?/, '').split('/')[0] || 'sesi'
+  const name = routeName()
+  if (name === 'print' && station.printerOff) return location.replace('#/sesi')
   const view = ROUTES[name] || ROUTES.sesi
 
   document.querySelectorAll('.nav a').forEach(a => {
@@ -108,4 +122,5 @@ function route() {
 window.addEventListener('hashchange', route)
 
 $('brand-name').textContent = BRAND.EVENT_NAME
+renderPrinterSwitch()
 route()

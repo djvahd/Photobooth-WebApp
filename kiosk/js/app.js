@@ -94,7 +94,6 @@ $('pair-form').addEventListener('submit', async e => {
     revoked = false
     setDevice(result.deviceToken, result.name)
     retryFailed() // termasuk sesi lama yang ditolak sebelum pairing ulang
-    sendHeartbeat()
     goHome()
   } catch (error) {
     err.textContent = error.message
@@ -156,6 +155,7 @@ function goHome() {
 
   // siapkan template di belakang layar supaya layar berikutnya cepat
   warmTemplates()
+  sendHeartbeat()
 }
 
 $('start-btn').addEventListener('click', () => {
@@ -556,11 +556,14 @@ function renderStatus(state) {
   if (state.unauthorized && getDevice()) handleUnauthorized()
 }
 
+// status dari admin, dibawa balasan heartbeat; backend lama tidak mengirimnya
+let config = {}
+
 async function sendHeartbeat() {
   if (!getDevice()) return
   const state = getUploadState()
   try {
-    await kioskApi('heartbeat', {
+    const beat = await kioskApi('heartbeat', {
       info: {
         screen: currentScreen,
         online: navigator.onLine,
@@ -569,9 +572,17 @@ async function sendHeartbeat() {
         lastError: state.lastError
       }
     }, { timeoutMs: 20000 })
+    config = beat.config || {}
+    renderPrintNote()
   } catch (err) {
     if (err.code === 'unauthorized') handleUnauthorized()
   }
+}
+
+// keterangan cetak hanya tampil kalau cetak otomatis memang menyala
+function renderPrintNote() {
+  $('review-print-note').hidden = !config.autoPrint
+  $('review-print-warn').hidden = !config.autoPrint
 }
 
 /* =========================
@@ -631,6 +642,7 @@ document.addEventListener('visibilitychange', keepScreenOn)
 ========================= */
 
 setupBranding()
+renderPrintNote()
 setupSettings()
 onUploadState(renderStatus)
 window.addEventListener('online', () => renderStatus(getUploadState()))
@@ -676,7 +688,8 @@ async function start() {
   if (!restored) {
     if (getDevice()) goHome()
     else showPair()
+  } else {
+    sendHeartbeat()
   }
-  sendHeartbeat()
 }
 start()

@@ -1,6 +1,7 @@
 // views/settings.js — auto-print, notifikasi browser, akun.
 import { adminApi, logout } from '../auth.js'
-import { el, toast, errorState } from '../ui.js'
+import { setPrinterOff } from '../printer.js'
+import { el, fill, toast, errorState, confirmDialog } from '../ui.js'
 import { api } from '../../../shared/api.js'
 
 export function mount(root) {
@@ -40,13 +41,53 @@ export function mount(root) {
       }
     })
 
-    printCard.replaceChildren(
+    const usePrinter = el('input', {
+      type: 'checkbox', checked: settings.printerEnabled,
+      onchange: async () => {
+        const on = usePrinter.checked
+        usePrinter.disabled = true
+        try {
+          if (!on && !await confirmPrinterOff()) return
+          const result = await adminApi('saveSettings', { settings: { printerEnabled: on } })
+          setPrinterOff(!result.printerEnabled)
+          const cancelled = result.cancelledJobs ? ` ${result.cancelledJobs} job yang menunggu dibatalkan.` : ''
+          toast((on ? 'Printer dipakai lagi.' : 'Pencetakan dimatikan.') + cancelled, 'ok')
+        } catch (err) {
+          toast(err.message, 'bad')
+        } finally {
+          loadPrint() // tampilkan keadaan yang benar-benar tersimpan
+        }
+      }
+    })
+
+    if (settings.printerEnabled === false) {
+      return printCard.replaceChildren(
+        el('h2', { text: 'Printer' }),
+        el('label', { class: 'switch' }, usePrinter, el('span', { text: 'Pakai printer' })),
+        el('p', { class: 'muted', text: 'Pencetakan mati. Foto tetap tersimpan dan tamu tetap mendapat QR.' })
+      )
+    }
+
+    fill(printCard,
+      // backend lama belum mengenal saklar ini
+      settings.printerEnabled === undefined ? null : [
+        el('h2', { text: 'Printer' }),
+        el('label', { class: 'switch' }, usePrinter, el('span', { text: 'Pakai printer' })),
+        el('p', { class: 'muted', text: 'Matikan kalau acara ini tidak mencetak foto. Tombol dan menu cetak akan hilang.' })
+      ],
       el('h2', { text: 'Cetak otomatis' }),
       el('p', { class: 'muted', text: 'Setiap sesi yang selesai diupload langsung masuk antrean print, tanpa perlu klik Cetak.' }),
       el('label', { class: 'switch' }, auto, el('span', { text: 'Cetak otomatis setiap sesi' })),
       el('div', { class: 'row' }, el('span', { text: 'Jumlah per sesi' }), copies),
       el('div', { class: 'row' }, save)
     )
+  }
+
+  async function confirmPrinterOff() {
+    const { queued } = (await adminApi('getStatus')).printQueue
+    return confirmDialog(queued
+      ? `Matikan pencetakan? ${queued} job yang masih menunggu akan dibatalkan dan tidak tercetak saat printer dinyalakan lagi.`
+      : 'Matikan pencetakan? Tidak ada job yang sedang menunggu.', { okText: 'Matikan', danger: true })
   }
 
   function renderNotif() {

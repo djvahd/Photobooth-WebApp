@@ -11,6 +11,7 @@
 import { adminApi } from './auth.js'
 
 const STATION_KEY = 'pb.admin.printStation'
+const OFF_KEY = 'pb.admin.printerOff'          // salinan saklar "Pakai printer" dari server
 const PAUSED_KEY = 'pb.admin.printerPaused'
 const POLL_MS = 5000
 const HEARTBEAT_MS = 30000
@@ -39,7 +40,8 @@ function flag(key) {
 }
 
 export const station = {
-  get enabled() { return flag(STATION_KEY) },
+  get enabled() { return flag(STATION_KEY) && !flag(OFF_KEY) },
+  get printerOff() { return flag(OFF_KEY) },
   get paused() { return flag(PAUSED_KEY) },
   get busy() { return !!currentJob },
   get currentJob() { return currentJob },
@@ -59,6 +61,15 @@ export function setStationEnabled(on) {
   localStorage.setItem(STATION_KEY, on ? '1' : '0')
   startStation()
   if (!on) reportStopped()
+  emit()
+}
+
+// saklar "Pakai printer" berubah (di laptop ini atau di admin lain): stasiun ikut berhenti/jalan
+export function setPrinterOff(off) {
+  if (off === station.printerOff) return
+  localStorage.setItem(OFF_KEY, off ? '1' : '0')
+  startStation()
+  if (off) reportStopped()
   emit()
 }
 

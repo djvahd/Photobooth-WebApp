@@ -26,6 +26,9 @@ body {
 .input-sm { height: 40px; padding: 0 0.75rem; font-size: 0.95rem; }
 select.input { padding-right: 2rem; }
 
+/* saklar "Pakai printer" mati */
+body.printer-off .print-only { display: none !important; }
+
 /* ===== login ===== */
 .login {
   min-height: 100dvh;
