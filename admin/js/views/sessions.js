@@ -140,7 +140,7 @@ export function mount(root) {
         el('span', { class: 'muted small', text: timeAgo(s.createdAt) }),
         stuckOnly ? el('span', { class: 'small', text: `Dari ${deviceNames[s.deviceId] || s.deviceId}` }) : null,
         stuckOnly ? el('span', { class: 'small', text: `Kurang ${missingText(s)}` }) : null,
-        stuckOnly ? el('span', { class: 'muted small', text: `Berkas terakhir masuk ${timeAgo(lastFileAt(s))}` }) : null,
+        stuckOnly && s.updatedAt ? el('span', { class: 'muted small', text: `Berkas terakhir masuk ${timeAgo(lastFileAt(s))}` }) : null,
         el('div', { class: 'badges' },
           badge(label, kind),
           s.legacy ? badge('Akun lama', 'neutral') : null,
@@ -271,7 +271,7 @@ async function openDetail(sessionId) {
           el('dt', { text: 'Status' }), el('dd', { text: statusBadge(s)[0] }),
           el('dt', { text: 'Foto' }), el('dd', { text: `${s.uploadedPhotos}/${s.photoCount}` }),
           s.status === 'uploading' ? [el('dt', { text: 'Kurang' }), el('dd', { text: missingText(s) })] : null,
-          s.status === 'uploading' ? [el('dt', { text: 'Berkas terakhir masuk' }), el('dd', { text: fmtDate(lastFileAt(s)) })] : null,
+          s.status === 'uploading' && s.updatedAt ? [el('dt', { text: 'Berkas terakhir masuk' }), el('dd', { text: fmtDate(lastFileAt(s)) })] : null,
           el('dt', { text: 'Perangkat' }), el('dd', deviceNames[s.deviceId] ? { text: deviceNames[s.deviceId] } : { class: 'mono', text: s.deviceId || '–' })
         ),
         isStuck(s) ? el('p', { class: 'muted small', text: 'Foto yang kurang mungkin masih ada di kiosk itu. Periksa antreannya di menu Perangkat.' }) : null,
