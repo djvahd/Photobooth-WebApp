@@ -1,6 +1,6 @@
 # Photobooth WebApp
 
-Photobooth berbasis browser. File disimpan di **Google Drive**, backend memakai **Google Apps Script (GAS)**, dan website di-host di **Netlify**.
+Photobooth berbasis browser. File disimpan di **Google Drive**, backend memakai **Google Apps Script (GAS)**, dan website di-host di **Cloudflare**.
 
 ```
 kiosk/   → halaman photobooth untuk tamu (kamera, preview, QR)
@@ -8,10 +8,10 @@ admin/   → panel admin / Gallery (sesi, antrian print)
 gas/     → kode backend Google Apps Script
 ```
 
-| Halaman | URL (Netlify) |
+| Halaman | URL |
 |---|---|
-| Kiosk | `/` (otomatis ke `/kiosk/home.html`) |
-| Admin | `/admin` |
+| Kiosk | `/` atau `/kiosk/` |
+| Admin | `/admin/` |
 
 ---
 
@@ -116,7 +116,7 @@ Alur tamu: **Mulai → pilih frame → foto (hitung mundur, otomatis) → review
 
 Disarankan membuka kiosk di Chrome mode kiosk supaya layar penuh dan tidak bisa keluar:
 ```bash
-chrome --kiosk https://<situs-netlify>/kiosk/
+chrome --kiosk https://<situs-cloudflare>/kiosk/
 ```
 
 ---
@@ -127,7 +127,7 @@ Dibuka dari QR di kiosk. Menampilkan foto dengan frame + foto satu per satu, mas
 
 - Kalau foto belum selesai diupload, halaman menampilkan **"Fotomu sedang diproses"** dan mengecek ulang
   setiap 5 detik (maks. 10 menit), lalu terbuka sendiri begitu foto siap.
-- Token ada setelah tanda `#`, jadi tidak terkirim ke server Netlify dan tidak tercatat di log.
+- Token ada setelah tanda `#`, jadi tidak terkirim ke server hosting dan tidak tercatat di log.
 - Nama acara & logo (dipakai kiosk dan halaman ini): `shared/brand.js`.
 
 ---
@@ -158,7 +158,7 @@ bunyi, dan notifikasi browser (aktifkan di Pengaturan).
 4. Supaya tidak muncul dialog print setiap kali, buka Chrome dengan flag `--kiosk-printing`
    (langsung mencetak ke printer default):
    ```bash
-   chrome --kiosk-printing https://<situs-netlify>/admin/
+   chrome --kiosk-printing https://<situs-cloudflare>/admin/
    ```
 
 > Browser tidak bisa membaca status fisik printer (kertas habis, kabel lepas). Indikator "printer" di admin
@@ -166,14 +166,10 @@ bunyi, dan notifikasi browser (aktifkan di Pengaturan).
 
 ---
 
-## Deploy website (Netlify)
-
-Netlify menyajikan repo ini apa adanya (lihat `netlify.toml`), tanpa proses build.
-Folder `gas/` dan file konfigurasi diblokir supaya tidak bisa diakses publik.
-
 ## Deploy website (Cloudflare)
 
 `npm run build` menyalin `kiosk/`, `admin/`, `download/`, dan `shared/` ke `dist/`; hanya isi folder itu yang terbit.
+Setiap merge ke `main` terbit otomatis.
 Redirect dan header ada di `cloudflare/`, nama projek di `wrangler.jsonc`.
 
 Menyambungkan (sekali saja): dashboard Cloudflare → **Workers & Pages** → **Create application** → sambungkan repo GitHub ini.
@@ -182,4 +178,10 @@ Nama projek `photobooth-webapp`, production branch `main`, build command `npm ru
 Saat pindah alamat website:
 1. Pastikan **upload tertunda** di admin sudah 0. Foto yang belum terkirim tersimpan di browser untuk alamat lama dan tidak ikut pindah.
 2. Di alamat baru: pairing ulang kiosk, login admin, dan nyalakan lagi stasiun cetak. Matikan stasiun cetak di alamat lama.
-3. Biarkan Netlify tetap hidup, karena QR yang sudah dibagikan mengarah ke sana.
+3. Biarkan alamat lama tetap hidup, karena QR yang sudah dibagikan mengarah ke sana.
+
+### Netlify (alamat lama)
+
+Situs Netlify tetap hidup karena QR yang sudah dibagikan mengarah ke sana.
+Netlify menyajikan repo ini apa adanya (lihat `netlify.toml`), tanpa proses build.
+Folder `gas/` dan file konfigurasi diblokir supaya tidak bisa diakses publik.
