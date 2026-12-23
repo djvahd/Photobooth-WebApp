@@ -34,8 +34,9 @@ function retryUploads_(body) {
 
 function getStatus_() {
   const cache = CacheService.getScriptCache()
-  const jobs = table_('PrintJobs').all()
-  const sessions = table_('Sessions').all()
+  // dipanggil tiap 15 detik oleh setiap admin yang terbuka: cukup kolom status, bukan seluruh tabel
+  const jobs = table_('PrintJobs').column('status')
+  const sessions = table_('Sessions').column('status')
   const theme = activeTheme_()
 
   return {
@@ -46,13 +47,13 @@ function getStatus_() {
     admin: JSON.parse(cache.get('hb_admin') || 'null'),
     devices: listDevices_().filter(d => !d.revoked),
     printQueue: {
-      queued: jobs.filter(j => j.status === 'queued').length,
-      printing: jobs.filter(j => j.status === 'printing').length,
-      failed: jobs.filter(j => j.status === 'failed').length
+      queued: jobs.filter(s => s === 'queued').length,
+      printing: jobs.filter(s => s === 'printing').length,
+      failed: jobs.filter(s => s === 'failed').length
     },
     sessions: {
       total: sessions.length,
-      uploading: sessions.filter(s => s.status === SESSION_STATUS.UPLOADING).length
+      uploading: sessions.filter(s => s === SESSION_STATUS.UPLOADING).length
     }
   }
 }
