@@ -601,28 +601,21 @@ async function renderFinal(myFlow) {
   $('review-final').classList.add('is-stale')
   reviewError('')
 
-  let result
-  try {
-    result = await composeFinal(session)
-  } catch (error) {
-    if (myFlow !== flowId || mine !== composing) return
-    // filter atau hiasan baru gagal: kembali ke hasil sebelumnya, asalkan fotonya masih sama
-    if (lastGood && lastGood.session === session && lastGood.photos.every((p, i) => p === session.photos[i])) {
-      session.look = lastGood.look
-      session.decor = lastGood.decor
-      saveDraft(session)
-      renderReviewLooks(myFlow)
-      showFinal(lastGood.final)
-      reviewError('Perubahan tadi gagal diproses, jadi hasil sebelumnya yang dipakai.')
-      return
-    }
-    reviewError('Foto gagal diproses. Ulangi salah satu foto, atau panggil petugas.')
-    after(CONFIG.REVIEW_TIMEOUT_SECONDS * 1000, goHome)
+  const result = await composeFinal(session)
+  if (myFlow !== flowId || mine !== composing) return
+  // filter atau hiasan baru gagal: kembali ke hasil sebelumnya, asalkan fotonya masih sama
+  if (result.notMerged && lastGood && lastGood.session === session && lastGood.photos.every((p, i) => p === session.photos[i])) {
+    session.look = lastGood.look
+    session.decor = lastGood.decor
+    saveDraft(session)
+    renderReviewLooks(myFlow)
+    showFinal(lastGood.final)
+    reviewError('Perubahan tadi gagal diproses, jadi hasil sebelumnya yang dipakai.')
     return
   }
-  if (myFlow !== flowId || mine !== composing) return
-  lastGood = { session, final: result.final, photos: session.photos.slice(), look: session.look, decor: structuredClone(session.decor) }
-  if (result.withoutFrame) reviewError('Frame gagal dimuat, jadi foto disimpan tanpa frame.')
+  if (!result.notMerged) lastGood = { session, final: result.final, photos: session.photos.slice(), look: session.look, decor: structuredClone(session.decor) }
+  if (result.notMerged) reviewError('Foto gagal digabung, jadi hasilnya hanya foto pertama. Semua fotomu tetap tersimpan satu per satu.')
+  else if (result.withoutFrame) reviewError('Frame gagal dimuat, jadi foto disimpan tanpa frame.')
   else if (result.missing) reviewError(`${result.missing} gagal dipasang, jadi foto disimpan tanpa ${result.missing.toLowerCase()}.`)
   showFinal(result.final)
 }
@@ -676,7 +669,13 @@ async function composeFinal(s) {
     console.error('Frame gagal dipasang:', err)
     // lebih baik foto tanpa frame daripada tamu kehilangan fotonya
     // dan kalau itu pun gagal, fotonya saja
-    return { final: await compose(null, extras).catch(() => compose(null)), withoutFrame: true, missing }
+    try {
+      return { final: await compose(null, extras).catch(() => compose(null)), withoutFrame: true, missing }
+    } catch (error) {
+      // tidak bisa digabung sama sekali: foto pertama jadi hasil akhir, supaya semua foto tetap terkirim
+      console.error('Foto gagal digabung:', error)
+      return { final: photos[0], notMerged: true }
+    }
   }
 }
 

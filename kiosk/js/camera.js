@@ -1,5 +1,7 @@
 // Kamera: pilihan operator, tampilan live & pengambilan foto.
 // Foto TIDAK di-mirror (tidak dibalik kiri-kanan): tampilan live = hasil foto.
+import { canvasToUrl } from './compose.js'
+
 const CHOICE_KEY = 'pb.kiosk.camera' // { deviceId, label }, per perangkat
 const SIZE = { width: { ideal: 1920 }, height: { ideal: 1080 } }
 
@@ -154,7 +156,7 @@ export function capturePhoto(video, maxSize, quality, aspect) {
   canvas.width = Math.round(crop.w * scale)
   canvas.height = Math.round(crop.h * scale)
   canvas.getContext('2d').drawImage(video, crop.x, crop.y, crop.w, crop.h, 0, 0, canvas.width, canvas.height)
-  return canvas.toDataURL('image/jpeg', quality)
+  return canvasToUrl(canvas, 'image/jpeg', quality)
 }
 
 export function cameraErrorMessage(err) {
@@ -162,5 +164,6 @@ export function cameraErrorMessage(err) {
   if (err && (err.name === 'NotFoundError' || err.name === 'OverconstrainedError')) return 'Kamera tidak ditemukan. Periksa kabelnya.'
   if (err && err.name === 'NotReadableError') return 'Kamera sedang dipakai aplikasi lain.'
   if (err && err.message === 'Kamera terputus') return 'Kamera terputus. Periksa kabelnya, lalu coba lagi.'
+  if (err && err.message === 'Kanvas tidak menghasilkan gambar') return 'Foto gagal diambil. Coba lagi.'
   return 'Kamera tidak bisa dibuka.'
 }
