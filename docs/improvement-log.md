@@ -124,6 +124,19 @@ Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 3. Setelah backend dirilis: jalankan `laporanMigrasi`. Folder lama jangan dihapus sebelum semuanya sama.
 4. Setelah rilis, hapus satu sesi uji di Drive asli (izin file dan sampah hanya teruji di layanan tiruan) sebelum fitur hapus dipakai untuk tamu.
 
+Rencana round 73-80 (diminta pemilik 2026-12-24):
+
+| Round | Rencana |
+|---|---|
+| 73 | Admin di HP: menu bawah Sesi, Print, Perangkat, Lainnya. Sekarang 4 dari 6 menu berada di luar layar 375 px |
+| 74 | Peringatan dan status di admin bisa ditekan dan membuka halaman terkait |
+| 75 | Toolbar Sesi foto lebih ringkas di HP. Sekarang foto pertama baru mulai di 504 dari 812 px |
+| 76 | Panduan "Siapkan acara" di admin: tema, frame, printer, PIN, lalu cek kiosk |
+| 77 | Percobaan AR aksesori wajah di halaman terpisah, di luar alur tamu dan tidak ikut terbit |
+| 78 | Ukur percobaan AR: kelancaran dengan 1 sampai 4 wajah, ukuran unduhan, jalan offline. Tidak layak: hentikan dan catat angkanya |
+| 79 | Perbaikan dari hasil uji perangkat asli, atau masalah lain dengan dampak tertinggi bila hasilnya belum ada |
+| 80 | Pemeriksaan penuh oleh reviewer dan qa |
+
 ## Keputusan
 Pemilik (2026-12-22):
 - Simpan: foto disimpan dan ikut cetak otomatis. Waktu review habis: disimpan tanpa cetak otomatis. Batal: sesi dibuang.
