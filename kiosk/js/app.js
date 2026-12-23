@@ -12,6 +12,8 @@ import {
 } from './camera.js'
 import { composeImage } from './compose.js'
 import { loadTemplates, getFrameSrc, preloadFrames } from './templates.js'
+import { NO_THEME, cachedTheme, updateTheme } from './theme.js'
+import { applyTheme } from '../../shared/theme.js'
 import qrcode from '../../shared/vendor/qrcode.mjs'
 
 const $ = id => document.getElementById(id)
@@ -123,14 +125,31 @@ function handleUnauthorized() {
    HALAMAN AWAL
 ========================= */
 
-function setupBranding() {
-  $('event-name').textContent = CONFIG.EVENT_NAME
-  $('event-tagline').textContent = CONFIG.EVENT_TAGLINE
-  document.title = CONFIG.EVENT_NAME
-  if (CONFIG.EVENT_LOGO) {
-    $('brand-logo-img').src = CONFIG.EVENT_LOGO
-    $('brand-logo').hidden = false
-  }
+let shownTheme = null          // yang sedang tampil
+let latestTheme = NO_THEME     // yang terbaru dari server; baru dipakai di layar awal
+
+function showTheme() {
+  if (shownTheme === latestTheme) return
+  shownTheme = latestTheme
+  const { theme, logo } = shownTheme
+  applyTheme(theme)
+
+  const name = theme ? theme.name : CONFIG.EVENT_NAME
+  const logoSrc = theme ? logo : CONFIG.EVENT_LOGO
+  $('event-name').textContent = name
+  $('event-tagline').textContent = theme ? theme.tagline : CONFIG.EVENT_TAGLINE
+  document.title = name
+  $('brand-logo').hidden = !logoSrc
+  if (logoSrc) $('brand-logo-img').src = logoSrc
+}
+
+async function receiveTheme(theme) {
+  const next = await updateTheme(latestTheme, theme)
+  if (next === latestTheme) return
+  latestTheme = next
+  if (currentScreen !== 'home') return // sesi tamu tidak berubah di tengah jalan; goHome yang memasangnya
+  showTheme()
+  warmTemplates() // pilihan frame ikut tema
 }
 
 let templatesCache = null
@@ -154,6 +173,7 @@ function goHome() {
   if (session) clearDraft() // tanpa sesi: cadangan yang gagal dipulihkan tidak ikut terhapus
   session = null
   if (revoked) return handleUnauthorized()
+  showTheme()
   show('home')
 
   // siapkan template di belakang layar supaya layar berikutnya cepat
@@ -246,6 +266,7 @@ async function selectTemplate(template, card) {
       downloadToken: randomToken(),
       startedAt: now.toISOString(),
       template,
+      theme: shownTheme.theme,
       frameSrc,
       photos: new Array(template.config.slots.length).fill(null),
       final: null
@@ -520,6 +541,7 @@ async function queueSession(s, autoPrint) {
     downloadToken: s.downloadToken,
     templateId: s.template.builtin ? '' : s.template.id,
     createdAt: s.startedAt,
+    theme: s.theme || null,
     photos: s.photos,
     final: s.final,
     autoPrint,
@@ -616,6 +638,7 @@ async function sendHeartbeat() {
     }, { timeoutMs: 20000 })
     config = beat.config || {}
     renderPrintNote()
+    await receiveTheme(config.theme || null)
   } catch (err) {
     if (err.code === 'unauthorized') handleUnauthorized()
   }
@@ -730,7 +753,6 @@ document.addEventListener('visibilitychange', keepScreenOn)
    MULAI
 ========================= */
 
-setupBranding()
 renderPrintNote()
 setupSettings()
 onUploadState(renderStatus)
@@ -768,6 +790,8 @@ async function restoreSession() {
 }
 
 async function start() {
+  latestTheme = await cachedTheme()
+  showTheme()
   let restored = false
   try {
     restored = await restoreSession()

@@ -147,7 +147,8 @@ async function uploadItem(item) {
         downloadToken: item.downloadToken,
         templateId: item.templateId,
         photoCount: item.photos.length,
-        createdAt: item.createdAt
+        createdAt: item.createdAt,
+        theme: item.theme // tema yang dilihat tamu, bukan yang aktif saat foto terkirim
       })
       item.created = true
       await outbox.put(item)
