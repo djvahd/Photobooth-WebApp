@@ -8,7 +8,7 @@
 import { adminApi } from '../auth.js'
 import { detectSlots } from '../../../shared/detect-slots.js'
 import { composeImage } from '../../../kiosk/js/compose.js'
-import { el, toast, openModal, confirmDialog } from '../ui.js'
+import { el, toast, openModal } from '../ui.js'
 
 const MAX_FRAME_MB = 15
 const MIN_SLOT = 20
@@ -88,7 +88,8 @@ export function openEditor(template, frameSrc, onSaved) {
       el('button', { class: 'btn btn-outline', type: 'button', text: 'Batal', onclick: () => modal.tryClose() }),
       saveBtn
     ],
-    canClose: () => snapshot() === saved || confirmDialog('Perubahan frame belum disimpan. Tutup tanpa menyimpan?', { okText: 'Tutup tanpa menyimpan', danger: true }),
+    isDirty: () => snapshot() !== saved,
+    discardText: 'Perubahan frame belum disimpan. Tutup tanpa menyimpan?',
     onClose: () => window.removeEventListener('resize', layout)
   })
 

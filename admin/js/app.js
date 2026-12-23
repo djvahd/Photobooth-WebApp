@@ -2,7 +2,7 @@
 import { getToken, login, onUnauthorized } from './auth.js'
 import { startStatus, stopStatus, onStatus, summarize } from './status.js'
 import { station, startStation, stopStation, setPrinterOff, onStationChange } from './printer.js'
-import { closeAllModals } from './ui.js'
+import { suspendModals, resumeModals } from './ui.js'
 import { startMode } from './theme.js'
 import * as sessionsView from './views/sessions.js'
 import * as printView from './views/print.js'
@@ -30,12 +30,13 @@ let refreshStatus = () => {}
 ========================= */
 
 function showLogin(message) {
+  const kept = suspendModals() // dialog yang terbuka akan menutupi form login
+  if (kept) message = `${message || 'Silakan masuk lagi.'} Perubahan yang belum disimpan masih ada dan dibuka lagi setelah masuk. Jangan muat ulang halaman ini.`
   stopStatus()
   stopStation()
   appStarted = false
   if (currentView && currentView.destroy) currentView.destroy()
   currentView = null
-  closeAllModals() // dialog yang terbuka akan menutupi form login
 
   $('app-view').hidden = true
   $('login-view').hidden = false
@@ -53,6 +54,7 @@ $('login-form').addEventListener('submit', async e => {
   try {
     await login($('login-password').value)
     route()
+    resumeModals(route) // daftar di belakangnya dimuat ulang setelah editor ditutup
   } catch (err) {
     $('login-error').textContent = err.message
     $('login-error').hidden = false
@@ -62,10 +64,7 @@ $('login-form').addEventListener('submit', async e => {
   }
 })
 
-onUnauthorized(() => {
-  const unsaved = document.querySelector('dialog[open]') ? ' Isian di jendela yang tadi terbuka belum tersimpan.' : ''
-  showLogin('Sesi admin berakhir, silakan masuk lagi.' + unsaved)
-})
+onUnauthorized(() => showLogin('Sesi admin berakhir, silakan masuk lagi.'))
 
 /* =========================
    APLIKASI

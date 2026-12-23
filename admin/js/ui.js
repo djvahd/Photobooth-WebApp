@@ -60,8 +60,11 @@ export function toast(message, type = 'info') {
    DIALOG
 ========================= */
 
+const suspended = [] // editor berisi perubahan yang disembunyikan selama login ulang
+
 // openModal({ title, body: Node, actions: [Node], wide }) → { dialog, close }
-export function openModal({ title, body, actions = [], wide = false, onClose, canClose }) {
+// isDirty: ada perubahan yang belum disimpan → ditanya sebelum ditutup, dan bertahan saat sesi admin berakhir
+export function openModal({ title, body, actions = [], wide = false, onClose, isDirty, discardText }) {
   const dialog = el('dialog', { class: `modal${wide ? ' modal-wide' : ''}` },
     el('div', { class: 'modal-head' },
       el('h2', { text: title }),
@@ -72,13 +75,20 @@ export function openModal({ title, body, actions = [], wide = false, onClose, ca
   )
 
   function close() {
-    if (dialog.open) dialog.close()
+    if (dialog.open) return dialog.close()
+    // selesai saat disembunyikan (mis. penyimpanannya ternyata berhasil): jangan dibuka lagi
+    const i = suspended.indexOf(dialog)
+    if (i !== -1) {
+      suspended.splice(i, 1)
+      finish()
+    }
   }
 
-  // tombol tutup & Esc: canClose boleh menahan (mis. ada perubahan yang belum disimpan)
+  // tombol tutup & Esc
   async function tryClose() {
-    if (!canClose || await canClose()) close()
+    if (!isDirty || !isDirty() || await confirmDialog(discardText, { okText: 'Tutup tanpa menyimpan', danger: true })) close()
   }
+  dialog.isDirty = isDirty
 
   // Chrome hanya mengizinkan "cancel" ditahan sekali per interaksi, jadi Esc ditangkap lebih awal
   const onKey = e => {
@@ -93,18 +103,33 @@ export function openModal({ title, body, actions = [], wide = false, onClose, ca
     tryClose()
   })
 
-  dialog.addEventListener('close', () => {
+  function finish() {
     document.removeEventListener('keydown', onKey)
     dialog.remove()
     if (onClose) onClose()
-  })
+  }
+  dialog.addEventListener('close', () => { if (!suspended.includes(dialog)) finish() })
   document.body.append(dialog)
   dialog.showModal()
   return { dialog, close, tryClose }
 }
 
-export function closeAllModals() {
-  document.querySelectorAll('dialog[open]').forEach(d => d.close())
+// Sesi admin berakhir: dialog ditutup supaya form login bisa dipakai. Editor yang berisi perubahan,
+// beserta dialog di bawahnya, hanya disembunyikan. → true kalau ada yang disimpan
+export function suspendModals() {
+  const open = [...document.querySelectorAll('dialog[open]')] // urutan di halaman = urutan dibuka
+  const lastDirty = open.findLastIndex(d => d.isDirty && d.isDirty())
+  suspended.push(...open.slice(0, lastDirty + 1))
+  open.forEach(d => d.close())
+  return suspended.length > 0
+}
+
+// setelah login lagi; onDone dipanggil setiap kali editor yang dibuka lagi ditutup
+export function resumeModals(onDone) {
+  for (const dialog of suspended.splice(0)) {
+    dialog.showModal()
+    dialog.addEventListener('close', onDone, { once: true })
+  }
 }
 
 export function confirmDialog(message, { okText = 'Ya', danger = false } = {}) {

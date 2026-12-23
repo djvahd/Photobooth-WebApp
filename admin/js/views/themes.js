@@ -305,7 +305,8 @@ function openThemeEditor(theme, onSaved) {
     wide: true,
     body: el('div', { class: 'editor' }, el('div', { class: 'editor-left theme-stage' }, preview.node), form),
     actions: [el('button', { class: 'btn btn-outline', type: 'button', text: 'Batal', onclick: () => modal.tryClose() }), saveBtn, saveActiveBtn],
-    canClose: () => snapshot() === saved || confirmDialog('Perubahan tema belum disimpan. Tutup tanpa menyimpan?', { okText: 'Tutup tanpa menyimpan', danger: true })
+    isDirty: () => snapshot() !== saved,
+    discardText: 'Perubahan tema belum disimpan. Tutup tanpa menyimpan?'
   })
 
   function render() {
@@ -350,7 +351,7 @@ function openThemeEditor(theme, onSaved) {
       templates = list.concat((templates || []).filter(t => !list.some(x => x.id === t.id)))
       renderFrames()
     } catch (err) {
-      if (err.code !== 'unauthorized') frameBox.replaceChildren(errorState(err, loadFrames))
+      frameBox.replaceChildren(errorState(err, loadFrames)) // juga saat sesi admin berakhir: editor ini bisa dibuka lagi
     }
   }
 
