@@ -67,6 +67,8 @@ body.printer-off .print-only { display: none !important; }
   gap: 28px;
 }
 
+.sidebar .mode-toggle { margin-top: auto; }
+
 .brand {
   display: flex;
   align-items: center;
@@ -80,8 +82,6 @@ body.printer-off .print-only { display: none !important; }
   height: 36px;
   object-fit: contain;
 }
-
-[data-theme] .brand-mark { width: auto; max-width: 84px; }
 
 .brand-name {
   font-family: var(--font-heading);
@@ -656,12 +656,6 @@ body.printer-off .print-only { display: none !important; }
   box-shadow: var(--shadow);
 }
 
-.login-logo {
-  max-width: 200px;
-  max-height: 96px;
-  align-self: flex-start;
-}
-
 /* ===== tema acara ===== */
 /* warna tetap, supaya selalu terbaca di tema apa pun */
 .btn-standard,
@@ -907,8 +901,7 @@ body.printer-off .print-only { display: none !important; }
   }
 
   .brand-name { display: none; }
-  /* paling depan: menu ini digeser ke samping, jalan keluar dari tema harus langsung terlihat */
-  #theme-reset { order: -1; flex: none; }
+  .sidebar .mode-toggle { flex: none; margin-top: 0; }
   .modal-actions { flex-wrap: wrap; }
   .modal-actions .btn { white-space: nowrap; }
   .nav { flex-direction: row; }

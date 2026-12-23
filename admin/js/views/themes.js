@@ -1,6 +1,6 @@
 // views/themes.js — tema acara: daftar, editor dengan pratinjau kiosk, aktif/nonaktif.
 import { adminApi } from '../auth.js'
-import { setTheme, loadLogo } from '../theme.js'
+import { loadLogo } from '../theme.js'
 import { applyTheme, themeLogo, autoInk, contrast, MIN_CONTRAST } from '../../../shared/theme.js'
 import { composeImage } from '../../../kiosk/js/compose.js'
 import { FILTERS, NO_FILTER } from '../../../kiosk/js/looks.js'
@@ -44,7 +44,7 @@ export function mount(root) {
     el('header', { class: 'view-head' },
       el('div', {},
         el('h1', { text: 'Tema acara' }),
-        el('p', { class: 'muted', text: 'Tema aktif mengatur nama, logo, warna, dan frame di kiosk, halaman unduh tamu, dan admin. Kiosk berganti tema dalam satu menit, saat berada di layar awal.' })
+        el('p', { class: 'muted', text: 'Tema aktif mengatur nama, logo, warna, dan frame di kiosk dan halaman unduh tamu. Kiosk berganti tema dalam satu menit, saat berada di layar awal.' })
       ),
       el('button', { class: 'btn btn-primary', type: 'button', icon: 'plus', text: 'Buat tema', onclick: () => openThemeEditor(null, load) })
     ),
@@ -60,10 +60,9 @@ export function mount(root) {
       if (err.code !== 'unauthorized') grid.replaceChildren(errorState(err, load))
       return
     }
-    setTheme(result.items.find(t => t.id === result.activeId) || null)
     grid.replaceChildren(...(result.items.length
       ? result.items.map(t => card(t, t.id === result.activeId))
-      : [emptyState('Belum ada tema. Semua halaman memakai tampilan standar.')]))
+      : [emptyState('Belum ada tema. Kiosk dan halaman unduh memakai tampilan standar.')]))
   }
 
   function card(theme, active) {
@@ -113,7 +112,7 @@ export function mount(root) {
   }
 
   async function remove(theme, active) {
-    const effect = active ? ' Kiosk dan admin kembali ke tampilan standar.' : ''
+    const effect = active ? ' Kiosk dan halaman unduh kembali ke tampilan standar.' : ''
     if (!await confirmDialog(`Hapus tema "${theme.name}"?${effect} QR sesi lama tetap memakai tema ini.`, { okText: 'Hapus', danger: true })) return
     try {
       await adminApi('deleteTheme', { themeId: theme.id })
