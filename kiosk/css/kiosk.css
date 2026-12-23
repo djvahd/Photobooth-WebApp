@@ -80,6 +80,14 @@ body {
   box-shadow: var(--shadow);
 }
 
+/* warna tetap: layar ini untuk operator, terbaca di tema apa pun */
+.pair-pending {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: #fff7d6;
+  color: #4a3500;
+}
+
 .input-code {
   text-align: center;
   font-family: var(--font-heading);

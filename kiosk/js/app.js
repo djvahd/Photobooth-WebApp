@@ -789,6 +789,11 @@ function renderStatus(state) {
     chip.hidden = true
   }
 
+  // kiosk belum terhubung: foto yang tertahan disebut di layar pairing
+  const waiting = state.pending + state.failed
+  $('pair-pending').hidden = !waiting
+  $('pair-pending').textContent = `${waiting} sesi foto belum terkirim. Fotonya aman di perangkat ini dan dikirim otomatis setelah kiosk terhubung lagi. Jangan hapus data browser.`
+
   if (state.unauthorized && getDevice()) handleUnauthorized()
 }
 

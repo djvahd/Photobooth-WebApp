@@ -162,9 +162,12 @@ call('revokeDevice', { adminToken, deviceId: first.deviceId })
 uploader.kick()
 check('kiosk dicabut → foto tetap di perangkat', await until(() => uploader.getUploadState().unauthorized) && !!(await outbox.get(half.sessionId)))
 await idle()
+check('jumlah foto yang menunggu tetap diketahui selama belum di-pairing', uploader.getUploadState().pending === 1)
 const second = pair()
 setDevice(second.deviceToken, second.name)
-uploader.kick()
+const retried = uploader.retryFailed() // yang dipanggil kiosk setelah pairing
+check('penolakan lama langsung dilupakan setelah pairing ulang', !uploader.getUploadState().unauthorized)
+await retried
 check('setelah pairing ulang, sesi lama selesai terkirim', await until(() => download(half) === 'complete'))
 await idle()
 const other = call('uploadFile', { deviceToken: pair().deviceToken, sessionId: half.sessionId, kind: 'final', data: jpg })

@@ -69,6 +69,7 @@ export function kick(delayMs = 0) {
 
 // sesi yang gagal permanen dicoba lagi (mis. setelah admin memperbaiki sesuatu)
 export async function retryFailed() {
+  emit({ unauthorized: false }) // penolakan lama tidak boleh memutus kiosk yang baru dihubungkan ulang
   const failed = (await outbox.list()).filter(i => i.failed)
   for (const { sessionId } of failed) {
     const item = await outbox.get(sessionId).catch(() => null) // data rusak: tetap ditandai gagal
