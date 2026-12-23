@@ -14,6 +14,7 @@ import { composeImage } from './compose.js'
 import { loadTemplates, fetchTemplates, themeTemplates, getFrameSrc, preloadFrames } from './templates.js'
 import { NO_FILTER, lookOptions } from './looks.js'
 import { renderFilterBar, startLivePreview } from './look-bar.js'
+import { editDecor } from './decor.js'
 import { NO_THEME, cachedTheme, updateTheme, storeTheme, sameTheme } from './theme.js'
 import { applyTheme } from '../../shared/theme.js'
 import qrcode from '../../shared/vendor/qrcode.mjs'
@@ -42,6 +43,7 @@ function show(name) {
   flowId++
   stopPreview()
   if ($('discard-dialog').open) $('discard-dialog').close()
+  if ($('decor-dialog').open) $('decor-dialog').close()
   SCREENS.forEach(s => { $('screen-' + s).hidden = s !== name })
   currentScreen = name
   document.body.dataset.screen = name
@@ -674,6 +676,7 @@ async function openReview() {
       renderFinal(myFlow)
     }
   })
+  $('decor-btn').hidden = !(session.theme && session.theme.options && session.theme.options.stickers)
   const first = new Image()
   const drawFirst = () => { if (myFlow === flowId) drawReviewThumbs(first, first.naturalWidth, first.naturalHeight) }
   first.onload = drawFirst
@@ -688,6 +691,7 @@ async function renderFinal(myFlow) {
   const confirmBtn = $('confirm-btn')
   clearTimers() // waktu habis di tengah penyusunan akan menyimpan hasil yang lama
   confirmBtn.disabled = true
+  $('decor-btn').disabled = true
   $('review-final').classList.add('is-stale')
   reviewError('')
 
@@ -703,29 +707,48 @@ async function renderFinal(myFlow) {
   if (myFlow !== flowId || mine !== composing) return
   session.final = result.final
   if (result.withoutFrame) reviewError('Frame gagal dimuat, jadi foto disimpan tanpa frame.')
-  else if (result.withoutLook) reviewError('Filter gagal dipasang, jadi foto disimpan tanpa filter.')
+  else if (result.missing) reviewError(`${result.missing} gagal dipasang, jadi foto disimpan tanpa ${result.missing.toLowerCase()}.`)
 
   $('review-final').src = session.final
   $('review-final').classList.remove('is-stale')
   confirmBtn.disabled = false
+  $('decor-btn').disabled = false
   confirmBtn.onclick = () => finishSession(true)
   startReviewTimer()
 }
 
+// stiker dan coretan. Hitung mundur review berhenti selama menghias; dialognya menutup sendiri kalau ditinggal.
+$('decor-btn').addEventListener('click', async () => {
+  if (finishing || !session.final) return
+  const myFlow = flowId
+  clearTimers()
+  $('screen-review').inert = true
+  try {
+    const { final: base } = await composeFinal(Object.assign({}, session, { decor: [] }))
+    session.decor = await editDecor($('decor-dialog'), { base, items: session.decor || [], idleSeconds: CONFIG.REVIEW_TIMEOUT_SECONDS })
+    saveDraft(session)
+  } catch (err) {
+    console.error('Layar hias gagal dibuka:', err)
+  } finally {
+    $('screen-review').inert = false
+  }
+  if (myFlow === flowId) renderFinal(myFlow)
+})
+
 async function composeFinal(s) {
   const { template, photos, frameSrc } = s
-  let withoutLook = false
-  const onProblem = err => {
-    console.error('Filter gagal dipasang:', err)
-    withoutLook = true
+  let missing = '' // 'Filter' atau 'Hiasan' yang gagal dipasang
+  const onProblem = (err, what) => {
+    console.error(`${what} gagal dipasang:`, err)
+    missing = what
   }
-  const compose = src => composeImage(template, photos, src, { quality: CONFIG.FINAL_QUALITY, look: lookOf(s), onProblem })
+  const compose = src => composeImage(template, photos, src, { quality: CONFIG.FINAL_QUALITY, look: lookOf(s), decor: s.decor, onProblem })
   try {
-    return { final: await compose(frameSrc), withoutFrame: false, withoutLook }
+    return { final: await compose(frameSrc), withoutFrame: false, missing }
   } catch (err) {
     console.error('Frame gagal dipasang:', err)
     // lebih baik foto tanpa frame daripada tamu kehilangan fotonya
-    return { final: await compose(null), withoutFrame: true, withoutLook }
+    return { final: await compose(null), withoutFrame: true, missing }
   }
 }
 
@@ -753,6 +776,7 @@ async function finishSession(saved) {
   $('confirm-btn').disabled = true
   $('discard-btn').disabled = true
   $('review-filter-bar').inert = true
+  $('decor-btn').disabled = true
 
   try {
     await queueSession(session, session.wantsPrint)
@@ -768,6 +792,7 @@ async function finishSession(saved) {
     $('confirm-btn').disabled = false
     $('discard-btn').disabled = false
     $('review-filter-bar').inert = false
+    $('decor-btn').disabled = false
   }
 }
 

@@ -1,6 +1,7 @@
 // Menggabungkan foto + frame menjadi satu gambar (di browser, dengan canvas).
 // Format template sama dengan backend (lihat gas/Templates.js).
 import { applyLook, hasLook } from './looks.js'
+import { drawDecor } from './decor.js'
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -58,9 +59,9 @@ function drawPlaceholder(ctx, index, s) {
  * @param template   { config: { width, height, outputWidth, frameLayer, background, slots, texts } }
  * @param photos     array data URL (boleh kosong untuk pratinjau)
  * @param frameSrc   data URL / URL same-origin PNG frame, atau null
- * @param opts       { width, placeholders, type, quality, look, onProblem }
- *                   look: { filter, fisheye, date }, lihat looks.js. Kalau filter gagal, foto dipasang
- *                   tanpa filter dan onProblem(err) dipanggil.
+ * @param opts       { width, placeholders, type, quality, look, decor, onProblem }
+ *                   look: { filter, fisheye, date }, lihat looks.js; decor: hiasan tamu, lihat decor.js.
+ *                   Kalau salah satunya gagal, foto dipasang tanpa itu dan onProblem(err, 'Filter' | 'Hiasan') dipanggil.
  * @returns data URL
  */
 export async function composeImage(template, photos, frameSrc, opts = {}) {
@@ -95,7 +96,7 @@ export async function composeImage(template, photos, frameSrc, opts = {}) {
           drawn = true
         } catch (err) {
           // lebih baik foto tanpa filter daripada tamu kehilangan fotonya
-          if (opts.onProblem) opts.onProblem(err)
+          if (opts.onProblem) opts.onProblem(err, 'Filter')
         }
       }
       if (!drawn) drawCover(ctx, img, s.x, s.y, s.w, s.h)
@@ -110,6 +111,16 @@ export async function composeImage(template, photos, frameSrc, opts = {}) {
     ctx.textAlign = t.align || 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText(t.text, t.x, t.y)
+  }
+
+  if (opts.decor && opts.decor.length) {
+    const plain = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    try {
+      drawDecor(ctx, opts.decor, c.width)
+    } catch (err) {
+      ctx.putImageData(plain, 0, 0) // jangan tinggalkan hiasan setengah jadi
+      if (opts.onProblem) opts.onProblem(err, 'Hiasan')
+    }
   }
 
   return canvas.toDataURL(opts.type || 'image/jpeg', opts.quality || 0.92)

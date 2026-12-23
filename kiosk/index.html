@@ -128,6 +128,7 @@
         </div>
         <div class="review-final">
           <img id="review-final" alt="Hasil foto dengan frame">
+          <button id="decor-btn" class="btn btn-outline decor-btn" type="button" hidden>✎ Hias foto</button>
         </div>
       </div>
 
@@ -157,6 +158,27 @@
       </div>
     </section>
   </main>
+
+  <!-- ===== HIAS FOTO: stiker dan coretan ===== -->
+  <dialog id="decor-dialog" class="decor" aria-labelledby="decor-title">
+    <div class="decor-stage"><canvas id="decor-canvas"></canvas></div>
+    <div class="decor-side">
+      <h2 id="decor-title">Hias fotomu</h2>
+      <p class="muted small">Ketuk stiker, lalu geser di foto. Pilih warna untuk mencoret.</p>
+      <div id="decor-stickers" class="decor-row"></div>
+      <div id="decor-sticker-tools" class="decor-row">
+        <button id="decor-bigger" class="btn btn-outline" type="button">Besarkan</button>
+        <button id="decor-smaller" class="btn btn-outline" type="button">Kecilkan</button>
+        <button id="decor-turn" class="btn btn-outline" type="button">Putar</button>
+        <button id="decor-remove" class="btn btn-outline" type="button">Hapus</button>
+      </div>
+      <div id="decor-pens" class="decor-row"></div>
+      <div class="decor-end">
+        <button id="decor-undo" class="btn btn-outline btn-lg" type="button">Urungkan</button>
+        <button id="decor-done" class="btn btn-primary btn-lg" type="button">Selesai</button>
+      </div>
+    </div>
+  </dialog>
 
   <!-- ===== KONFIRMASI BATAL ===== -->
   <dialog id="discard-dialog" class="card settings">

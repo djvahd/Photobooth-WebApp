@@ -166,7 +166,7 @@ function openThemeEditor(theme, onSaved) {
     tagline: theme ? theme.tagline : '',
     colors: theme ? { ...theme.colors } : { accent: PRESETS[0][1], bg: PRESETS[0][2], ink: '' },
     templateIds: theme ? theme.templateIds.slice() : [],
-    options: Object.assign({ filters: [], styles: [], fisheye: false }, theme && structuredClone(theme.options)),
+    options: Object.assign({ filters: [], styles: [], fisheye: false, stickers: false }, theme && structuredClone(theme.options)),
     newLogo: null,
     removeLogo: false
   }
@@ -271,7 +271,10 @@ function openThemeEditor(theme, onSaved) {
       filterBox),
     el('label', { class: 'switch' },
       el('input', { type: 'checkbox', checked: state.options.fisheye, onchange: e => { state.options.fisheye = e.target.checked } }),
-      el('span', { text: 'Tamu boleh memakai efek fish eye' }))
+      el('span', { text: 'Tamu boleh memakai efek fish eye' })),
+    el('label', { class: 'switch' },
+      el('input', { type: 'checkbox', checked: state.options.stickers, onchange: e => { state.options.stickers = e.target.checked } }),
+      el('span', { text: 'Tamu boleh menghias foto (stiker dan coretan)' }))
   )
 
   const modal = openModal({
@@ -346,8 +349,8 @@ function openThemeEditor(theme, onSaved) {
       }, { timeoutMs: 120000 })
       theme = result // kalau aktivasi gagal, Simpan berikutnya mengubah tema ini, bukan membuat kembar
       if (activate) await adminApi('activateTheme', { themeId: result.id })
-      const { filters, styles, fisheye } = state.options
-      if (!result.options && (filters.length || styles.length || fisheye)) toast('Tema disimpan, tapi filter dan gaya belum: perlu backend versi baru.', 'bad')
+      const { filters, styles, fisheye, stickers } = state.options
+      if (!result.options && (filters.length || styles.length || fisheye || stickers)) toast('Tema disimpan, tapi filter dan gaya belum: perlu backend versi baru.', 'bad')
       else toast(activate ? 'Tema disimpan dan diaktifkan' : 'Tema disimpan', 'ok')
       modal.close()
       onSaved()

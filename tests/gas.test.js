@@ -392,15 +392,15 @@ check('error tak terduga → "internal" tanpa detail', err(r4) === 'internal' &&
 
   // filter dan gaya siap pakai per tema
   admin('activateTheme', { themeId: t3.id })
-  const none3 = { filters: [], styles: [], fisheye: false }
+  const none3 = { filters: [], styles: [], fisheye: false, stickers: false }
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   check('tema tanpa pengaturan filter → kosong', same(kioskTheme().options, none3))
-  const options = { filters: ['asli', 'bw'], styles: ['koran'], fisheye: true }
+  const options = { filters: ['asli', 'bw'], styles: ['koran'], fisheye: true, stickers: true }
   const save3 = body => admin('saveTheme', Object.assign({ id: t3.id, name: 'Tiga', colors }, body))
   check('filter dan gaya sampai ke kiosk', same(save3({ options: Object.assign({ lain: 1 }, options) }).data.options, options) && same(kioskTheme().options, options))
   check('admin versi lama tidak menghapus pengaturan filter', same(save3({ tagline: 'baru' }).data.options, options))
   check('nama filter ngawur ditolak', err(save3({ options: { filters: ['<b>'] } })) === 'invalid_input' && err(save3({ options: { styles: [5] } })) === 'invalid_input')
-  check('bentuk pengaturan ngawur tidak merusak tema', same(save3({ options: { filters: 'bw', styles: null, fisheye: 'ya' } }).data.options, none3))
+  check('bentuk pengaturan ngawur tidak merusak tema', same(save3({ options: { filters: 'bw', styles: null, fisheye: 'ya', stickers: 1 } }).data.options, none3))
   save3({ templateIds: ['sudah-dihapus'], options })
   check('frame hilang tapi gaya ada → operator tidak perlu diperingatkan', admin('getStatus').data.themeFramesMissing === false)
 

@@ -6,7 +6,7 @@
  *
  * Warna: { accent, bg, ink } dalam #rrggbb; ink '' = otomatis dari kontras (dihitung di frontend).
  * templateIds kosong = semua frame aktif (atau hanya gaya siap pakai, kalau ada yang dicentang).
- * options: { filters, styles, fisheye } = yang boleh dipilih tamu. Nama filter dan gaya ada di
+ * options: { filters, styles, fisheye, stickers } = yang boleh dipilih tamu. Nama filter dan gaya ada di
  * kiosk/js/looks.js dan kiosk/js/styles.js; di sini hanya bentuknya yang diperiksa, jadi menambah
  * filter tidak perlu rilis backend, dan kiosk mengabaikan nama yang tidak dikenalnya.
  *
@@ -15,7 +15,7 @@
  */
 
 const MAX_LOGO_BYTES = 500 * 1024
-const NO_OPTIONS = { filters: [], styles: [], fisheye: false }
+const NO_OPTIONS = { filters: [], styles: [], fisheye: false, stickers: false }
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i
 const LOGO_SIGNATURES = {
   'image/png': hex => hex.indexOf('89504e470d0a1a0a') === 0,
@@ -182,7 +182,7 @@ function themeOptions_(input) {
   const o = input || {}
   const ids = (list, name) => (Array.isArray(list) ? list : []).slice(0, 30)
     .map(id => str_(id, name, { pattern: /^[a-z0-9-]{1,30}$/ }))
-  return { filters: ids(o.filters, 'Filter'), styles: ids(o.styles, 'Gaya'), fisheye: o.fisheye === true }
+  return { filters: ids(o.filters, 'Filter'), styles: ids(o.styles, 'Gaya'), fisheye: o.fisheye === true, stickers: o.stickers === true }
 }
 
 function decodeLogo_(data) {
