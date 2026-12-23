@@ -90,6 +90,7 @@ function showPair(message) {
   const err = $('pair-error')
   err.hidden = !message
   err.textContent = message || ''
+  $('pair-export-info').hidden = true
   $('pair-code').value = ''
   $('pair-code').focus()
 }
@@ -830,7 +831,7 @@ function renderStatus(state) {
   // kiosk belum terhubung: foto yang tertahan disebut di layar pairing
   const waiting = state.pending + state.failed
   $('pair-pending').hidden = !waiting
-  $('pair-pending').textContent = `${waiting} sesi foto belum terkirim. Fotonya aman di perangkat ini dan dikirim otomatis setelah kiosk terhubung lagi. Jangan hapus data browser.`
+  $('pair-pending-text').textContent = `${waiting} sesi foto belum terkirim. Fotonya aman di perangkat ini dan dikirim otomatis setelah kiosk terhubung lagi. Jangan hapus data browser.`
 
   if (state.unauthorized && getDevice()) handleUnauthorized()
 }
@@ -873,6 +874,34 @@ function renderPrintNote() {
 /* =========================
    PENGATURAN (tekan lama 5 detik pada judul halaman awal)
 ========================= */
+
+// Menyalin foto yang belum terkirim ke satu file ZIP. Antrean tidak diubah.
+async function copyWaitingPhotos(button, info) {
+  info.hidden = false
+  info.textContent = 'Menyiapkan file…'
+  button.disabled = true
+  try {
+    const { blob, sessions, unreadable } = await exportOutbox()
+    if (blob) downloadFile(blob, `foto-belum-terkirim-${newSessionId(new Date()).slice(0, 15)}.zip`)
+    info.textContent = (blob ? `${sessions} sesi disalin ke file ZIP di folder unduhan. Antrean tidak berubah. Hapus file itu dari perangkat ini setelah dipindahkan, karena berisi foto tamu.` : 'Tidak ada foto yang bisa disalin.') +
+      (unreadable ? ` ${unreadable} sesi tidak bisa dibaca.` : '')
+  } catch (err) {
+    console.error('Foto gagal disalin:', err)
+    info.textContent = 'Foto gagal disalin. Antrean tidak berubah, coba lagi.'
+  } finally {
+    button.disabled = false
+  }
+}
+
+function downloadFile(blob, name) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 10 * 60 * 1000) // unduhan besar butuh waktu
+}
+
+$('pair-export').addEventListener('click', () => copyWaitingPhotos($('pair-export'), $('pair-export-info')))
 
 function setupSettings() {
   const dialog = $('settings')
@@ -945,29 +974,7 @@ function setupSettings() {
     $('set-choose-camera').hidden = false
   })
 
-  $('set-export').addEventListener('click', async () => {
-    const info = $('set-export-info')
-    info.hidden = false
-    info.textContent = 'Menyiapkan file…'
-    $('set-export').disabled = true
-    try {
-      const { blob, sessions, unreadable } = await exportOutbox()
-      if (blob) {
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(blob)
-        link.download = `foto-belum-terkirim-${newSessionId(new Date()).slice(0, 15)}.zip`
-        link.click()
-        setTimeout(() => URL.revokeObjectURL(link.href), 10 * 60 * 1000) // unduhan besar butuh waktu
-      }
-      info.textContent = (blob ? `${sessions} sesi disalin ke file ZIP di folder unduhan. Antrean tidak berubah. Hapus file itu dari perangkat ini setelah dipindahkan, karena berisi foto tamu.` : 'Tidak ada foto yang bisa disalin.') +
-        (unreadable ? ` ${unreadable} sesi tidak bisa dibaca.` : '')
-    } catch (err) {
-      console.error('Foto gagal disalin:', err)
-      info.textContent = 'Foto gagal disalin. Antrean tidak berubah, coba lagi.'
-    } finally {
-      $('set-export').disabled = false
-    }
-  })
+  $('set-export').addEventListener('click', () => copyWaitingPhotos($('set-export'), $('set-export-info')))
   $('set-close').addEventListener('click', () => dialog.close())
   $('set-retry').addEventListener('click', () => { retryFailed(); dialog.close() })
   $('set-fullscreen').addEventListener('click', () => { enterFullscreen(); dialog.close() })

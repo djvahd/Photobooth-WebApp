@@ -82,10 +82,17 @@ body {
 
 /* warna tetap: layar ini untuk operator, terbaca di tema apa pun */
 .pair-pending {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
   padding: 12px 14px;
   border-radius: var(--radius-sm);
   background: #fff7d6;
   color: #4a3500;
+}
+
+.pair-pending[hidden] {
+  display: none;
 }
 
 .input-code {

@@ -21,7 +21,11 @@
         <span class="eyebrow">Pengaturan awal</span>
         <h1>Hubungkan kiosk</h1>
         <p class="muted">Di halaman admin buka <b>Perangkat → Tambah kiosk</b>, lalu masukkan kode 6 digit yang muncul.</p>
-        <p id="pair-pending" class="pair-pending" role="status" hidden></p>
+        <div id="pair-pending" class="pair-pending" hidden>
+          <p id="pair-pending-text" role="status"></p>
+          <button id="pair-export" class="btn btn-outline" type="button">Salin foto ke file</button>
+          <p id="pair-export-info" class="small" role="status" hidden></p>
+        </div>
 
         <div class="field">
           <label for="pair-name">Nama perangkat</label>
