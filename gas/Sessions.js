@@ -8,6 +8,7 @@
  *      walaupun upload belum selesai / sedang offline.
  *   2. uploadFile     { sessionId, downloadToken, kind: "photo", index: 0..n-1, data }  (per foto)
  *      uploadFile     { sessionId, downloadToken, kind: "final", data }
+ *      autoPrint: false di uploadFile = jangan dicetak otomatis
  *   Status sesi otomatis jadi "complete" setelah semua foto + final masuk.
  *
  * Struktur Drive: Photobooth/Sessions/<yyyy-MM-dd>/<sessionId>/photo-1.jpg … final.png
@@ -112,7 +113,8 @@ function uploadFile_(body, ctx) {
 
     const complete = !!finalFileId && ids.slice(0, fresh.photoCount).every(Boolean)
     // sebelum status disimpan: kalau gagal di sini, upload ulang masih akan membuat job cetaknya
-    if (complete) autoPrintIfEnabled_(fresh)
+    // autoPrint: false = tamu tidak menekan Simpan (waktu review habis); operator masih bisa mencetaknya
+    if (complete && body.autoPrint !== false) autoPrintIfEnabled_(fresh)
 
     return sessions.update(fresh, {
       photoFileIds: ids,

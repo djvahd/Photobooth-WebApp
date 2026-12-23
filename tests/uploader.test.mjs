@@ -219,6 +219,18 @@ await uploader.retryFailed()
 check('coba lagi dengan data rusak tidak error', true)
 await idle()
 
+/* ---------- 9. cetak otomatis hanya kalau tamu menekan Simpan ---------- */
+call('saveSettings', { adminToken, settings: { autoPrint: true, autoPrintCopies: 1 } })
+const kept = newItem('simpan-01')
+const abandoned = Object.assign(newItem('ditinggal-1'), { autoPrint: false })
+await outbox.put(kept)
+await outbox.put(abandoned)
+uploader.kick()
+await until(() => download(kept) === 'complete' && download(abandoned) === 'complete')
+const printed = call('listPrintJobs', { adminToken }).data.map(j => j.sessionId)
+check('Simpan ikut dicetak, waktu habis tidak', printed.includes(kept.sessionId) && !printed.includes(abandoned.sessionId), printed.join())
+await idle()
+
 /* ---------- hasil ---------- */
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))

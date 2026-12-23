@@ -120,12 +120,20 @@ call('uploadFile', { deviceToken: K, sessionId: S3, kind: 'final', data: png })
 call('uploadFile', { deviceToken: K, sessionId: S3, kind: 'final', data: png })
 const autoJobs = call('listPrintJobs', { adminToken: A, status: 'queued' }).data.filter(j => j.sessionId === S3)
 check('auto print → tepat 1 job (tidak dobel saat upload diulang)', autoJobs.length === 1)
+// waktu review habis: tamu tidak menekan Simpan, jadi foto disimpan tanpa dicetak
+const S4 = 'S20261006-ditinggal'
+call('createSession', { deviceToken: K, sessionId: S4, downloadToken: tok(), photoCount: 1 })
+call('uploadFile', { deviceToken: K, sessionId: S4, kind: 'final', data: png, autoPrint: false })
+const left = call('uploadFile', { deviceToken: K, sessionId: S4, kind: 'photo', index: 0, data: jpg, autoPrint: false })
+check('sesi yang ditinggalkan: tersimpan, tanpa cetak otomatis', left.data.status === 'complete' && !call('listPrintJobs', { adminToken: A }).data.some(j => j.sessionId === S4))
+check('operator tetap bisa mencetaknya', call('enqueuePrint', { adminToken: A, sessionId: S4 }).ok)
+call('listPrintJobs', { adminToken: A }).data.filter(j => j.sessionId === S4).forEach(j => call('updatePrintJob', { adminToken: A, jobId: j.id, status: 'cancelled' }))
 check('getSettings', call('getSettings', { adminToken: A }).data.autoPrint === true)
 
 /* ---------- 8. admin list & status ---------- */
 const list = call('listSessions', { adminToken: A }).data
 check('listSessions: previews = 3 URL small untuk slideshow', list.items.find(s => s.id === S1).previews.length === 3 && list.items.find(s => s.id === S1).previews.every(u => /sz=w400$/.test(u)))
-check('listSessions + hitungan print', list.total === 3 && list.items.find(s => s.id === S1).prints.done === 1)
+check('listSessions + hitungan print', list.total === 4 && list.items.find(s => s.id === S1).prints.done === 1)
 check('listSessions filter query', call('listSessions', { adminToken: A, query: 'autoprint' }).data.total === 1)
 check('getSession detail', call('getSession', { adminToken: A, sessionId: S1 }).data.photos.length === 3)
 call('heartbeat', { deviceToken: K, info: { pendingUploads: 0 } })

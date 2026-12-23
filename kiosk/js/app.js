@@ -31,6 +31,7 @@ function show(name) {
   screenTimers.forEach(t => clearTimeout(t))
   screenTimers = []
   flowId++
+  if ($('discard-dialog').open) $('discard-dialog').close()
   SCREENS.forEach(s => { $('screen-' + s).hidden = s !== name })
   currentScreen = name
   document.body.dataset.screen = name
@@ -419,14 +420,14 @@ async function openReview() {
 
   $('review-final').src = session.final
   confirmBtn.disabled = false
-  confirmBtn.onclick = finishSession
+  confirmBtn.onclick = () => finishSession(true)
   startReviewTimer()
 }
 
 function startReviewTimer() {
   screenTimers.forEach(t => clearTimeout(t))
   screenTimers = []
-  countdownText($('review-timer'), CONFIG.REVIEW_TIMEOUT_SECONDS, finishSession)
+  countdownText($('review-timer'), CONFIG.REVIEW_TIMEOUT_SECONDS, () => finishSession(false))
 }
 
 function reviewError(text) {
@@ -440,10 +441,12 @@ function reviewError(text) {
 
 let finishing = false
 
-async function finishSession() {
+// saved = tamu menekan Simpan; false = waktu habis: foto disimpan, tapi tidak dicetak otomatis
+async function finishSession(saved) {
   if (finishing || !session || !session.final) return
   finishing = true
   $('confirm-btn').disabled = true
+  $('discard-btn').disabled = true
 
   try {
     const now = new Date()
@@ -454,6 +457,7 @@ async function finishSession() {
       createdAt: now.toISOString(),
       photos: session.photos,
       final: session.final,
+      autoPrint: saved,
       created: false,
       uploaded: session.photos.map(() => false),
       finalUploaded: false,
@@ -474,8 +478,17 @@ async function finishSession() {
   } finally {
     finishing = false
     $('confirm-btn').disabled = false
+    $('discard-btn').disabled = false
   }
 }
+
+// Batal: sesi dibuang, tidak disimpan. Hitung mundur tetap jalan selama konfirmasi terbuka.
+$('discard-btn').addEventListener('click', () => $('discard-dialog').showModal())
+$('discard-no').addEventListener('click', () => $('discard-dialog').close())
+$('discard-yes').addEventListener('click', () => {
+  $('discard-dialog').close()
+  if (currentScreen === 'review' && !finishing) goHome()
+})
 
 function showDone(url) {
   show('done')

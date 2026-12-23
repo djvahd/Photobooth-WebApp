@@ -121,8 +121,14 @@
 
       <p id="review-error" class="error-text center" role="alert" hidden></p>
       <div class="review-actions">
-        <button id="confirm-btn" class="btn btn-primary btn-xl" type="button">Simpan &amp; lanjut</button>
-        <p class="muted">Otomatis lanjut dalam <b id="review-timer">60</b> detik</p>
+        <div class="review-buttons">
+          <button id="discard-btn" class="btn btn-outline btn-xl" type="button">Batal</button>
+          <button id="confirm-btn" class="btn btn-primary btn-xl" type="button">Simpan</button>
+        </div>
+        <p class="muted center">
+          <span id="review-print-note">Tekan <b>Simpan</b> kalau fotomu mau dicetak.</span>
+          Dalam <b id="review-timer">60</b> detik foto tersimpan sendiri<span id="review-print-warn">, tanpa dicetak</span>.
+        </p>
       </div>
     </section>
 
@@ -138,6 +144,16 @@
       </div>
     </section>
   </main>
+
+  <!-- ===== KONFIRMASI BATAL ===== -->
+  <dialog id="discard-dialog" class="card settings">
+    <h2>Buang semua foto ini?</h2>
+    <p class="muted discard-text">Foto tidak disimpan dan tidak bisa dikembalikan.</p>
+    <div class="settings-actions">
+      <button id="discard-no" class="btn btn-primary btn-lg" type="button">Tidak jadi</button>
+      <button id="discard-yes" class="btn btn-danger btn-lg" type="button">Ya, buang</button>
+    </div>
+  </dialog>
 
   <!-- ===== PENGATURAN (tekan lama 2 detik pada judul di halaman awal) ===== -->
   <dialog id="settings" class="card settings">

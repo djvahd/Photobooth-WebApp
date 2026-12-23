@@ -529,6 +529,17 @@ body {
   box-shadow: var(--shadow);
 }
 
+.review-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+
+.discard-text {
+  margin: 14px 0 24px;
+}
+
 /* ===== selesai ===== */
 .done-card {
   width: min(520px, 100%);
