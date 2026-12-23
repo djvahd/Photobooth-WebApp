@@ -28,7 +28,7 @@ export function startStatus(bar, banner) {
       listeners.forEach(fn => fn(latest))
     } catch (err) {
       if (err.code !== 'unauthorized') {
-        bar.replaceChildren(chip('Tidak bisa terhubung ke server', 'bad'))
+        update(bar, [chip('Tidak bisa terhubung ke server', 'bad')])
       }
     }
   }
@@ -72,23 +72,39 @@ export function summarize(status) {
   }
 }
 
-function chip(text, kind) {
-  return el('span', { class: `chip${kind ? ' is-' + kind : ''}`, text })
+// href: halaman yang bisa menindaklanjutinya
+function chip(text, kind, href) {
+  return el(href ? 'a' : 'span', { class: `chip${kind ? ' is-' + kind : ''}`, href, text })
+}
+
+// Isi yang sama tidak ditulis ulang, dan fokus keyboard tetap di link yang sama:
+// status dimuat tiap 15 detik, jadi tanpa ini link yang sedang dipilih hilang.
+function update(box, nodes) {
+  const sign = nodes.map(n => `${n.className}|${n.getAttribute('href')}|${n.textContent}`).join('\n')
+  if (box.dataset.sign === sign) return
+  box.dataset.sign = sign
+  const old = [...box.children]
+  const at = old.indexOf(document.activeElement)
+  const key = n => n.dataset.key || n.textContent.split(':')[0]
+  box.replaceChildren(...nodes)
+  if (at === -1) return
+  const next = nodes.find(n => key(n) === key(old[at])) || nodes[Math.min(at, nodes.length - 1)]
+  if (next) next.focus()
 }
 
 function render(bar, banner, status) {
   const s = summarize(status)
 
   let stationChip
-  if (!s.station.online) stationChip = chip('Stasiun cetak offline', s.printQueue.queued ? 'bad' : '')
-  else if (s.station.paused) stationChip = chip('Printer dijeda', 'warn')
-  else stationChip = chip('Printer siap', 'ok')
+  if (!s.station.online) stationChip = chip('Stasiun cetak offline', s.printQueue.queued ? 'bad' : '', '#/print')
+  else if (s.station.paused) stationChip = chip('Printer dijeda', 'warn', '#/print')
+  else stationChip = chip('Printer siap', 'ok', '#/print')
 
-  bar.replaceChildren(
-    chip(`Kiosk online: ${s.kiosksOnline}/${s.kiosks.length}`, s.kiosks.length && !s.kiosksOnline ? 'bad' : s.kiosksOnline ? 'ok' : ''),
-    chip(`Menunggu upload: ${s.pendingUploads}`, s.pendingUploads ? 'warn' : 'ok'),
-    ...(s.printerOff ? [] : [chip(`Antrean print: ${s.printQueue.queued + s.printQueue.printing}`, s.printQueue.queued ? 'warn' : 'ok'), stationChip])
-  )
+  update(bar, [
+    chip(`Kiosk online: ${s.kiosksOnline}/${s.kiosks.length}`, s.kiosks.length && !s.kiosksOnline ? 'bad' : s.kiosksOnline ? 'ok' : '', '#/perangkat'),
+    chip(`Menunggu upload: ${s.pendingUploads}`, s.pendingUploads ? 'warn' : 'ok', '#/perangkat'),
+    ...(s.printerOff ? [] : [chip(`Antrean print: ${s.printQueue.queued + s.printQueue.printing}`, s.printQueue.queued ? 'warn' : 'ok', '#/print'), stationChip])
+  ])
 
   // ===== peringatan =====
   const alerts = []
@@ -108,9 +124,14 @@ function render(bar, banner, status) {
   if (s.printQueue.queued && s.station.online && s.station.paused) alerts.push({ key: 'station-paused', text: 'Printer dijeda — foto tetap mengantre sampai dilanjutkan.' })
 
   banner.hidden = alerts.length === 0
-  banner.replaceChildren(...alerts.map(a => el('p', { icon: 'warning', text: a.text })))
+  update(banner, alerts.map(a => el('a', { href: alertPage(a.key), dataset: { key: a.key }, icon: 'warning', text: a.text })))
 
   notifyNew(alerts)
+}
+
+function alertPage(key) {
+  if (key === 'theme-frames') return '#/tema'
+  return key === 'print-failed' || key.startsWith('station-') ? '#/print' : '#/perangkat'
 }
 
 function notifyNew(alerts) {

@@ -258,6 +258,26 @@ await sleep(700)
 check('memuat halaman berikutnya tidak membatalkan pencarian yang ditunggu', sessionCards().length === 1 && sessionCards()[0].includes('sesi-tertahan'), `${sessionCards().length} kartu`)
 slowQuery = ''
 
+/* ---------- status dan peringatan ---------- */
+const { startStatus, stopStatus } = await import('../admin/js/status.js')
+const [bar, banner] = [new Node('div'), new Node('div')]
+const linkTo = (box, text) => { const a = box.all(n => n.tag === 'a' && n.textContent.includes(text))[0]; return a && a.attrs.href }
+kiosk('heartbeat', { info: { pendingUploads: 1, failedUploads: 1 } })
+const refreshBar = startStatus(bar, banner)
+await until(() => bar.children.length)
+check('status membuka halaman terkait', linkTo(bar, 'Kiosk online') === '#/perangkat' && linkTo(bar, 'Menunggu upload') === '#/perangkat' && linkTo(bar, 'Antrean print') === '#/print' && linkTo(bar, 'Stasiun cetak') === '#/print', bar.textContent)
+check('peringatan membuka halaman terkait', linkTo(banner, 'gagal diupload') === '#/perangkat', banner.textContent)
+const uploads = bar.children[1]
+await refreshBar()
+check('status yang sama tidak ditulis ulang', bar.children[1] === uploads)
+let focused = null
+Node.prototype.focus = function () { focused = this }
+document.activeElement = uploads
+kiosk('heartbeat', { info: { pendingUploads: 3 } })
+await refreshBar()
+check('angka berubah → fokus keyboard tetap di status yang sama', bar.children[1] !== uploads && focused === bar.children[1] && focused.textContent === 'Menunggu upload: 3' && banner.hidden, bar.textContent)
+stopStatus()
+
 /* ---------- 5. menghapus sesi ---------- */
 sessionCards() // hasil pencarian terakhir: sesi-tertahan
 content.all(n => n.className === 'session-card')[0].click()
