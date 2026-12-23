@@ -1,7 +1,7 @@
 // views/themes.js — tema acara: daftar, editor dengan pratinjau kiosk, aktif/nonaktif.
 import { adminApi } from '../auth.js'
 import { setTheme, loadLogo } from '../theme.js'
-import { applyTheme, autoInk, contrast, MIN_CONTRAST } from '../../../shared/theme.js'
+import { applyTheme, themeLogo, autoInk, contrast, MIN_CONTRAST } from '../../../shared/theme.js'
 import { composeImage } from '../../../kiosk/js/compose.js'
 import { FILTERS, NO_FILTER } from '../../../kiosk/js/looks.js'
 import { STYLES, styleTemplate, drawStyleFrame } from '../../../kiosk/js/styles.js'
@@ -147,8 +147,9 @@ function kioskPreview() {
       applyTheme(theme, node)
       name.textContent = theme.name || 'Nama acara'
       tagline.textContent = theme.tagline
-      logo.hidden = !logoSrc
-      if (logoSrc) logo.src = logoSrc
+      const src = themeLogo(theme, logoSrc)
+      logo.hidden = !src
+      if (src) logo.src = src
     }
   }
 }
@@ -262,7 +263,7 @@ function openThemeEditor(theme, onSaved) {
     el('div', { class: 'field' }, el('label', { text: 'Logo' }), fileInput,
       el('div', { class: 'row' },
         el('button', { class: 'btn btn-sm btn-outline', type: 'button', text: 'Pilih logo…', onclick: () => fileInput.click() }), removeLogoBtn),
-      el('span', { class: 'muted small', text: 'PNG, JPG, atau WebP. Ukuran disesuaikan otomatis.' })),
+      el('span', { class: 'muted small', text: 'PNG, JPG, atau WebP. Ukuran disesuaikan otomatis. Tanpa logo sendiri, logo kamera bawaan tampil dengan warna tema.' })),
     el('div', { class: 'field' }, el('label', { text: 'Paket warna' }),
       PRESETS.map(([group, use, colors]) => el('div', { class: 'theme-presets' },
         el('span', { class: 'small' }, el('b', { text: group }), ` · ${use}`),
@@ -310,7 +311,7 @@ function openThemeEditor(theme, onSaved) {
 
   function render() {
     const { accent, bg, ink } = state.colors
-    preview.update(state, logo)
+    preview.update({ ...state, logoId: theme && !state.removeLogo && theme.logoId }, logo)
     accentInput.value = accent
     bgInput.value = bg
     inkInput.value = ink || autoInk(bg)

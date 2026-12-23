@@ -1,7 +1,7 @@
 // theme.js — tema acara yang sedang aktif, diterapkan ke halaman admin.
 // Disimpan di browser ini supaya halaman login sudah bertema sebelum masuk.
 import { adminApi } from './auth.js'
-import { applyTheme } from '../../shared/theme.js'
+import { applyTheme, themeLogo } from '../../shared/theme.js'
 import { BRAND } from '../../shared/brand.js'
 
 const KEY = 'pb.admin.theme' // { theme, logo }
@@ -31,10 +31,10 @@ function render(theme, logo) {
   $('brand-name').textContent = name
   $('login-brand').textContent = name
   document.title = `Admin · ${name}`
+  const src = theme ? themeLogo(theme, logo) : BRAND.EVENT_LOGO
   for (const img of [$('brand-mark'), $('login-logo')]) {
-    img.hidden = theme ? !logo : img.id === 'login-logo'
-    if (theme && logo) img.src = logo
-    else if (!theme) img.src = BRAND.EVENT_LOGO
+    img.hidden = theme ? !src : img.id === 'login-logo'
+    if (src) img.src = src
   }
   $('theme-reset').hidden = !theme
   $('login-theme-reset').hidden = !theme

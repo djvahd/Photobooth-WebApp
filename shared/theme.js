@@ -65,6 +65,31 @@ export function themeVars({ accent, bg, ink: chosen }) {
   }
 }
 
+// logo bawaan (bentuknya sama dengan logo.svg) dengan warna tema
+export function logoSvg(accent) {
+  const body = autoInk(accent)
+  const lens = body === '#ffffff' ? DARK : '#ffffff'
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Photobooth">
+  <!-- logo buatan sendiri: kamera dengan lensa, di atas ubin merah muda -->
+  <rect width="128" height="128" rx="30" fill="${accent}"/>
+  <rect x="42" y="24" width="36" height="22" rx="9" fill="${body}"/>
+  <rect x="16" y="36" width="96" height="70" rx="18" fill="${body}"/>
+  <circle cx="64" cy="71" r="26" fill="${lens}"/>
+  <circle cx="64" cy="71" r="19" fill="${body}"/>
+  <circle cx="64" cy="71" r="10" fill="${accent}"/>
+  <circle cx="58" cy="65" r="3.5" fill="${lens}"/>
+  <circle cx="97" cy="52" r="4.5" fill="${accent}"/>
+</svg>
+`
+}
+
+// logo unggahan operator didahulukan; kalau ada tapi belum termuat → null, jangan tampilkan logo lain dulu
+export function themeLogo(theme, uploaded) {
+  if (uploaded) return uploaded
+  if (theme.logoId || theme.logo) return null
+  return 'data:image/svg+xml,' + encodeURIComponent(logoSvg(theme.colors.accent))
+}
+
 const NAMES = Object.keys(themeVars({ accent: '#000000', bg: '#ffffff' }))
 
 // theme null = tampilan standar
