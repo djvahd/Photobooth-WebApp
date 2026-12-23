@@ -77,12 +77,14 @@ function saveTheme_(body) {
   const templateIds = (Array.isArray(body.templateIds) ? body.templateIds : []).slice(0, 100)
     .map(t => str_(t, 'Frame', { pattern: /^[A-Za-z0-9-]{2,64}$/ }))
   const options = body.options === undefined ? null : themeOptions_(body.options)
+  const baseVersion = str_(body.baseVersion, 'baseVersion', { optional: true, max: 40 })
   const logo = body.logoData ? decodeLogo_(body.logoData) : null
 
   return withLock_(() => {
     const themes = themesTable_()
     const existing = id ? themes.findBy('id', id) : null
     if (id && !existing) throw new AppError('not_found', 'Tema tidak ditemukan')
+    if (existing) requireVersion_(existing, baseVersion)
 
     const themeId = existing ? existing.id : 'tema-' + randomHex_().slice(0, 8)
     let logoFileId = existing && !body.removeLogo ? existing.logoFileId : ''

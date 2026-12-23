@@ -8,7 +8,7 @@
 import { adminApi } from '../auth.js'
 import { detectSlots } from '../../../shared/detect-slots.js'
 import { composeImage } from '../../../kiosk/js/compose.js'
-import { el, toast, openModal, confirmDialog } from '../ui.js'
+import { el, toast, openModal, confirmDialog, saveUnlessChanged } from '../ui.js'
 
 const MAX_FRAME_MB = 15
 const MIN_SLOT = 20
@@ -262,22 +262,28 @@ export function openEditor(template, frameSrc, onSaved, offWarning) {
     saveBtn.disabled = true
     saveBtn.textContent = state.newFrameData ? 'Mengupload frame…' : 'Menyimpan…'
     try {
-      const result = await adminApi('saveTemplate', {
+      const result = await saveUnlessChanged('Frame', check => adminApi('saveTemplate', {
         id: state.id || undefined,
         name: state.name.trim(),
         active: state.active,
         sortOrder: state.sortOrder,
         config: state.config,
-        frameData: state.newFrameData || undefined
-      }, { timeoutMs: 180000 })
+        frameData: state.newFrameData || undefined,
+        baseVersion: check && template ? template.version : undefined
+      }, { timeoutMs: 180000 }))
+      if (!result) return resetSave()
       toast('Frame disimpan', 'ok')
       modal.close()
       if (onSaved) onSaved(result)
     } catch (err) {
       toast(err.message, 'bad')
-      saveBtn.disabled = false
-      saveBtn.textContent = 'Simpan frame'
+      resetSave()
     }
+  }
+
+  function resetSave() {
+    saveBtn.disabled = false
+    saveBtn.textContent = 'Simpan frame'
   }
 
   render()

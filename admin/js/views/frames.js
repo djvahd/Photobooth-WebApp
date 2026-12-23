@@ -97,10 +97,14 @@ export function mount(root) {
     const effect = themeEffect(t)
     if (effect && !await confirmDialog(`${effect} Nonaktifkan "${t.name}"?`, { okText: 'Nonaktifkan', danger: true })) return
     try {
-      await adminApi('saveTemplate', { id: t.id, name: t.name, config: t.config, sortOrder: t.sortOrder, active: !t.active })
+      await adminApi('saveTemplate', { id: t.id, name: t.name, config: t.config, sortOrder: t.sortOrder, active: !t.active, baseVersion: t.version })
       toast(t.active ? 'Frame dinonaktifkan' : 'Frame diaktifkan', 'ok')
       load()
     } catch (err) {
+      if (err.code === 'conflict') {
+        toast('Frame ini baru saja diubah admin lain. Daftar dimuat ulang, silakan coba lagi.', 'bad')
+        return load()
+      }
       toast(err.message, 'bad')
     }
   }

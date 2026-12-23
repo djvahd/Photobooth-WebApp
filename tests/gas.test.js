@@ -422,6 +422,30 @@ check('error tak terduga → "internal" tanpa detail', err(r4) === 'internal' &&
     && same(save3({ options }).data.options, options) && sheet.getRange(1, 8, 1, 1).getValues()[0][0] === 'options' && kioskTheme().name === 'Tiga')
   check('kembali ke tampilan standar', admin('activateTheme', { themeId: '' }).ok && kioskTheme() === null)
 }
+/* ---------- dua admin mengubah data yang sama ---------- */
+{
+  const token = call('adminLogin', { password: 'rahasia-admin' }).data.adminToken
+  const admin = (action, body) => call(action, Object.assign({ adminToken: token }, body))
+  const config = { width: 500, height: 500, slots: [{ x: 0, y: 0, w: 500, h: 500 }] }
+  const colors = { accent: '#111111', bg: '#ffffff' }
+  const pause = () => { const t = Date.now(); while (Date.now() - t < 3); } // versi = waktu simpan
+  for (const [action, list, base] of [
+    ['saveTemplate', () => admin('listTemplates').data, { name: 'Awal', config }],
+    ['saveTheme', () => admin('listThemes').data.items, { name: 'Awal', colors }]
+  ]) {
+    const opened = admin(action, base).data // dibuka admin A dan B bersamaan
+    const save = body => admin(action, Object.assign({}, base, { id: opened.id }, body))
+    const name = () => list().find(x => x.id === opened.id).name
+    pause()
+    const first = save({ name: 'Admin A', baseVersion: opened.version })
+    pause()
+    const files = store.files.size
+    check(`${action}: simpanan kedua dari versi lama ditolak`, first.ok && err(save({ name: 'Admin B', baseVersion: opened.version, frameData: png })) === 'conflict' && name() === 'Admin A' && store.files.size === files)
+    check(`${action}: versi terbaru boleh menyimpan`, save({ name: 'Admin A2', baseVersion: first.data.version }).ok)
+    check(`${action}: menimpa dan admin versi lama (tanpa baseVersion) tetap bisa`, save({ name: 'Admin B' }).ok && name() === 'Admin B')
+  }
+}
+
 /* ---------- laporan file yatim ---------- */
 {
   const old = f => { f.created = new Date(Date.now() - 2 * 3600e3); return f }

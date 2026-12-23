@@ -7,7 +7,7 @@ import { FILTERS, NO_FILTER } from '../../../kiosk/js/looks.js'
 import { STYLES, styleTemplate, drawStyleFrame } from '../../../kiosk/js/styles.js'
 import { loadFrameSrc } from './frames.js'
 import { openEditor as openFrameEditor } from './frame-editor.js'
-import { el, fill, toast, badge, openModal, emptyState, errorState, confirmDialog } from '../ui.js'
+import { el, fill, toast, badge, openModal, emptyState, errorState, confirmDialog, saveUnlessChanged } from '../ui.js'
 
 const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 const LOGO_MAX_CHARS = 640 * 1024 // base64 dari ±480KB; batas backend 500KB
@@ -358,9 +358,10 @@ function openThemeEditor(theme, onSaved) {
   async function save(activate) {
     if (!state.name.trim()) return toast('Nama acara wajib diisi', 'bad')
     const buttons = [saveBtn, saveActiveBtn]
+    const enable = () => buttons.forEach(b => { b.disabled = false })
     buttons.forEach(b => { b.disabled = true })
     try {
-      const result = await adminApi('saveTheme', {
+      const result = await saveUnlessChanged('Tema', check => adminApi('saveTheme', {
         id: theme ? theme.id : undefined,
         name: state.name.trim(),
         tagline: state.tagline.trim(),
@@ -369,8 +370,10 @@ function openThemeEditor(theme, onSaved) {
         templateIds: templates ? state.templateIds.filter(id => templates.some(t => t.id === id)) : state.templateIds,
         options: state.options,
         logoData: state.newLogo || undefined,
-        removeLogo: state.removeLogo || undefined
-      }, { timeoutMs: 120000 })
+        removeLogo: state.removeLogo || undefined,
+        baseVersion: check && theme ? theme.version : undefined
+      }, { timeoutMs: 120000 }))
+      if (!result) return enable()
       theme = result // kalau aktivasi gagal, Simpan berikutnya mengubah tema ini, bukan membuat kembar
       if (activate) await adminApi('activateTheme', { themeId: result.id })
       const { filters, styles, fisheye, stickers } = state.options
@@ -380,7 +383,7 @@ function openThemeEditor(theme, onSaved) {
       onSaved()
     } catch (err) {
       toast(err.message, 'bad')
-      buttons.forEach(b => { b.disabled = false })
+      enable()
     }
   }
 

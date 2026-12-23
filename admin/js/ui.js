@@ -155,6 +155,18 @@ export function confirmDialog(message, { okText = 'Ya', danger = false } = {}) {
   })
 }
 
+// Menyimpan data yang mungkin sudah diubah admin lain. send(true) = pastikan versinya masih sama,
+// send(false) = timpa. → hasil simpan, atau null kalau pengguna batal menimpa
+export async function saveUnlessChanged(what, send) {
+  try {
+    return await send(true)
+  } catch (err) {
+    if (err.code !== 'conflict') throw err
+    const overwrite = await confirmDialog(`${what} ini sudah diubah sejak kamu membukanya, mungkin oleh admin lain. Kalau ditimpa, perubahan itu hilang dan diganti dengan milikmu.`, { okText: 'Timpa', danger: true })
+    return overwrite ? send(false) : null
+  }
+}
+
 /* =========================
    FORMAT
 ========================= */
