@@ -38,6 +38,7 @@ function routes_() {
     getDownload: { auth: 'public', handler: getDownload_ },
     listSessions: { auth: 'admin', handler: listSessions_ },
     getSession: { auth: 'admin', handler: getSession_ },
+    deleteSession: { auth: 'admin', handler: deleteSession_ },
     getDayFolder: { auth: 'admin', handler: getDayFolder_ },
 
     // print

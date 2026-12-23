@@ -1,6 +1,6 @@
 // views/sessions.js — daftar sesi foto, detail, QR/link download, dan cetak.
 import { adminApi } from '../auth.js'
-import { el, fill, toast, openModal, badge, fmtDate, timeAgo, emptyState, errorState } from '../ui.js'
+import { el, fill, toast, openModal, confirmDialog, badge, fmtDate, timeAgo, emptyState, errorState } from '../ui.js'
 import { onStatus } from '../status.js'
 import { STATUS_LABEL as PRINT_STATUS } from './print.js'
 import qrcode from '../../../shared/vendor/qrcode.mjs'
@@ -132,7 +132,7 @@ export function mount(root) {
 
   function card(s) {
     const [label, kind] = statusBadge(s)
-    return el('button', { class: 'session-card', type: 'button', onclick: () => openDetail(s.id) },
+    return el('button', { class: 'session-card', type: 'button', onclick: () => openDetail(s.id, () => load(true)) },
       el('div', { class: 'session-thumb' },
         thumbnail(s)
       ),
@@ -211,7 +211,7 @@ function openDayFolder(latest) {
    DETAIL SESI
 ========================= */
 
-async function openDetail(sessionId) {
+async function openDetail(sessionId, onDeleted) {
   const body = el('div', { class: 'detail' }, el('p', { class: 'muted', text: 'Memuat…' }))
   const modal = openModal({ title: `Sesi ${sessionId}`, body, wide: true })
 
@@ -262,6 +262,23 @@ async function openDetail(sessionId) {
     }
   })
 
+  const deleteBtn = el('button', {
+    class: 'btn btn-danger', type: 'button', icon: 'trash', text: 'Hapus sesi',
+    onclick: async () => {
+      if (!await confirmDialog(`Hapus sesi ${s.id}? Link dan QR tamu langsung berhenti jalan, dan cetakan yang masih menunggu dibatalkan. Fotonya masuk sampah Google Drive dan terhapus permanen setelah 30 hari.${s.legacy ? ' Foto aslinya di folder akun lama tidak ikut dihapus.' : ''}`, { okText: 'Hapus sesi', danger: true })) return
+      deleteBtn.disabled = true
+      try {
+        await adminApi('deleteSession', { sessionId: s.id }, { timeoutMs: 120000 })
+        toast('Sesi dihapus', 'ok')
+        modal.close()
+        onDeleted()
+      } catch (err) {
+        toast(err.code === 'unknown_action' ? 'Perlu backend versi baru untuk menghapus sesi.' : err.message, 'bad')
+        deleteBtn.disabled = false
+      }
+    }
+  })
+
   fill(body,
     el('div', { class: 'detail-main' },
       el('div', { class: 'detail-final' },
@@ -284,6 +301,7 @@ async function openDetail(sessionId) {
         qrBox,
         el('div', { class: 'row' }, copyBtn,
           el('a', { class: 'btn btn-outline', href: link, target: '_blank', rel: 'noopener', icon: 'arrow-square-out', text: 'Buka' })),
+        el('div', { class: 'row' }, deleteBtn),
         s.printJobs.length ? el('h3', { class: 'print-only', text: 'Riwayat cetak' }) : null,
         s.printJobs.length ? el('ul', { class: 'mini-list print-only' },
           s.printJobs.map(j => el('li', {}, `${fmtDate(j.createdAt)} · ${j.copies} lembar · ${(PRINT_STATUS[j.status] || [j.status])[0]}${j.error ? ' (' + j.error + ')' : ''}`))) : null

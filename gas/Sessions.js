@@ -70,6 +70,10 @@ function ownsSession_(row, ctx, downloadToken) {
   return row.deviceId === ctx.deviceId || (!!row.downloadToken && row.downloadToken === downloadToken)
 }
 
+// Sesi yang dihapus admin dijawab "lengkap" tanpa menyimpan apa pun, supaya kiosk (versi mana pun)
+// membuang salinannya dan tidak mengirimnya lagi.
+const DELETED_UPLOAD = { status: 'complete', alreadyUploaded: true }
+
 function uploadFile_(body, ctx) {
   const id = str_(body.sessionId, 'sessionId', { pattern: SESSION_ID_PATTERN })
   const kind = str_(body.kind, 'kind', { pattern: /^(photo|final)$/ })
@@ -77,6 +81,7 @@ function uploadFile_(body, ctx) {
   const row = table_('Sessions').findBy('id', id)
   if (!row) throw new AppError('not_found', 'Sesi belum dibuat (panggil createSession dulu)')
   if (!ownsSession_(row, ctx, body.downloadToken)) throw new AppError('forbidden', 'Sesi ini milik perangkat lain')
+  if (row.status === SESSION_STATUS.DELETED) return DELETED_UPLOAD
 
   let index = null
   if (kind === 'photo') {
@@ -99,6 +104,11 @@ function uploadFile_(body, ctx) {
   const save = () => withLock_(() => {
     const sessions = table_('Sessions')
     const fresh = sessions.findBy('id', id)
+    if (fresh.status === SESSION_STATUS.DELETED) { // dihapus admin selagi file ini dikirim
+      file.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.VIEW)
+      file.setTrashed(true)
+      return fresh
+    }
     const ids = (fresh.photoFileIds || new Array(fresh.photoCount).fill('')).slice()
     let finalFileId = fresh.finalFileId
 
@@ -133,6 +143,7 @@ function uploadFile_(body, ctx) {
     if (err.code === 'busy') file.setTrashed(true)
     throw err
   }
+  if (saved.status === SESSION_STATUS.DELETED) return DELETED_UPLOAD
   return { status: saved.status, alreadyUploaded: false }
 }
 
@@ -145,10 +156,13 @@ function getDownload_(body) {
 
   // sesi yang sudah lengkap tidak berubah lagi → jawaban boleh di-cache
   const cache = CacheService.getScriptCache()
+  // tanda hapus dilihat lebih dulu: jawaban lama bisa masuk cache tepat saat sesinya dihapus
+  if (cache.get('del_' + token)) throw deletedError_()
   const cached = cache.get('dl_' + token)
   if (cached) return JSON.parse(cached)
 
   const row = table_('Sessions').findBy('downloadToken', token)
+  if (row && row.status === SESSION_STATUS.DELETED) throw deletedError_()
 
   // belum sampai server (kiosk masih offline/meng-upload)
   if (!row) return { status: 'processing', received: 0, expected: null }
@@ -189,7 +203,7 @@ function listSessions_(body) {
 
   // pilih halamannya dari beberapa kolom pertama, baru baca baris lengkapnya
   const sessions = table_('Sessions')
-  let rows = sessions.columns('id', status ? 'status' : 'createdAt')
+  let rows = sessions.columns('id', 'status').filter(r => r.status !== SESSION_STATUS.DELETED)
   if (status) rows = rows.filter(r => r.status === status)
   if (query) rows = rows.filter(r => r.id.toLowerCase().indexOf(query) !== -1)
   rows.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
@@ -207,9 +221,7 @@ function listSessions_(body) {
 
 function getSession_(body) {
   const id = str_(body.sessionId, 'sessionId', { max: 64 })
-  const row = table_('Sessions').findBy('id', id)
-  if (!row) throw new AppError('not_found', 'Sesi tidak ditemukan')
-
+  const row = requireSession_(id)
   const jobs = table_('PrintJobs').findAll('sessionId', [id])
   return Object.assign(sessionSummary_(row, jobs), {
     photos: (row.photoFileIds || []).filter(Boolean).map(fileUrls_),
@@ -217,12 +229,43 @@ function getSession_(body) {
   })
 }
 
+// Menghapus satu sesi atas permintaan tamu. Barisnya tetap ada sebagai penanda, supaya kiosk tidak
+// membuat sesi itu lagi. File masuk sampah Drive dan bisa dipulihkan dari sana selama 30 hari.
+// Aman diulang: kalau Drive gagal di tengah jalan, panggil lagi untuk menyelesaikannya.
+function deleteSession_(body) {
+  const id = str_(body.sessionId, 'sessionId', { max: 64 })
+
+  const row = withLock_(() => {
+    const sessions = table_('Sessions')
+    const found = sessions.findBy('id', id)
+    if (!found) throw new AppError('not_found', 'Sesi tidak ditemukan')
+    cancelSessionJobs_(id)
+    if (found.status === SESSION_STATUS.DELETED) return found
+    return sessions.update(found, { status: SESSION_STATUS.DELETED, updatedAt: nowIso_() })
+  })
+
+  const cache = CacheService.getScriptCache()
+  cache.put('del_' + row.downloadToken, '1', DOWNLOAD_CACHE_TTL)
+  cache.remove('dl_' + row.downloadToken)
+
+  try {
+    const folder = DriveApp.getFolderById(row.folderId)
+    // file di sampah masih bisa dibuka lewat link-nya, jadi izin publiknya dicabut dulu
+    listFiles_(folder).forEach(f => f.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.VIEW))
+    folder.setTrashed(true)
+  } catch (err) {
+    console.error(`File sesi ${id} gagal dibuang:`, err && err.stack ? err.stack : err)
+    throw new AppError('drive_failed', 'Link tamu sudah dimatikan, tapi file di Drive belum semuanya dibuang. Tekan Hapus sekali lagi.')
+  }
+  return { id, deleted: true }
+}
+
 // Folder Drive berisi semua foto satu tanggal, untuk diunduh sekaligus dari Drive.
 // Hanya alamatnya: folder tetap privat, jadi hanya terbuka untuk akun Google yang punya akses.
 function getDayFolder_(body) {
   const date = str_(body.date, 'Tanggal', { pattern: /^\d{4}-\d{2}-\d{2}$/ })
   const folder = existingFolder_(DriveApp.getFolderById(requireProp_('SESSIONS_FOLDER_ID')), date)
-  const sessions = table_('Sessions').columns('id', 'status').filter(s => dayOf_(s.createdAt) === date)
+  const sessions = table_('Sessions').columns('id', 'status').filter(s => s.status !== SESSION_STATUS.DELETED && dayOf_(s.createdAt) === date)
   return {
     date,
     url: folder ? folder.getUrl() : null,
@@ -234,6 +277,17 @@ function getDayFolder_(body) {
 /* =========================
    HELPER
 ========================= */
+
+// sesi yang masih ada; yang sudah dihapus diperlakukan seperti tidak ada
+function requireSession_(id) {
+  const row = table_('Sessions').findBy('id', id)
+  if (!row || row.status === SESSION_STATUS.DELETED) throw new AppError('not_found', 'Sesi tidak ditemukan')
+  return row
+}
+
+function deletedError_() {
+  return new AppError('deleted', 'Foto ini sudah dihapus')
+}
 
 function sessionSummary_(row, jobs) {
   const photoIds = (row.photoFileIds || []).filter(Boolean)

@@ -255,6 +255,19 @@ await sleep(700)
 check('memuat halaman berikutnya tidak membatalkan pencarian yang ditunggu', sessionCards().length === 1 && sessionCards()[0].includes('sesi-tertahan'), `${sessionCards().length} kartu`)
 slowQuery = ''
 
+/* ---------- 5. menghapus sesi ---------- */
+sessionCards() // hasil pencarian terakhir: sesi-tertahan
+content.all(n => n.className === 'session-card')[0].click()
+await until(() => top() && button(top(), 'Hapus sesi'))
+const exists = () => call('getSession', { adminToken: otherToken, sessionId: 'sesi-tertahan' }).ok
+await press(top(), 'Hapus sesi')
+check('hapus sesi → ditanya dulu', dialogs().length === 2 && top().textContent.includes('sesi-tertahan') && exists())
+await press(top(), 'Tidak jadi')
+check('batal → sesi tetap ada', await until(() => dialogs().length === 1) && exists())
+await press(top(), 'Hapus sesi')
+await press(top(), 'Hapus sesi')
+check('setuju → sesi terhapus dan hilang dari daftar', await until(() => !top() && sessionCards().length === 0) && !exists())
+
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))
 console.log(`\n${results.length - fails.length}/${results.length} lolos (admin)`)

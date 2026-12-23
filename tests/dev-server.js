@@ -134,7 +134,7 @@ http.createServer(async (req, res) => {
     }
     if (url.pathname.startsWith('/__file/')) {
       const f = store.files.get(url.pathname.slice(8))
-      if (!f || !f.bytes || f.trashed) return send(res, 404, 'text/plain', '404')
+      if (!f || !f.bytes || f.trashed || !String(f.sharing).startsWith('ANYONE')) return send(res, 404, 'text/plain', '404')
       return send(res, 200, f.mime, Buffer.from(f.bytes.map(b => (b + 256) % 256)))
     }
     serveStatic(url, res)

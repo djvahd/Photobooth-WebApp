@@ -501,6 +501,60 @@ check('error tak terduga → "internal" tanpa detail', err(r4) === 'internal' &&
   }
 }
 
+/* ---------- admin menghapus sesi ---------- */
+{
+  const adminToken = call('adminLogin', { password: 'rahasia-admin' }).data.adminToken
+  const admin = (action, body) => call(action, Object.assign({ adminToken }, body))
+  const s = { deviceToken: K, sessionId: 'sesi-dihapus-1', downloadToken: tok() }
+  const put = (kind, index) => call('uploadFile', Object.assign({ kind, index, data: jpg }, s))
+  const create = () => call('createSession', Object.assign({ photoCount: 2 }, s))
+  const jobs = () => admin('listPrintJobs', { limit: 500 }).data.filter(j => j.sessionId === s.sessionId)
+  create(); put('final'); put('photo', 0); put('photo', 1)
+  const row = () => ss.getSheetByName('Sessions').data.find(r => r[0] === s.sessionId)
+  const files = [...store.files.values()].filter(f => f.parent === row()[7])
+  for (let i = 0; i < 3; i++) admin('enqueuePrint', { sessionId: s.sessionId })
+  const [printing, failed] = jobs()
+  admin('updatePrintJob', { jobId: printing.id, status: 'printing' })
+  admin('updatePrintJob', { jobId: failed.id, status: 'failed', error: 'macet' })
+  const open = () => call('getDownload', { token: s.downloadToken })
+  check('sebelum dihapus: link jalan dan tersimpan di cache', open().data.status === 'complete' && store.cache.has('dl_' + s.downloadToken))
+  const cached = store.cache.get('dl_' + s.downloadToken)
+  const total = admin('listSessions').data.total
+  const statusTotal = admin('getStatus').data.sessions.total
+
+  check('hapus sesi hanya untuk admin', err(call('deleteSession', s)) === 'unauthorized' && err(admin('deleteSession', { sessionId: 'tidak-ada-1' })) === 'not_found')
+  const { getFolderById } = ctx.DriveApp
+  ctx.DriveApp.getFolderById = () => { throw new Error('Drive sibuk') }
+  const half = admin('deleteSession', { sessionId: s.sessionId })
+  ctx.DriveApp.getFolderById = getFolderById
+  check('Drive gagal → link sudah mati, dan bisa diulang', err(half) === 'drive_failed' && err(open()) === 'deleted' && admin('deleteSession', { sessionId: s.sessionId }).ok)
+  check('file tidak lagi publik dan foldernya di sampah', files.length === 3 && files.every(f => f.sharing === 'PRIVATE:VIEW') && store.folders.get(row()[7]).trashed)
+  store.cache.set('dl_' + s.downloadToken, cached) // jawaban lama yang masuk cache tepat saat sesinya dihapus
+  check('link mati walau jawaban lamanya ada di cache', err(open()) === 'deleted')
+  store.cache.clear()
+  check('link tetap mati setelah cache kosong', err(open()) === 'deleted')
+
+  const adminToken2 = call('adminLogin', { password: 'rahasia-admin' }).data.adminToken
+  const again = (action, body) => call(action, Object.assign({ adminToken: adminToken2 }, body))
+  const after = again('listPrintJobs', { limit: 500 }).data.filter(j => j.sessionId === s.sessionId)
+  check('semua job cetaknya dibatalkan, tanpa gambar', after.length >= 3 && after.every(j => j.status === 'cancelled' && j.final === null))
+  check('tidak bisa dicetak lagi', err(again('updatePrintJob', { jobId: failed.id, status: 'queued' })) === 'not_found' && err(again('enqueuePrint', { sessionId: s.sessionId })) === 'not_found')
+  check('hilang dari daftar, hitungan, dan detail', again('listSessions').data.total === total - 1 && again('getStatus').data.sessions.total === statusTotal - 1 && err(again('getSession', { sessionId: s.sessionId })) === 'not_found')
+
+  const count = store.files.size
+  const replies = [create(), put('final'), put('photo', 0)]
+  check('kiosk mengirim lagi → dijawab lengkap, tidak ada yang disimpan', replies.every(r => r.ok) && replies[2].data.status === 'complete' && store.files.size === count && row()[3] === 'deleted')
+
+  const late = { deviceToken: K, sessionId: 'sesi-dihapus-2', downloadToken: tok() }
+  call('createSession', Object.assign({ photoCount: 1 }, late))
+  const folder = store.folders.get(ss.getSheetByName('Sessions').data.find(r => r[0] === late.sessionId)[7])
+  const { createFile } = folder
+  let file
+  folder.createFile = function (blob) { file = createFile.call(this, blob); again('deleteSession', { sessionId: late.sessionId }); return file }
+  const reply = call('uploadFile', Object.assign({ kind: 'photo', index: 0, data: jpg }, late))
+  check('dihapus saat file sedang dikirim → filenya ikut dibuang', reply.data.status === 'complete' && file.trashed && file.sharing === 'PRIVATE:VIEW')
+}
+
 /* ---------- laporan file yatim ---------- */
 {
   const old = f => { f.created = new Date(Date.now() - 2 * 3600e3); return f }

@@ -60,6 +60,7 @@ async function load(token, startedAt) {
       pollTimer = setTimeout(() => load(token, startedAt), POLL_MS)
       return
     }
+    if (err.code === 'deleted') return showError('Foto ini sudah dihapus', 'Foto dari sesi ini sudah dihapus oleh penyelenggara dan tidak bisa dibuka lagi.', false)
     console.error('Foto gagal diminta:', err)
     showError('Fotomu belum bisa dibuka', 'Ada gangguan di server. Tunggu sebentar, lalu ketuk Coba lagi. Link ini tetap berlaku.', true)
     return
