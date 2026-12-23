@@ -874,6 +874,10 @@ body.printer-off .print-only { display: none !important; }
   }
 
   .brand-name { display: none; }
+  /* paling depan: menu ini digeser ke samping, jalan keluar dari tema harus langsung terlihat */
+  #theme-reset { order: -1; flex: none; }
+  .modal-actions { flex-wrap: wrap; }
+  .modal-actions .btn { white-space: nowrap; }
   .nav { flex-direction: row; }
   .nav a { white-space: nowrap; }
 

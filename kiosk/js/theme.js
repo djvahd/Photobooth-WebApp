@@ -13,12 +13,12 @@ export async function cachedTheme() {
   }
 }
 
-const same = (a, b) => (a ? a.id + a.version : '') === (b ? b.id + b.version : '')
+export const sameTheme = (a, b) => (a ? a.id + a.version : '') === (b ? b.id + b.version : '')
 
 // → { theme, logo } yang baru, atau `current` kalau tidak ada yang berubah
 export async function updateTheme(current, theme) {
   const logoDone = !theme || !theme.logoId || !!current.logo
-  if (same(current.theme, theme) && logoDone) return current
+  if (sameTheme(current.theme, theme) && logoDone) return current
 
   let logo = null
   if (theme && theme.logoId) {
@@ -27,10 +27,10 @@ export async function updateTheme(current, theme) {
       if (!logo) logo = (await kioskApi('getThemeLogo', { themeId: theme.id })).dataUrl
     } catch (err) {
       // tampil dulu tanpa logo; dicoba lagi di heartbeat berikutnya
-      if (same(current.theme, theme)) return current
+      if (sameTheme(current.theme, theme)) return current
     }
   }
-  const next = theme ? { theme, logo } : NO_THEME
-  await kv.set(KEY, next).catch(() => {})
-  return next
+  return theme ? { theme, logo } : NO_THEME
 }
+
+export const storeTheme = current => kv.set(KEY, current).catch(() => {})

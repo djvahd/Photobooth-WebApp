@@ -26,11 +26,23 @@ export const BUILTIN_TEMPLATE = {
   }
 }
 
+// semua frame aktif, langsung dari server
+export async function fetchTemplates() {
+  const list = await kioskApi('listTemplates', { allActive: true })
+  await kv.set('templates', list)
+  return list.length ? list : [BUILTIN_TEMPLATE]
+}
+
+// frame pilihan tema; kalau tidak ada yang bisa dipakai, semua frame aktif (admin diberi peringatan)
+export function themeTemplates(list, theme) {
+  const ids = (theme && theme.templateIds) || []
+  const chosen = list.filter(t => ids.includes(t.id))
+  return chosen.length ? chosen : list
+}
+
 export async function loadTemplates() {
   try {
-    const list = await kioskApi('listTemplates')
-    await kv.set('templates', list)
-    return list.length ? list : [BUILTIN_TEMPLATE]
+    return await fetchTemplates()
   } catch (err) {
     if (err.code === 'unauthorized') throw err
     const cached = await kv.get('templates')

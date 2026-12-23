@@ -121,6 +121,19 @@ await flush()
 check('printer dinyalakan → stasiun laptop ini jalan lagi', p.station.enabled && admin.info.printStation === true)
 p.stopStation()
 
+/* dua tab di laptop yang sama: tab lain sudah menulis saklarnya duluan */
+job = null
+p = await openTab({ 'pb.admin.printerOff': '1' })
+p.startStation()
+await flush()
+localStorage.setItem('pb.admin.printerOff', '0')
+let notified = 0
+p.onStationChange(() => notified++)
+p.setPrinterOff(false)
+await flush()
+check('tab kedua ikut menyala setelah tab lain mengubah saklar', notified === 1 && p.station.enabled && admin.info.printStation === true)
+p.stopStation()
+
 /* job dibatalkan operator saat gambarnya masih dimuat */
 let prints = 0
 let imageLoaded = () => {}

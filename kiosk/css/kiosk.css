@@ -651,10 +651,35 @@ body {
   }
 
   .review-final {
-    max-height: 45vh;
+    height: 45dvh;
+  }
+
+  /* tombol di bawah pratinjau, bukan menutupi wajah tamu */
+  .camera .camera-actions {
+    justify-content: flex-end;
+    padding-bottom: 5dvh;
+    background: none;
+  }
+
+  .camera .camera-actions .btn-xl {
+    height: clamp(88px, 11dvh, 140px);
+    padding: 0 3rem;
+    font-size: clamp(1.6rem, 4dvh, 3rem);
+  }
+
+  .camera .camera-actions .muted {
+    font-size: clamp(1.1rem, 2.2dvh, 1.6rem);
   }
 
   .review-photos {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .review-buttons .btn-xl {
+    height: 64px;
+    padding: 0 1.8rem;
+    font-size: 1.25rem;
   }
 }

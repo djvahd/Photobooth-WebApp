@@ -39,9 +39,11 @@ function flag(key) {
   }
 }
 
+let printerOff = flag(OFF_KEY) // per tab; localStorage dipakai bersama dan bisa sudah diubah tab lain
+
 export const station = {
-  get enabled() { return flag(STATION_KEY) && !flag(OFF_KEY) },
-  get printerOff() { return flag(OFF_KEY) },
+  get enabled() { return flag(STATION_KEY) && !printerOff },
+  get printerOff() { return printerOff },
   get paused() { return flag(PAUSED_KEY) },
   get busy() { return !!currentJob },
   get currentJob() { return currentJob },
@@ -66,7 +68,8 @@ export function setStationEnabled(on) {
 
 // saklar "Pakai printer" berubah (di laptop ini atau di admin lain): stasiun ikut berhenti/jalan
 export function setPrinterOff(off) {
-  if (off === station.printerOff) return
+  if (off === printerOff) return
+  printerOff = off
   localStorage.setItem(OFF_KEY, off ? '1' : '0')
   startStation()
   if (off) reportStopped()

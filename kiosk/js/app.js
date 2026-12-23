@@ -11,8 +11,8 @@ import {
   getCameraChoice, setCameraChoice, missingCamera, onCameraLost, onCamerasChanged
 } from './camera.js'
 import { composeImage } from './compose.js'
-import { loadTemplates, getFrameSrc, preloadFrames } from './templates.js'
-import { NO_THEME, cachedTheme, updateTheme } from './theme.js'
+import { loadTemplates, fetchTemplates, themeTemplates, getFrameSrc, preloadFrames } from './templates.js'
+import { NO_THEME, cachedTheme, updateTheme, storeTheme, sameTheme } from './theme.js'
 import { applyTheme } from '../../shared/theme.js'
 import qrcode from '../../shared/vendor/qrcode.mjs'
 
@@ -130,9 +130,15 @@ let latestTheme = NO_THEME     // yang terbaru dari server; baru dipakai di laya
 
 function showTheme() {
   if (shownTheme === latestTheme) return
+  try {
+    applyTheme(latestTheme.theme)
+  } catch (err) {
+    console.error('Tema tidak bisa dipakai:', err)
+    latestTheme = NO_THEME
+    applyTheme(null)
+  }
   shownTheme = latestTheme
   const { theme, logo } = shownTheme
-  applyTheme(theme)
 
   const name = theme ? theme.name : CONFIG.EVENT_NAME
   const logoSrc = theme ? logo : CONFIG.EVENT_LOGO
@@ -143,13 +149,28 @@ function showTheme() {
   if (logoSrc) $('brand-logo-img').src = logoSrc
 }
 
+let themeRequest = 0
+
 async function receiveTheme(theme) {
+  const mine = ++themeRequest
   const next = await updateTheme(latestTheme, theme)
   if (next === latestTheme) return
+  if (!sameTheme(next.theme, latestTheme.theme)) {
+    // tema dan frame-nya berganti bersama: kalau daftar frame belum bisa dimuat, tunggu heartbeat berikutnya
+    let list
+    try {
+      list = await fetchTemplates()
+    } catch (err) {
+      return
+    }
+    await preloadFrames(themeTemplates(list, next.theme))
+    if (mine !== themeRequest) return
+    templatesCache = list
+  }
+  if (mine !== themeRequest) return
   latestTheme = next
-  if (currentScreen !== 'home') return // sesi tamu tidak berubah di tengah jalan; goHome yang memasangnya
-  showTheme()
-  warmTemplates() // pilihan frame ikut tema
+  storeTheme(next)
+  if (currentScreen === 'home') showTheme() // di tengah sesi tamu: goHome yang memasangnya
 }
 
 let templatesCache = null
@@ -158,7 +179,7 @@ let templatesLoading = null // permintaan yang sedang berjalan, dipakai bersama
 function warmTemplates() {
   templatesLoading = loadTemplates().then(list => {
     templatesCache = list
-    preloadFrames(list)
+    preloadFrames(themeTemplates(list, latestTheme.theme))
     return list
   })
   templatesLoading.catch(err => {
@@ -218,6 +239,7 @@ async function openFrames() {
     $('frames-loading').hidden = true
   }
   if (myFlow !== flowId) return
+  list = themeTemplates(list, shownTheme.theme)
 
   // hanya satu frame → langsung ke kamera
   if (list.length === 1) return selectTemplate(list[0])
@@ -358,7 +380,7 @@ function showCameraError(err, indices) {
 
 // kamera dicabut saat dipakai: langsung beralih ke kamera lain, foto yang sudah diambil tetap ada
 onCameraLost(() => {
-  if (currentScreen === 'camera') openCamera(pendingShots)
+  if (currentScreen === 'camera' && pendingShots.length) openCamera(pendingShots)
 })
 
 // kamera dipasang lagi: coba otomatis, tanpa menunggu tombol "Coba lagi"
@@ -396,6 +418,7 @@ async function shoot(indices, myFlow) {
       // kamera terputus di tengah sesi: foto yang sudah diambil tetap disimpan
       return showCameraError(err, indices.slice(n))
     }
+    pendingShots = indices.slice(n + 1) // foto ini sudah aman, jangan diulang kalau kamera lepas sekarang
     saveDraft(session)
     flash()
     await wait(CONFIG.BETWEEN_SHOTS_MS)
@@ -515,11 +538,12 @@ let finishing = false
 async function finishSession(saved) {
   if (finishing || !session || !session.final) return
   finishing = true
+  session.wantsPrint = session.wantsPrint || saved // tetap berlaku kalau penyimpanan harus diulang
   $('confirm-btn').disabled = true
   $('discard-btn').disabled = true
 
   try {
-    await queueSession(session, saved)
+    await queueSession(session, session.wantsPrint)
     stopCamera(video)
     showDone(CONFIG.DOWNLOAD_PAGE + '#t=' + session.downloadToken)
   } catch (err) {
@@ -620,7 +644,8 @@ function renderStatus(state) {
 }
 
 // status dari admin, dibawa balasan heartbeat; backend lama tidak mengirimnya
-let config = {}
+const AUTO_PRINT_KEY = 'pb.kiosk.autoPrint' // tetap diketahui setelah refresh saat offline
+let config = { autoPrint: localStorage.getItem(AUTO_PRINT_KEY) === '1' }
 
 async function sendHeartbeat() {
   if (!getDevice()) return
@@ -637,6 +662,7 @@ async function sendHeartbeat() {
       }
     }, { timeoutMs: 20000 })
     config = beat.config || {}
+    localStorage.setItem(AUTO_PRINT_KEY, config.autoPrint ? '1' : '0')
     renderPrintNote()
     await receiveTheme(config.theme || null)
   } catch (err) {

@@ -19,7 +19,11 @@
 
 function listTemplates_(body, ctx) {
   let rows = table_('Templates').all()
-  if (ctx.role !== 'admin') rows = themeTemplates_(rows.filter(t => t.active), activeTheme_())
+  if (ctx.role !== 'admin') {
+    rows = rows.filter(t => t.active)
+    // kiosk baru (allActive) menyaring sendiri menurut tema yang sedang tampil di layarnya
+    if (!body.allActive) rows = themeTemplates_(rows, activeTheme_())
+  }
 
   rows.sort((a, b) => (a.sortOrder - b.sortOrder) || a.name.localeCompare(b.name))
   return rows.map(templateOut_)
