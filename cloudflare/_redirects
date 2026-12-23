@@ -1,4 +1,4 @@
-# Padanan aturan redirect di netlify.toml
+# Alamat lama tetap jalan
 / /kiosk/ 302
 
 /home.html /kiosk/ 301
