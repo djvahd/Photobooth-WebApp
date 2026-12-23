@@ -36,7 +36,7 @@ const PRESETS = [
   ]]
 ]
 // sama dengan tampilan standar di tokens.css
-const DEFAULT_COLORS = { accent: '#ff78ae', bg: '#ffffff', ink: '' }
+const DEFAULT_COLORS = { accent: '#2b2b2b', bg: '#ffffff', ink: '' }
 
 export function mount(root) {
   const grid = el('div', { class: 'frame-grid' }, emptyState('Memuat…'))

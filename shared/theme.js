@@ -70,7 +70,7 @@ export function logoSvg(accent) {
   const body = autoInk(accent)
   const lens = body === '#ffffff' ? DARK : '#ffffff'
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Photobooth">
-  <!-- logo buatan sendiri: kamera dengan lensa, di atas ubin merah muda -->
+  <!-- logo buatan sendiri: kamera dengan lensa, di atas ubin berwarna -->
   <rect width="128" height="128" rx="30" fill="${accent}"/>
   <rect x="42" y="24" width="36" height="22" rx="9" fill="${body}"/>
   <rect x="16" y="36" width="96" height="70" rx="18" fill="${body}"/>
