@@ -33,24 +33,39 @@ Temuan keamanan yang masih terbuka tidak ditulis di sini karena repo ini publik.
 | 19 | Kiosk bisa diputus tamu; jalan darurat saat login terkunci | `tests/gas.test.js` |
 | 20 | Pemeriksaan penuh; memperbaiki efek samping round 16-18 | keempat berkas tes, browser |
 
+## Round 21-30 (2026-12-23)
+
+| Round | Masalah | Bukti |
+|---|---|---|
+| 21 | Tamu tidak bisa membuang sesi; sesi yang ditinggal ikut tercetak | `tests/gas.test.js`, `tests/uploader.test.mjs`, browser |
+| 22 | Refresh atau crash sebelum Simpan menghilangkan foto | `tests/draft.test.mjs`, browser |
+| 23 | Tidak ada cara mematikan semua fitur cetak saat acara tanpa printer | `tests/gas.test.js`, browser |
+| 24 | Kamera kiosk tidak bisa dipilih; pratinjau berbeda dari hasil foto | `tests/camera.test.mjs`, browser |
+| 25 | Tema acara: penyimpanan, aktivasi, salinan per sesi | `tests/gas.test.js` |
+| 26 | Tema acara: editor di admin | `tests/theme.test.mjs`, browser |
+| 27 | Tema acara: kiosk, halaman unduh, login | `tests/uploader.test.mjs`, browser |
+| 28 | Job yang dibatalkan saat gambar dimuat tetap tercetak; aksi dari daftar antrean yang basi | `tests/printer.test.mjs` |
+| 29 | PNG frame terpotong diterima | `tests/gas.test.js` |
+| 30 | Pemeriksaan bagian yang berubah: tema baru sempat memakai frame lama, saklar cetak tidak sinkron antar tab, tampilan HP dan kiosk tegak | ketujuh berkas tes, browser |
+
 Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 
 ## Antrean berikutnya
-1. Refresh atau tab crash sebelum Simpan menghilangkan foto tamu.
-2. PNG frame yang terpotong diterima dan langsung aktif di kiosk.
-3. Membatalkan job yang gambarnya sedang dimuat tidak menghentikan cetak.
-4. Sesi admin berakhir saat editor terbuka: perubahan frame hilang (sudah diberi tahu, belum dipulihkan).
-5. Layar pairing tidak menyebut ada foto yang menunggu dikirim.
-6. Pratinjau kamera di kiosk tegak lebih sempit daripada hasil foto.
-7. Foto review terlalu kecil di kiosk tegak dan HP.
-8. "Cetak ulang" pada daftar yang belum segar bisa mencetak foto yang sudah selesai.
-9. Kecil: status riwayat cetak berbahasa Inggris, kontras badge, tabel antrean di HP, pesan halaman download, file yatim di Drive.
+1. Sesi admin berakhir saat editor terbuka: perubahan frame hilang (sudah diberi tahu, belum dipulihkan).
+2. Layar pairing tidak menyebut ada foto yang menunggu dikirim.
+3. Frame milik tema aktif bisa dimatikan atau dihapus tanpa peringatan saat itu juga (banner admin menyusul).
+4. Kecil: status riwayat cetak berbahasa Inggris, kontras badge, tabel antrean di HP, pesan halaman download, file yatim di Drive.
 
-Keputusan pemilik (2026-12-22), kerjakan di round 21:
-- Tamu menekan Simpan: foto disimpan dan ikut cetak otomatis.
-- Waktu review habis: foto disimpan, tidak dicetak otomatis; operator bisa mencetak dari admin.
-- Tombol Batal baru: sesi dibuang, tidak disimpan.
-- Layar review menjelaskan bahwa Simpan diperlukan untuk mencetak.
+## Keputusan
+Pemilik (2026-12-22):
+- Simpan: foto disimpan dan ikut cetak otomatis. Waktu review habis: disimpan tanpa cetak otomatis. Batal: sesi dibuang.
+
+Dipilih saat pengerjaan round 21-30:
+- Pengaturan kiosk dibuka dengan tekan lama 5 detik.
+- Foto mentah dipotong sesuai rasio kotak frame, supaya sama dengan pratinjau.
+- Tema berganti hanya di layar awal, bersama daftar frame-nya. Sesi menyimpan salinan tema, jadi QR lama tidak berubah.
+- Logo tema lama tidak dihapus dari Drive karena masih dipakai sesi lama.
+- Pemeriksaan terakhir sebelum mencetak gagal karena internet putus: tetap dicetak.
 
 ## Belum teruji
-Kamera dan printer asli, Google Apps Script asli, Safari/iPhone, gambar dari Google Drive, dua laptop sebagai stasiun cetak.
+Kamera dan printer asli, fitur round 21-30 di Google Apps Script dan Drive asli (termasuk logo transparan), Safari/iPhone, layar sentuh asli, kamera yang dipasang miring (tidak ada rotasi), dua laptop sebagai stasiun cetak.
