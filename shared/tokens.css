@@ -231,3 +231,12 @@ h3 {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ikon garis dari shared/icons.svg; ukuran dan warna mengikuti teksnya */
+.icon {
+  flex: none;
+  width: 1.3em;
+  height: 1.3em;
+  fill: currentColor;
+  vertical-align: -0.3em;
+}

@@ -1,5 +1,6 @@
 // download.js — tamu membuka link dari QR: /download/#t=<token>
 // Token ada di bagian "#", jadi tidak terkirim ke server hosting / tidak masuk log.
+import { icon } from '../shared/icon.js'
 import { api } from '../shared/api.js'
 import { BRAND } from '../shared/brand.js'
 import { applyTheme } from '../shared/theme.js'
@@ -116,7 +117,7 @@ function render(data) {
     link.href = file.download
     link.target = '_blank'
     link.rel = 'noopener noreferrer'
-    link.textContent = `⬇ Foto ${i + 1}`
+    link.append(icon('download-simple'), ` Foto ${i + 1}`)
 
     card.append(img, link)
     grid.append(card)

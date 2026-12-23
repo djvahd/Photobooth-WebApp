@@ -53,7 +53,7 @@
     <!-- ===== PILIH FRAME ===== -->
     <section id="screen-frames" class="screen" hidden>
       <header class="screen-head">
-        <button class="btn btn-outline" type="button" data-action="home">← Kembali</button>
+        <button class="btn btn-outline" type="button" data-action="home"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#arrow-left"/></svg>Kembali</button>
         <div class="screen-title">
           <h2>Pilih frame</h2>
         </div>
@@ -84,7 +84,7 @@
         <div id="flash" class="flash"></div>
         <div id="camera-error" class="camera-error" hidden>
           <p id="camera-error-text"></p>
-          <button id="camera-retry" class="btn btn-primary btn-lg" type="button">Coba lagi</button>
+          <button id="camera-retry" class="btn btn-primary btn-lg" type="button"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#arrow-clockwise"/></svg>Coba lagi</button>
           <button id="camera-leave" class="btn btn-outline" type="button">Kembali ke awal</button>
         </div>
       </div>
@@ -95,7 +95,7 @@
       </div>
 
       <div id="camera-actions" class="camera-actions">
-        <button id="shoot-btn" class="btn btn-primary btn-xl" type="button">Mulai foto</button>
+        <button id="shoot-btn" class="btn btn-primary btn-xl" type="button"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#camera"/></svg>Mulai foto</button>
         <p class="camera-hint">Otomatis mulai dalam <b id="auto-start">10</b> detik</p>
       </div>
 
@@ -119,7 +119,7 @@
         </div>
         <div class="review-final">
           <img id="review-final" alt="Hasil foto dengan frame">
-          <button id="decor-btn" class="btn btn-outline decor-btn" type="button" hidden>✎ Hias foto</button>
+          <button id="decor-btn" class="btn btn-outline decor-btn" type="button" hidden><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#pencil-simple"/></svg>Hias foto</button>
         </div>
       </div>
 
@@ -127,8 +127,8 @@
       <p id="review-error" class="error-text center" role="alert" hidden></p>
       <div class="review-actions">
         <div class="review-buttons">
-          <button id="discard-btn" class="btn btn-outline btn-xl" type="button">Batal</button>
-          <button id="confirm-btn" class="btn btn-primary btn-xl" type="button">Simpan</button>
+          <button id="discard-btn" class="btn btn-outline btn-xl" type="button"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#x"/></svg>Batal</button>
+          <button id="confirm-btn" class="btn btn-primary btn-xl" type="button"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#check"/></svg>Simpan</button>
         </div>
         <p class="muted center">
           <span id="review-print-note">Tekan <b>Simpan</b> kalau fotomu mau dicetak.</span>
@@ -140,7 +140,7 @@
     <!-- ===== SELESAI / QR ===== -->
     <section id="screen-done" class="screen screen-center" hidden>
       <div class="card done-card">
-        <span class="eyebrow">Selesai! 🎉</span>
+        <span class="eyebrow">Selesai! <svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#confetti"/></svg></span>
         <h1>Scan untuk ambil fotomu</h1>
         <div id="qr" class="qr" role="img" aria-label="QR code untuk mengunduh foto"></div>
         <p class="muted">Foto sedang diunggah. Kalau belum muncul, buka lagi link-nya beberapa saat kemudian.</p>
@@ -158,15 +158,15 @@
       <p class="muted small">Ketuk stiker, lalu geser di foto. Pilih warna untuk mencoret.</p>
       <div id="decor-stickers" class="decor-row"></div>
       <div id="decor-sticker-tools" class="decor-row">
-        <button id="decor-bigger" class="btn btn-outline" type="button">Besarkan</button>
-        <button id="decor-smaller" class="btn btn-outline" type="button">Kecilkan</button>
-        <button id="decor-turn" class="btn btn-outline" type="button">Putar</button>
-        <button id="decor-remove" class="btn btn-outline" type="button">Hapus</button>
+        <button id="decor-bigger" class="btn btn-outline" type="button"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#magnifying-glass-plus"/></svg>Besarkan</button>
+        <button id="decor-smaller" class="btn btn-outline" type="button"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#magnifying-glass-minus"/></svg>Kecilkan</button>
+        <button id="decor-turn" class="btn btn-outline" type="button"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#arrow-clockwise"/></svg>Putar</button>
+        <button id="decor-remove" class="btn btn-outline" type="button"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#trash"/></svg>Hapus</button>
       </div>
       <div id="decor-pens" class="decor-row"></div>
       <div class="decor-end">
-        <button id="decor-undo" class="btn btn-outline btn-lg" type="button">Urungkan</button>
-        <button id="decor-done" class="btn btn-primary btn-lg" type="button">Selesai</button>
+        <button id="decor-undo" class="btn btn-outline btn-lg" type="button"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#arrow-u-up-left"/></svg>Urungkan</button>
+        <button id="decor-done" class="btn btn-primary btn-lg" type="button"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#check"/></svg>Selesai</button>
       </div>
     </div>
   </dialog>
@@ -177,7 +177,7 @@
     <p class="muted discard-text">Foto tidak disimpan dan tidak bisa dikembalikan.</p>
     <div class="settings-actions">
       <button id="discard-no" class="btn btn-primary btn-lg" type="button">Tidak jadi</button>
-      <button id="discard-yes" class="btn btn-danger btn-lg" type="button">Ya, buang</button>
+      <button id="discard-yes" class="btn btn-danger btn-lg" type="button"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#trash"/></svg>Ya, buang</button>
     </div>
   </dialog>
 

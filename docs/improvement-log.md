@@ -84,6 +84,7 @@ Dipilih saat pengerjaan round 21-30:
 - Filter dan hiasan hanya ada di hasil akhir; foto satuan yang diunduh tamu tetap asli.
 - Mengganti filter atau menghias mengulang hitung mundur review. Layar hias menutup sendiri setelah 60 detik tanpa sentuhan, lalu foto tersimpan seperti biasa.
 - Gaya memakai font bawaan perangkat dan bingkai yang digambar kode, jadi tidak ada aset berlisensi. Bentuk hurufnya bisa sedikit berbeda antar perangkat.
+- Ikon memakai Phosphor Light (MIT) di `shared/icons.svg`. Iconly tidak dipakai karena berkasnya tidak boleh dibagikan ulang, sedangkan repo ini publik.
 - Pemeriksaan terakhir sebelum mencetak gagal karena internet putus: tetap dicetak.
 
 ## Belum teruji

@@ -1,6 +1,7 @@
 // app.js — alur kiosk:
 //   (pairing) → Awal → Pilih frame → Kamera → Review/Ulangi → QR → Awal
 import { CONFIG } from './config.js'
+import { icon } from '../../shared/icon.js'
 import { api } from '../../shared/api.js'
 import { getDevice, setDevice, clearDevice, kioskApi } from './device.js'
 import { outbox } from './db.js'
@@ -20,6 +21,7 @@ import { applyTheme } from '../../shared/theme.js'
 import qrcode from '../../shared/vendor/qrcode.mjs'
 
 const $ = id => document.getElementById(id)
+
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 const SCREENS = ['pair', 'home', 'frames', 'camera', 'review', 'done']
@@ -532,7 +534,7 @@ async function openReview() {
     const retake = document.createElement('button')
     retake.type = 'button'
     retake.className = 'btn'
-    retake.textContent = '↺ Ulangi'
+    retake.append(icon('arrow-counter-clockwise'), 'Ulangi')
     retake.addEventListener('click', () => openCamera([i]))
 
     item.append(img, num, retake)
