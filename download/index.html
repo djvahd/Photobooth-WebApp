@@ -28,15 +28,15 @@
     <!-- foto belum selesai diupload -->
     <section id="state-processing" class="state card" hidden>
       <div class="spinner" aria-hidden="true"></div>
-      <h1>Fotomu sedang diproses</h1>
-      <p class="muted">Halaman ini akan terbuka otomatis begitu fotomu siap. Biarkan tetap terbuka ya.</p>
+      <h1 id="processing-title">Fotomu sedang dikirim</h1>
+      <p id="processing-text" class="muted">Halaman ini menampilkan fotomu begitu siap. Biarkan tetap terbuka ya.</p>
       <p id="processing-detail" class="chip is-warn">Menunggu foto dari photobooth…</p>
     </section>
 
     <!-- terlalu lama -->
     <section id="state-slow" class="state card" hidden>
       <h1>Fotomu belum tersedia</h1>
-      <p class="muted">Photobooth mungkin sedang offline. Fotomu tetap tersimpan dan akan muncul di link ini begitu terkirim — coba buka lagi beberapa saat kemudian.</p>
+      <p class="muted">Internet di photobooth mungkin sedang terputus. Simpan link ini dan buka lagi nanti; fotomu muncul di sini setelah terkirim. Kalau besok masih belum ada, hubungi penyelenggara acara.</p>
       <button id="slow-retry" class="btn btn-primary" type="button">Coba lagi</button>
     </section>
 
@@ -57,6 +57,7 @@
 
       <figure class="final card">
         <img id="final-img" alt="Foto photobooth dengan frame">
+        <p id="final-error" class="muted" hidden>Foto tidak bisa ditampilkan di sini. Coba ketuk <b>Download foto</b>, atau muat ulang halaman.</p>
         <a id="final-download" class="btn btn-primary btn-lg" href="#" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#download-simple"/></svg>Download foto</a>
       </figure>
 

@@ -164,8 +164,12 @@ body {
 }
 
 .photo-card a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  min-height: 48px;
   padding: 10px;
-  text-align: center;
   font-weight: 600;
   font-size: 0.9rem;
   color: var(--ink);

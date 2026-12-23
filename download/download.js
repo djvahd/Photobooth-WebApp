@@ -9,6 +9,7 @@ const $ = id => document.getElementById(id)
 
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{22,64}$/
 const POLL_MS = 5000                 // cek ulang saat foto belum siap
+const LATE_MS = 60 * 1000            // setelah ini tamu diberi tahu halamannya boleh ditutup
 const MAX_WAIT_MS = 10 * 60 * 1000   // setelah ini tampilkan "belum tersedia"
 const STATES = ['loading', 'processing', 'slow', 'error', 'ready']
 
@@ -32,6 +33,20 @@ function showError(title, text, canRetry) {
   showState('error')
 }
 
+const PROCESSING = {
+  sending: ['Fotomu sedang dikirim', 'Halaman ini menampilkan fotomu begitu siap. Biarkan tetap terbuka ya.'],
+  late: ['Fotomu belum sampai', 'Kiriman dari photobooth sedang lambat. Halaman ini boleh ditutup; simpan link-nya dan buka lagi nanti.'],
+  offline: ['Belum bisa terhubung', 'Periksa internet di HP-mu. Halaman ini mencoba lagi otomatis.']
+}
+
+function showProcessing(kind, detail) {
+  const [title, text] = PROCESSING[kind]
+  $('processing-title').textContent = title
+  $('processing-text').textContent = text
+  $('processing-detail').textContent = detail
+  showState('processing')
+}
+
 async function load(token, startedAt) {
   clearTimeout(pollTimer)
 
@@ -41,12 +56,12 @@ async function load(token, startedAt) {
   } catch (err) {
     if (err.network) {
       // koneksi HP bermasalah: coba lagi diam-diam
-      $('processing-detail').textContent = 'Koneksi bermasalah, mencoba lagi…'
-      showState('processing')
+      showProcessing('offline', 'Mencoba lagi…')
       pollTimer = setTimeout(() => load(token, startedAt), POLL_MS)
       return
     }
-    showError('Terjadi kesalahan', err.message, true)
+    console.error('Foto gagal diminta:', err)
+    showError('Fotomu belum bisa dibuka', 'Ada gangguan di server. Tunggu sebentar, lalu ketuk Coba lagi. Link ini tetap berlaku.', true)
     return
   }
 
@@ -57,10 +72,9 @@ async function load(token, startedAt) {
     return
   }
 
-  $('processing-detail').textContent = data.expected
+  showProcessing(Date.now() - startedAt < LATE_MS ? 'sending' : 'late', data.expected
     ? `${data.received} dari ${data.expected} file sudah diterima`
-    : 'Menunggu foto dari photobooth…'
-  showState('processing')
+    : 'Menunggu foto dari photobooth…')
 
   if (Date.now() - startedAt < MAX_WAIT_MS) {
     pollTimer = setTimeout(() => load(token, startedAt), POLL_MS)
@@ -70,10 +84,10 @@ async function load(token, startedAt) {
 }
 
 // gambar dari Drive; kalau URL thumbnail gagal, coba URL cadangan sekali
-function driveImage(img, url, file, size) {
+function driveImage(img, url, file, size, onFail) {
   img.src = url
   img.onerror = () => {
-    img.onerror = null
+    img.onerror = onFail || null
     img.src = `https://lh3.googleusercontent.com/d/${encodeURIComponent(file.id)}=w${size}`
   }
 }
@@ -81,7 +95,12 @@ function driveImage(img, url, file, size) {
 function render(data) {
   const finalImg = $('final-img')
   finalImg.fetchPriority = 'high'
-  driveImage(finalImg, data.final.medium, data.final, 1080)
+  finalImg.hidden = false
+  $('final-error').hidden = true
+  driveImage(finalImg, data.final.medium, data.final, 1080, () => {
+    finalImg.hidden = true
+    $('final-error').hidden = false
+  })
   $('final-download').href = data.final.download
 
   if (data.createdAt) {
@@ -158,7 +177,7 @@ function showTheme(theme) {
 function start() {
   const token = readToken()
   if (!token) {
-    showError('Link tidak valid', 'Pastikan kamu membuka link dari QR code photobooth.', false)
+    showError('Link tidak lengkap', 'Pindai ulang QR di layar photobooth, atau buka link lengkapnya tanpa ada bagian yang terpotong.', false)
     return
   }
   showState('loading')
