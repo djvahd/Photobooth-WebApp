@@ -574,6 +574,7 @@ canvas.camera-view {
 }
 
 .review-photo {
+  container-type: inline-size;
   position: relative;
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -598,6 +599,17 @@ canvas.camera-view {
   background: rgba(255, 255, 255, 0.95);
   color: #1a1a1a;
   box-shadow: var(--shadow-sm);
+}
+
+/* foto kecil: tombolnya di bawah foto, supaya wajah tidak tertutup */
+@container (max-width: 300px) {
+  .review-photo .btn {
+    position: static;
+    width: 100%;
+    margin-top: 5px;
+    border-radius: 8px;
+    box-shadow: none;
+  }
 }
 
 .review-photo .num {
