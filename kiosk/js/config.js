@@ -11,10 +11,9 @@ export const CONFIG = {
   COUNTDOWN_SECONDS: 3,            // hitung mundur sebelum tiap foto
   AUTO_START_SECONDS: 10,          // kamera mulai memotret otomatis
   BETWEEN_SHOTS_MS: 900,           // jeda antar foto
-  FLASH_MS: 400,                   // layar putih sebelum memotret saat Kilat menyala; kamera butuh waktu menyesuaikan
   REVIEW_TIMEOUT_SECONDS: 60,      // review → otomatis lanjut
   DONE_TIMEOUT_SECONDS: 45,        // layar QR → kembali ke awal
-  IDLE_TIMEOUT_SECONDS: 90,        // layar studio tanpa aktivitas → kembali ke awal
+  IDLE_TIMEOUT_SECONDS: 90,        // layar pilih frame tanpa aktivitas → kembali ke awal
   HEARTBEAT_SECONDS: 60,           // laporan status ke admin
 
   // Kualitas foto

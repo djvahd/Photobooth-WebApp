@@ -50,65 +50,56 @@
       <div class="home-status"><span id="status-chip" class="chip" hidden></span></div>
     </section>
 
-    <!-- ===== STUDIO: pilih layout + kamera dalam satu layar ===== -->
-    <section id="screen-camera" class="screen studio" hidden>
-      <header class="studio-head">
-        <div class="studio-brand">
-          <img id="studio-logo" alt="" hidden>
-          <span id="studio-name">Photobooth</span>
+    <!-- ===== PILIH FRAME ===== -->
+    <section id="screen-frames" class="screen" hidden>
+      <header class="screen-head">
+        <button class="btn btn-outline" type="button" data-action="home">← Kembali</button>
+        <div class="screen-title">
+          <h2>Pilih frame</h2>
         </div>
-        <button id="camera-back" class="btn btn-outline" type="button">← Kembali</button>
+        <span></span>
+      </header>
+      <div id="frames-loading" class="loading" role="status" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <p class="muted">Memuat pilihan frame…</p>
+      </div>
+      <div id="frame-grid" class="frame-grid"></div>
+      <p id="frames-error" class="error-text center" role="alert" hidden></p>
+    </section>
+
+    <!-- ===== KAMERA ===== -->
+    <section id="screen-camera" class="screen camera" hidden>
+      <header class="screen-head">
+        <span></span>
+        <div class="screen-title">
+          <h2 id="shot-progress">Foto 1 dari 3</h2>
+        </div>
+        <span></span>
       </header>
 
-      <div class="studio-body">
-        <section id="layout-panel" class="studio-panel layout-panel" aria-labelledby="layout-title" hidden>
-          <h2 id="layout-title">Pilih layout</h2>
-          <div id="layout-list" class="layout-list"></div>
-        </section>
-
-        <div class="studio-main">
-          <div class="camera-stage">
-            <video id="video" class="camera-view" autoplay playsinline muted></video>
-            <canvas id="camera-fx" class="camera-view" hidden></canvas>
-            <div id="countdown" class="countdown" hidden></div>
-            <div id="camera-loading" class="camera-loading" role="status" hidden>
-              <div class="spinner" aria-hidden="true"></div>
-              <p>Menyalakan kamera…</p>
-            </div>
-            <div id="camera-error" class="camera-error" hidden>
-              <p id="camera-error-text" role="alert"></p>
-              <button id="camera-retry" class="btn btn-primary btn-lg" type="button">Coba lagi</button>
-              <button id="camera-leave" class="btn btn-outline" type="button">Kembali ke awal</button>
-            </div>
-          </div>
-
-          <div class="studio-status">
-            <b id="shot-progress">Foto 1 dari 3</b>
-            <span id="camera-hint" class="muted"></span>
-          </div>
-
-          <div id="filter-bar" class="filter-bar" hidden></div>
-
-          <div id="camera-actions" class="studio-tools">
-            <div id="extra-tools" class="tool-group">
-              <button id="flash-btn" class="btn btn-outline" type="button" aria-pressed="false">Kilat: mati</button>
-            </div>
-            <button id="shoot-btn" class="shutter" type="button" aria-label="Mulai foto"></button>
-            <button id="switch-btn" class="btn btn-outline" type="button">Ganti kamera</button>
-          </div>
+      <div class="camera-stage">
+        <video id="video" class="camera-view" autoplay playsinline muted></video>
+        <canvas id="camera-fx" class="camera-view" hidden></canvas>
+        <div id="countdown" class="countdown" hidden></div>
+        <div id="flash" class="flash"></div>
+        <div id="camera-error" class="camera-error" hidden>
+          <p id="camera-error-text"></p>
+          <button id="camera-retry" class="btn btn-primary btn-lg" type="button">Coba lagi</button>
+          <button id="camera-leave" class="btn btn-outline" type="button">Kembali ke awal</button>
         </div>
-
-        <details id="guide" class="studio-panel guide">
-          <summary>Panduan</summary>
-          <ol>
-            <li id="guide-layout">Pilih layout yang kamu suka</li>
-            <li>Tekan tombol bulat untuk mulai</li>
-            <li>Bergaya saat hitung mundur</li>
-            <li>Scan QR untuk ambil fotomu</li>
-          </ol>
-        </details>
       </div>
-      <div id="flash" class="flash"></div>
+
+      <div id="camera-loading" class="camera-loading" role="status" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <p>Menyalakan kamera…</p>
+      </div>
+
+      <div id="camera-actions" class="camera-actions">
+        <button id="shoot-btn" class="btn btn-primary btn-xl" type="button">Mulai foto</button>
+        <p class="camera-hint">Otomatis mulai dalam <b id="auto-start">10</b> detik</p>
+      </div>
+
+      <div id="filter-bar" class="filter-bar" hidden></div>
     </section>
 
     <!-- ===== REVIEW ===== -->
