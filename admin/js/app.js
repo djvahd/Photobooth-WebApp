@@ -143,6 +143,10 @@ $('nav-more-btn').addEventListener('click', () => toggleMore(!$('nav-more').clas
 document.addEventListener('click', e => {
   if (!e.target.closest('#nav-more-btn, .nav-more .mode-toggle')) toggleMore(false)
 })
+// keluar dengan Tab
+$('nav-more').addEventListener('focusout', e => {
+  if (e.relatedTarget && !e.relatedTarget.closest('#nav-more-btn, .nav-more')) toggleMore(false)
+})
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !$('nav-more').classList.contains('is-open')) return
   toggleMore(false)

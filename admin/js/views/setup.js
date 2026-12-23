@@ -22,7 +22,7 @@ export function setupSteps({ settings, templates, themes, status }) {
   })
 
   const frames = { title: 'Frame', href: '#/frame', action: 'Buka Frame' }
-  if (status.themeFramesMissing) Object.assign(frames, { state: 'bad', href: '#/tema', action: 'Buka Tema acara', text: 'Semua frame pilihan tema aktif sudah dihapus atau dinonaktifkan. Kiosk memakai frame aktif lain.' })
+  if (status.themeFramesMissing) Object.assign(frames, { state: 'bad', href: '#/tema', action: 'Buka Tema acara', text: 'Semua frame pilihan tema aktif sudah dihapus atau dinonaktifkan. ' + (active.length ? 'Kiosk memakai frame aktif lain.' : 'Kiosk memakai frame bawaan.') })
   else if (inTheme.length || styles) {
     const parts = [inTheme.length && `${inTheme.length} frame`, styles && `${styles} gaya siap pakai`].filter(Boolean)
     Object.assign(frames, { state: 'ok', text: `Tamu memilih dari ${parts.join(' dan ')} pilihan tema.` })
@@ -34,8 +34,9 @@ export function setupSteps({ settings, templates, themes, status }) {
   if (s.printerOff) Object.assign(printer, { state: 'off', href: '#/pengaturan', action: 'Buka Pengaturan', text: 'Pencetakan dimatikan. Tamu tetap mendapat QR.' })
   else if (!s.station.online) Object.assign(printer, { state: 'todo', text: 'Stasiun cetak offline. Nyalakan di laptop yang tersambung ke printer, atau matikan "Pakai printer" di Pengaturan kalau acara ini tidak mencetak.' })
   else if (s.station.paused) Object.assign(printer, { state: 'todo', text: 'Printer dijeda. Lanjutkan sebelum acara mulai.' })
-  else if (s.station.lastError) Object.assign(printer, { state: 'bad', text: `Error terakhir: ${s.station.lastError}` })
-  else Object.assign(printer, { state: 'ok', text: settings.autoPrint ? `Siap. Setiap sesi dicetak otomatis, ${settings.autoPrintCopies} lembar.` : 'Siap. Cetak otomatis mati, jadi foto dicetak dari halaman ini.' })
+  else if (s.station.lastError) Object.assign(printer, { state: 'bad', text: `Error terakhir: ${s.station.lastError}. Setelah dibetulkan, cetak satu foto percobaan.` })
+  else if (settings.autoPrint) Object.assign(printer, { state: 'ok', text: `Stasiun cetak siap. Setiap sesi dicetak otomatis, ${settings.autoPrintCopies} lembar.` })
+  else Object.assign(printer, { state: 'ok', href: '#/pengaturan', action: 'Buka Pengaturan', text: 'Stasiun cetak siap, tapi cetak otomatis mati. Cetak tiap foto dari Sesi foto (buka sesinya, lalu Cetak), atau nyalakan cetak otomatis di Pengaturan.' })
   steps.push(printer)
 
   if (settings.kioskPinSet !== undefined) { // backend lama belum mengenal PIN
@@ -52,59 +53,87 @@ export function setupSteps({ settings, templates, themes, status }) {
     k.info.storageLow && `${k.name}: penyimpanan hampir penuh`,
     Number(k.info.failedUploads) && `${k.name}: ${k.info.failedUploads} sesi gagal diupload`
   ].filter(Boolean))
+  const offline = s.kiosks.filter(k => !k.online).map(k => k.name)
   steps.push({
     title: 'Kiosk', href: '#/perangkat', action: 'Buka Perangkat',
     ...(!s.kiosks.length ? { state: 'todo', text: 'Belum ada kiosk. Hubungkan perangkat pertama.' }
       : !s.kiosksOnline ? { state: 'todo', text: 'Tidak ada kiosk yang online. Buka halaman kiosk di perangkatnya.' }
-        : trouble.length ? { state: 'bad', text: trouble.join('. ') + '.' }
-          : { state: 'ok', text: `${s.kiosksOnline} dari ${s.kiosks.length} kiosk online. Coba satu sesi foto sampai QR-nya terbuka di HP.` })
+        : trouble.length ? { state: 'bad', text: [...trouble, offline.length && `Offline: ${offline.join(', ')}`].filter(Boolean).join('. ') + '.' }
+          : offline.length ? { state: 'todo', text: `Offline: ${offline.join(', ')}. Buka halaman kiosk di perangkat itu, atau cabut aksesnya kalau tidak dipakai.` }
+          : { state: 'ok', text: `${s.kiosksOnline} kiosk online. Coba satu sesi foto sampai QR-nya terbuka di HP.` })
   })
   return steps
 }
+
+// tema dan saklar printer ikut dikirim status: kalau berubah, data panduan dimuat ulang
+const changeKey = status => JSON.stringify([status.theme, status.themeFramesMissing, status.printerEnabled])
 
 export function mount(root) {
   const summary = el('p', { class: 'muted', 'aria-live': 'polite', text: 'Memeriksa…' })
   const list = el('ol', { class: 'setup-list' })
   const box = el('div', {}, emptyState('Memuat…'))
+  const again = el('button', { class: 'btn btn-outline', type: 'button', icon: 'arrow-clockwise', text: 'Periksa lagi', onclick: () => load() })
   let data = null
   let status = null
   let shown = ''
+  let links = []
+  let request = 0
 
   root.append(
-    el('header', { class: 'view-head' }, el('div', {}, el('h1', { text: 'Siapkan acara' }), summary)),
+    el('header', { class: 'view-head' }, el('div', {}, el('h1', { text: 'Siapkan acara' }), summary), again),
     box
   )
 
   function render() {
-    if (!data || !status) return
     const steps = setupSteps({ ...data, status })
-    const sign = JSON.stringify(steps)
-    if (sign === shown) return // status dimuat tiap 15 detik; link yang sedang dipilih jangan diganti
-    shown = sign
     const left = steps.filter(s => s.state === 'todo' || s.state === 'bad').length
     summary.textContent = left ? `${left} dari ${steps.length} langkah masih perlu diperiksa.` : 'Semua langkah siap.'
-    list.replaceChildren(...steps.map(s => el('li', { class: 'card setup-step' },
-      el('div', {}, el('h2', { text: s.title }), el('p', { class: 'muted', text: s.text })),
-      badge(...BADGE[s.state]),
-      el('a', { class: 'btn btn-sm btn-outline', href: s.href, text: s.action })
-    )))
-    box.replaceChildren(list)
+    const sign = JSON.stringify(steps)
+    if (sign !== shown) { // status dimuat tiap 15 detik; yang tidak berubah jangan diganti
+      shown = sign
+      const focused = links.indexOf(document.activeElement)
+      links = steps.map(s => el('a', { class: 'btn btn-sm btn-outline', href: s.href, text: s.action }))
+      list.replaceChildren(...steps.map((s, i) => el('li', { class: 'card setup-step' },
+        el('div', {}, el('h2', { text: s.title }), el('p', { class: 'muted', text: s.text })),
+        badge(...BADGE[s.state]),
+        links[i]
+      )))
+      if (links[focused]) links[focused].focus()
+    }
+    if (box.children[0] !== list) box.replaceChildren(list)
   }
 
   async function load() {
-    box.replaceChildren(emptyState('Memuat…'))
+    const mine = ++request
+    again.disabled = true
+    if (!data) box.replaceChildren(emptyState('Memuat…'))
     try {
-      const [settings, templates, themes] = await Promise.all([adminApi('getSettings'), adminApi('listTemplates'), adminApi('listThemes')])
+      const [settings, templates, themes, now] = await Promise.all(['getSettings', 'listTemplates', 'listThemes', 'getStatus'].map(a => adminApi(a)))
+      if (mine !== request) return
       data = { settings, templates, themes }
+      status = now
       render()
     } catch (err) {
-      if (err.code === 'unauthorized') return
+      if (mine !== request || err.code === 'unauthorized') return
+      if (data) return stale()
       summary.textContent = ''
       box.replaceChildren(errorState(err, load))
+    } finally {
+      if (mine === request) again.disabled = false
     }
   }
 
+  function stale() {
+    if (data) summary.textContent = 'Tidak bisa terhubung ke server. Keadaan di bawah mungkin sudah berubah.'
+  }
+
   load()
-  const off = onStatus(next => { status = next; render() })
-  return { destroy: off }
+  const off = onStatus(next => {
+    if (!data) return
+    const changed = changeKey(next) !== changeKey(status)
+    status = next
+    if (changed) load()
+    else render()
+  }, stale)
+  return { destroy: () => { request++; off() } }
 }
