@@ -19,7 +19,8 @@ const triggers = []    // trigger waktu tiruan (ScriptApp)
 
 function makeFile(blob, parent) {
   const f = {
-    id: newId('file'), name: blob.name, bytes: blob.bytes, mime: blob.mime, parent: parent.id, trashed: false, sharing: null,
+    id: newId('file'), name: blob.name, bytes: blob.bytes, mime: blob.mime, parent: parent.id, trashed: false, sharing: null, created: new Date(),
+    isTrashed() { return this.trashed }, getDateCreated() { return this.created }, getSize() { return this.bytes.length }, getUrl() { return 'https://drive/file/' + this.id },
     getId() { return this.id }, getName() { return this.name },
     setSharing(a, p) { this.sharing = a + ':' + p; return this },
     setTrashed(t) { this.trashed = t; return this },
@@ -139,7 +140,7 @@ const services = {
 
 const ctx = vm.createContext(Object.assign({}, services))
 const gasCode = fs.readdirSync(GAS_DIR).filter(f => f.endsWith('.js')).sort().map(f => fs.readFileSync(path.join(GAS_DIR, f), 'utf8')).join('\n;\n')
-vm.runInContext(gasCode + '\n;globalThis.__gas = { doPost, doGet, setup, migrateLegacySessions, statusMigrasi, buatKodePairing, bukaKunciLogin }', ctx)
+vm.runInContext(gasCode + '\n;globalThis.__gas = { doPost, doGet, setup, migrateLegacySessions, statusMigrasi, buatKodePairing, bukaKunciLogin, laporanFileYatim }', ctx)
 // jam tiruan (hanya dipakai di tes migrasi)
 vm.runInContext('globalThis.__realNow = Date.now; globalThis.__clock = { t: 0 }', ctx)
 const useFakeClock = on => vm.runInContext(on ? 'Date.now = () => __clock.t' : 'Date.now = __realNow', ctx)
