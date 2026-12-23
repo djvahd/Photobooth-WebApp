@@ -42,6 +42,23 @@ check('hitam putih: tidak ada warna tersisa', bw.every((v, i) => i % 4 === 3 || 
 const [r, , b] = at(run(60, 40, { filter: 'sepia' }), 60, 40, 0.5, 0.5)
 check('sepia: condong ke cokelat', r > b + 20)
 
+// fish eye: foto berisi koordinat (merah = x, hijau = y), jadi asal tiap piksel terbaca
+for (const [w, h] of [[300, 200], [200, 300]]) {
+  const d = new Uint8ClampedArray(w * h * 4)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d.set([x / w * 255, y / h * 255, 255, 255], (y * w + x) * 4)
+  applyPixels(d, w, h, { filter: NO_FILTER, fisheye: true })
+  // vignette menggelapkan semua kanal sama rata: dinormalkan dengan kanal biru
+  const from = (u, v) => { const [x, y, one] = at(d, w, h, u, v); return [x / one, y / one] }
+  const near = (p, q) => Math.abs(p[0] - q[0]) < 0.02 && Math.abs(p[1] - q[1]) < 0.02
+  const [cx] = from(0.6, 0.5)
+  check(`fish eye ${w}x${h}: tengah membesar, sudut tetap di sudut`, near(from(0.5, 0.5), [0.5, 0.5]) && cx > 0.545 && cx < 0.56
+    && near(from(0, 0), [0, 0]) && near(from(0.999, 0.999), [1, 1]), cx.toFixed(3))
+}
+check('fish eye bisa tanpa filter', hasLook({ filter: NO_FILTER, fisheye: true }))
+const a = run(300, 200, { filter: 'film', fisheye: true })
+const z = run(1500, 1000, { filter: 'film', fisheye: true })
+check('fish eye + filter: pratinjau = hasil akhir', POINTS.every(([u, v]) => at(a, 300, 200, u, v).every((n, c) => Math.abs(n - at(z, 1500, 1000, u, v)[c]) <= 5)))
+
 check('cap tanggal', stampText(new Date(2026, 11, 3)) === "03 12 '26" && stampText('bukan tanggal') === '')
 
 const t = performance.now()

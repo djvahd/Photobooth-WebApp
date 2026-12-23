@@ -33,8 +33,10 @@ function drawCover(ctx, img, x, y, w, h) {
 // foto dengan filter: diproses di canvas seukuran kotaknya, lalu ditempel
 function drawPhoto(ctx, img, s, scale, look) {
   const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(s.w * scale))
-  canvas.height = Math.max(1, Math.round(s.h * scale))
+  // fish eye memperbesar bagian tengah dua kali: ambil piksel lebih banyak selama fotonya punya
+  const size = scale * (look.fisheye ? Math.min(2, Math.max(1, Math.min(img.width / (s.w * scale), img.height / (s.h * scale)))) : 1)
+  canvas.width = Math.max(1, Math.round(s.w * size))
+  canvas.height = Math.max(1, Math.round(s.h * size))
   const own = canvas.getContext('2d', { willReadFrequently: true })
   own.imageSmoothingQuality = 'high'
   drawCover(own, img, 0, 0, canvas.width, canvas.height)

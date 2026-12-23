@@ -172,8 +172,41 @@ function applyVignette(d, w, h, strength) {
   }
 }
 
+// lensa cembung: tengah membesar, tepi memadat. Sudut foto tetap di sudut, jadi tidak ada bagian kosong.
+const FISHEYE_CENTER = 0.5 // 0.5 = tengah tampil dua kali lebih besar
+
+function applyFisheye(d, w, h) {
+  const src = d.slice()
+  const cx = (w - 1) / 2
+  const cy = (h - 1) / 2
+  const max2 = cx * cx + cy * cy || 1
+  for (let y = 0; y < h; y++) {
+    const dy = y - cy
+    for (let x = 0; x < w; x++) {
+      const dx = x - cx
+      const k = FISHEYE_CENTER + (1 - FISHEYE_CENTER) * (dx * dx + dy * dy) / max2
+      const sx = cx + dx * k
+      const sy = cy + dy * k
+      const x0 = sx | 0
+      const y0 = sy | 0
+      const tx = sx - x0
+      const ty = sy - y0
+      const a = (y0 * w + x0) * 4
+      const right = x0 + 1 < w ? 4 : 0
+      const down = y0 + 1 < h ? w * 4 : 0
+      const i = (y * w + x) * 4
+      for (let c = 0; c < 3; c++) {
+        d[i + c] = (src[a + c] * (1 - tx) + src[a + right + c] * tx) * (1 - ty)
+          + (src[a + down + c] * (1 - tx) + src[a + down + right + c] * tx) * ty
+      }
+    }
+  }
+  applyVignette(d, w, h, 0.3)
+}
+
 // data: RGBA (Uint8ClampedArray) berukuran w × h, diubah di tempat
 export function applyPixels(data, w, h, look) {
+  if (look.fisheye) applyFisheye(data, w, h)
   const recipe = isFilter(look.filter) && RECIPES[look.filter]
   if (!recipe) return
   applyColor(data, look.filter)
