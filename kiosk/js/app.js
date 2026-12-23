@@ -963,6 +963,14 @@ setInterval(sendHeartbeat, CONFIG.HEARTBEAT_SECONDS * 1000)
 keepScreenOn()
 // minta browser tidak menghapus foto yang belum terkirim saat penyimpanan menipis
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {})
+// halaman kiosk disimpan di perangkat supaya bisa dibuka tanpa internet (lihat sw.js)
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(err => console.warn('Mode offline tidak aktif:', err))
+  window.addEventListener('online', () => {
+    const worker = navigator.serviceWorker.controller
+    if (worker) worker.postMessage('perbarui') // versi baru disiapkan sekarang, dipakai saat halaman dibuka lagi
+  })
+}
 
 // lanjutkan sesi yang terputus karena refresh/crash; true = layar sudah diambil alih
 async function restoreSession() {

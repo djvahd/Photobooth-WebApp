@@ -4,7 +4,7 @@ Photobooth berbasis browser: tamu berfoto di kiosk, foto masuk Google Drive, tam
 JavaScript ES modules tanpa framework dan tanpa dependensi npm. `npm run build` hanya menyalin halaman publik untuk Cloudflare. Cara pakai dan deploy ada di `README.md`.
 
 ## Peta
-- `kiosk/`: halaman tamu. Offline-first: sesi disimpan ke IndexedDB (`db.js`), lalu dikirim `uploader.js`.
+- `kiosk/`: halaman tamu. Offline-first: sesi disimpan ke IndexedDB (`db.js`), lalu dikirim `uploader.js`. Berkas baru yang dipakai kiosk harus masuk `files.json` (salinan offline, `sw.js`).
 - `admin/`: SPA operator (sesi, antrean cetak, perangkat, frame). `printer.js` = stasiun cetak.
 - `download/`: halaman unduh tamu; token ada di hash URL.
 - `gas/`: backend Google Apps Script. Semua action dan level aksesnya ada di `Router.js`.

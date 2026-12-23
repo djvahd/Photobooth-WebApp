@@ -108,6 +108,8 @@ Alur tamu: **Mulai → pilih frame → foto (hitung mundur, otomatis) → review
   pilih fungsi **buatKodePairing** → ▶ Run → lihat kodenya di *Execution log* (berlaku 10 menit).
 - **Tahan internet putus:** setiap sesi disimpan dulu di perangkat (IndexedDB), lalu diupload di
   belakang layar. QR langsung muncul; kalau internet putus atau halaman di-refresh, upload melanjutkan sendiri.
+- **Dibuka tanpa internet:** setelah sekali dibuka saat online, `/kiosk/` tetap bisa dibuka dan dimuat ulang saat offline
+  (`kiosk/sw.js`). Pakai alamat `/kiosk/`, bukan `/`. Versi baru dipakai saat halaman dibuka lagi, tidak di tengah sesi tamu.
 - **Pengaturan tersembunyi:** tekan lama 5 detik pada judul di halaman awal → status upload,
   pilihan kamera, coba upload lagi, layar penuh. Memutus kiosk dilakukan dari admin: **Perangkat → Cabut akses**.
 - **Ubah durasi hitung mundur, kualitas foto, dll.:** `kiosk/js/config.js`. Nama acara dan logo (`shared/logo.svg`): `shared/brand.js`.
