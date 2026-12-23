@@ -12,6 +12,8 @@ import {
   getCameraChoice, setCameraChoice, missingCamera, onCameraLost, onCamerasChanged
 } from './camera.js'
 import { composeImage } from './compose.js'
+import { checkStorage, storageLow, markStorageLow } from './storage.js'
+import { exportOutbox } from './export.js'
 import { loadTemplates, fetchTemplates, themeTemplates, getFrameSrc, preloadFrames } from './templates.js'
 import { NO_FILTER, lookOptions } from './looks.js'
 import { renderFilterBar, startLivePreview } from './look-bar.js'
@@ -214,6 +216,14 @@ function goHome() {
   warmTemplates()
   sendHeartbeat()
   checkCamera()
+  watchStorage()
+}
+
+async function watchStorage() {
+  const before = storageLow()
+  if (await checkStorage() === before) return
+  renderStatus(getUploadState())
+  sendHeartbeat()
 }
 
 $('start-btn').addEventListener('click', () => {
@@ -701,6 +711,8 @@ async function finishSession(saved) {
   } catch (err) {
     // penyimpanan perangkat penuh/bermasalah: jangan tampilkan QR untuk foto yang belum tersimpan
     console.error('Sesi gagal disimpan:', err)
+    markStorageLow()
+    sendHeartbeat()
     reviewError('Foto belum tersimpan karena penyimpanan perangkat bermasalah. Coba lagi, atau panggil petugas.')
     startReviewTimer()
   } finally {
@@ -791,7 +803,10 @@ function renderStatus(state) {
   chip.classList.remove('is-ok', 'is-warn', 'is-bad')
   chip.hidden = false
 
-  if (!navigator.onLine) {
+  if (storageLow()) {
+    chip.classList.add('is-bad')
+    chip.textContent = 'Penyimpanan perangkat hampir penuh · panggil petugas'
+  } else if (!navigator.onLine) {
     chip.classList.add('is-bad')
     chip.textContent = state.pending ? `Offline · ${state.pending} sesi menunggu upload` : 'Offline · foto tetap tersimpan'
   } else if (state.failed) {
@@ -832,7 +847,8 @@ async function sendHeartbeat() {
         pendingUploads: state.pending,
         failedUploads: state.failed,
         lastError: state.lastError,
-        cameraMissing
+        cameraMissing,
+        storageLow: storageLow()
       }
     }, { timeoutMs: 20000 })
     config = beat.config || {}
@@ -873,6 +889,9 @@ function setupSettings() {
     $('set-camera').textContent = camera ? camera.label + (cameraMissing ? ' (tidak terhubung)' : '') : 'Otomatis'
     $('set-pending').textContent = `${state.pending} sesi`
     $('set-failed').textContent = `${state.failed} sesi`
+    $('set-storage').textContent = storageLow() ? 'Hampir penuh. Sambungkan internet supaya foto terkirim, atau kosongkan ruang di perangkat ini.' : 'Cukup'
+    $('set-export').hidden = !(state.pending + state.failed)
+    $('set-export-info').hidden = true
     $('set-error').textContent = state.lastError || (navigator.onLine ? 'Normal' : 'Offline')
     dialog.showModal()
   }
@@ -922,6 +941,29 @@ function setupSettings() {
     $('set-choose-camera').hidden = false
   })
 
+  $('set-export').addEventListener('click', async () => {
+    const info = $('set-export-info')
+    info.hidden = false
+    info.textContent = 'Menyiapkan file…'
+    $('set-export').disabled = true
+    try {
+      const { blob, sessions, unreadable } = await exportOutbox()
+      if (blob) {
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(blob)
+        link.download = `foto-belum-terkirim-${newSessionId(new Date()).slice(0, 15)}.zip`
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(link.href), 10 * 60 * 1000) // unduhan besar butuh waktu
+      }
+      info.textContent = (blob ? `${sessions} sesi disalin ke file ZIP di folder unduhan. Antrean tidak berubah.` : 'Tidak ada foto yang bisa disalin.') +
+        (unreadable ? ` ${unreadable} sesi tidak bisa dibaca.` : '')
+    } catch (err) {
+      console.error('Foto gagal disalin:', err)
+      info.textContent = 'Foto gagal disalin. Antrean tidak berubah, coba lagi.'
+    } finally {
+      $('set-export').disabled = false
+    }
+  })
   $('set-close').addEventListener('click', () => dialog.close())
   $('set-retry').addEventListener('click', () => { retryFailed(); dialog.close() })
   $('set-fullscreen').addEventListener('click', () => { enterFullscreen(); dialog.close() })
@@ -959,7 +1001,10 @@ onUploadState(renderStatus)
 window.addEventListener('online', () => renderStatus(getUploadState()))
 window.addEventListener('offline', () => renderStatus(getUploadState()))
 refreshCounts().then(() => kick(0))
-setInterval(sendHeartbeat, CONFIG.HEARTBEAT_SECONDS * 1000)
+setInterval(() => {
+  sendHeartbeat()
+  if (currentScreen === 'home') watchStorage()
+}, CONFIG.HEARTBEAT_SECONDS * 1000)
 keepScreenOn()
 // minta browser tidak menghapus foto yang belum terkirim saat penyimpanan menipis
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {})

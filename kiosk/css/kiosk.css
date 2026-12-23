@@ -830,6 +830,10 @@ canvas.camera-view {
   word-break: break-word;
 }
 
+#set-export-info {
+  margin: 0 0 14px;
+}
+
 .settings-actions {
   display: flex;
   flex-wrap: wrap;
