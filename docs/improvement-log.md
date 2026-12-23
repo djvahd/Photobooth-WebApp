@@ -53,10 +53,12 @@ Temuan keamanan yang masih terbuka tidak ditulis di sini karena repo ini publik.
 | Round | Masalah | Bukti |
 |---|---|---|
 | 33 | Belum ada filter; pratinjau, hasil akhir, dan cetak harus memakai hitungan yang sama | `tests/looks.test.mjs`, browser |
+| 34 | Tamu belum bisa memilih filter di layar foto dan review | `tests/looks.test.mjs`, `tests/draft.test.mjs`, browser |
 | 35 | Belum ada gaya siap pakai: strip, 4-cut Korea, koran, struk, polaroid, minimalis | `tests/styles.test.mjs`, browser |
 | 36 | Operator belum bisa memilih filter dan gaya per tema | `tests/gas.test.js`, browser |
-| 37 | Efek fish eye | `tests/looks.test.mjs` |
+| 37 | Efek fish eye | `tests/looks.test.mjs`, browser |
 | 38 | Percobaan Live Frame, tanpa mengubah aplikasi. MP4 H.264 3 detik: 185 KB (lebar 540) sampai 660 KB (lebar 720), tambahan proses sekitar 3 detik, 1,2 ms per gambar di laptop 12 inti. Belum terbukti: pemutaran di iPhone, tablet lambat, lama upload ke Drive | diukur di browser, kamera tiruan |
+| 39 | Tamu belum bisa menghias hasil foto dengan stiker dan coretan | `tests/decor.test.mjs`, browser |
 
 Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 
@@ -77,6 +79,8 @@ Dipilih saat pengerjaan round 21-30:
 - Logo tema lama tidak dihapus dari Drive karena masih dipakai sesi lama.
 - Filter dihitung per piksel, bukan `ctx.filter`, karena Safari tidak mendukungnya.
 - Hanya gaya yang dicentang tanpa frame: kiosk memakai gaya itu saja. Tanpa tema: tanpa filter dan gaya, seperti sebelumnya.
+- Filter dan hiasan hanya ada di hasil akhir; foto satuan yang diunduh tamu tetap asli.
+- Mengganti filter atau menghias mengulang hitung mundur review. Layar hias menutup sendiri setelah 60 detik tanpa sentuhan, lalu foto tersimpan seperti biasa.
 - Gaya memakai font bawaan perangkat dan bingkai yang digambar kode, jadi tidak ada aset berlisensi. Bentuk hurufnya bisa sedikit berbeda antar perangkat.
 - Pemeriksaan terakhir sebelum mencetak gagal karena internet putus: tetap dicetak.
 

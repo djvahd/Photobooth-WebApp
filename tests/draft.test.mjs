@@ -24,7 +24,7 @@ globalThis.indexedDB = {
 console.warn = () => {}
 const { saveDraft, clearDraft, readDraft } = await import('../kiosk/js/draft.js')
 const realNow = Date.now
-const session = photos => ({ sessionId: 's-1', downloadToken: 't', startedAt: 'x', template: { id: 'a' }, look: { filter: 'bw' }, photos, frameSrc: 'besar', final: 'besar' })
+const session = photos => ({ sessionId: 's-1', downloadToken: 't', startedAt: 'x', template: { id: 'a' }, look: { filter: 'bw' }, decor: [1], photos, frameSrc: 'besar', final: 'besar' })
 const mode = async (canResume = true) => { const d = await readDraft({ canResume }); return d && d.mode }
 
 check('tanpa cadangan', await mode() === null)
@@ -33,7 +33,7 @@ check('belum ada foto → tidak ada yang dipulihkan', await mode() === null)
 await saveDraft(session(['a', null]))
 check('baru sebagian foto → dilanjutkan', await mode() === 'resume')
 const d = await readDraft({ canResume: true })
-check('ID, token, filter, dan foto sama', d.session.sessionId === 's-1' && d.session.downloadToken === 't' && d.session.photos[0] === 'a' && d.session.look.filter === 'bw' && !d.session.frameSrc)
+check('ID, token, filter, dan foto sama', d.session.sessionId === 's-1' && d.session.downloadToken === 't' && d.session.photos[0] === 'a' && d.session.look.filter === 'bw' && d.session.decor.length === 1 && !d.session.frameSrc)
 Date.now = () => realNow() + 10 * 60000
 check('sebagian foto, tamu sudah pergi → dilewati', await mode() === null)
 Date.now = realNow
