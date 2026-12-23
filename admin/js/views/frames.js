@@ -30,15 +30,32 @@ export function mount(root) {
     grid
   )
 
+  let list = []
+  let activeTheme = null
+
   async function load() {
-    let list
     try {
-      list = await adminApi('listTemplates')
+      const [templates, themes] = await Promise.all([
+        adminApi('listTemplates'),
+        adminApi('listThemes').catch(() => null) // backend lama atau gagal dimuat: daftar frame tetap tampil
+      ])
+      list = templates
+      activeTheme = (themes && themes.items.find(t => t.id === themes.activeId)) || null
     } catch (err) {
       if (err.code !== 'unauthorized') grid.replaceChildren(errorState(err, load))
       return
     }
     grid.replaceChildren(...(list.length ? list.map(card) : [emptyState('Belum ada frame. Klik "Tambah frame" untuk mengupload PNG frame pertama.')]))
+  }
+
+  // akibatnya bagi kiosk kalau frame milik tema aktif dimatikan atau dihapus; '' = tidak ada
+  function themeEffect(t) {
+    if (!t.active || !activeTheme || !activeTheme.templateIds.includes(t.id)) return ''
+    const styles = activeTheme.options ? activeTheme.options.styles.length : 0
+    const others = list.some(x => x.active && x.id !== t.id && activeTheme.templateIds.includes(x.id))
+    return `Frame ini dipakai tema aktif "${activeTheme.name}". ` + (styles || others
+      ? 'Tamu tidak bisa memilihnya lagi.'
+      : 'Tema itu tidak punya frame lain, jadi kiosk akan memakai semua frame aktif, atau frame bawaan.')
   }
 
   function card(t) {
@@ -64,7 +81,7 @@ export function mount(root) {
           class: 'btn btn-sm btn-primary', type: 'button', icon: 'pencil-simple', text: 'Edit',
           onclick: async () => {
             try {
-              openEditor(t, await loadFrameSrc(t), load)
+              openEditor(t, await loadFrameSrc(t), load, themeEffect(t))
             } catch (err) {
               toast(err.message, 'bad')
             }
@@ -77,6 +94,8 @@ export function mount(root) {
   }
 
   async function toggle(t) {
+    const effect = themeEffect(t)
+    if (effect && !await confirmDialog(`${effect} Nonaktifkan "${t.name}"?`, { okText: 'Nonaktifkan', danger: true })) return
     try {
       await adminApi('saveTemplate', { id: t.id, name: t.name, config: t.config, sortOrder: t.sortOrder, active: !t.active })
       toast(t.active ? 'Frame dinonaktifkan' : 'Frame diaktifkan', 'ok')
@@ -87,7 +106,7 @@ export function mount(root) {
   }
 
   async function remove(t) {
-    if (!await confirmDialog(`Hapus frame "${t.name}"? Sesi lama yang memakai frame ini tidak terpengaruh.`, { okText: 'Hapus', danger: true })) return
+    if (!await confirmDialog(`${themeEffect(t)} Hapus frame "${t.name}"? Sesi lama yang memakai frame ini tidak terpengaruh.`, { okText: 'Hapus', danger: true })) return
     try {
       await adminApi('deleteTemplate', { templateId: t.id })
       toast('Frame dihapus', 'ok')
