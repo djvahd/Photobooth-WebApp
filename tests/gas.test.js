@@ -7,7 +7,12 @@ const results = []
 const check = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? '  → ' + extra : ''}`)
 const err = r => (r.ok ? 'ok' : r.error.code)
 const jpg = 'data:image/jpeg;base64,' + Buffer.from('fake-jpeg').toString('base64')
-const png = 'data:image/png;base64,' + Buffer.from('fake-png').toString('base64')
+// kerangka PNG: tanda tangan + potongan (panjang, jenis, isi, CRC)
+const chunk = (type, size) => Buffer.concat([Buffer.from([0, 0, 0, size]), Buffer.from(type), Buffer.alloc(size + 4)])
+const pngParts = [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', 13), chunk('IDAT', 200), chunk('IEND', 0)]
+const pngUrl = (...parts) => 'data:image/png;base64,' + Buffer.concat(parts).toString('base64')
+const png = pngUrl(...pngParts)
+const fakePng = 'data:image/png;base64,' + Buffer.from('fake-png').toString('base64')
 const tok = () => crypto.randomBytes(24).toString('base64url')
 
 /* ---------- 1. setup ---------- */
@@ -60,6 +65,8 @@ const oldFrameId = [...store.files.values()].find(f => f.name === tpl.data.id + 
 call('saveTemplate', { adminToken: A, id: tpl.data.id, name: 'Strip 3 v2', frameData: png, config: tpl.data.config })
 check('ganti frame → file lama dibuang', store.files.get(oldFrameId).trashed)
 check('kiosk tidak bisa simpan template', err(call('saveTemplate', { deviceToken: K, name: 'x', config: tpl.data.config })) === 'unauthorized')
+const frameErr = frameData => err(call('saveTemplate', { adminToken: A, name: 'Rusak', frameData, config: tpl.data.config }))
+check('PNG frame terpotong atau palsu ditolak', frameErr(pngUrl(Buffer.concat(pngParts).subarray(0, 120))) === 'invalid_input' && frameErr(pngUrl(...pngParts.slice(0, 3))) === 'invalid_input' && frameErr(fakePng) === 'invalid_input')
 const delTpl = call('deleteTemplate', { adminToken: A, templateId: tplOff.data.id })
 check('hapus template', delTpl.ok && call('listTemplates', { adminToken: A }).data.length === 1)
 
@@ -330,7 +337,7 @@ check('error tak terduga → "internal" tanpa detail', err(r4) === 'internal' &&
   check('nama wajib', err(admin('saveTheme', { colors })) === 'invalid_input')
   const logo = logoData => err(admin('saveTheme', { name: 'x', colors, logoData }))
   check('logo SVG ditolak', logo('data:image/svg+xml;base64,' + Buffer.from('<svg/>').toString('base64')) === 'invalid_input')
-  check('isi file tidak cocok dengan jenisnya → ditolak', logo(png) === 'invalid_input' && logo(image('image/webp', 0xff, 0xd8, 0xff)) === 'invalid_input')
+  check('isi file tidak cocok dengan jenisnya → ditolak', logo(fakePng) === 'invalid_input' && logo(image('image/webp', 0xff, 0xd8, 0xff)) === 'invalid_input')
   check('logo tanpa jenis ditolak', logo(realPng.split(',')[1]) === 'invalid_input')
   check('JPG dan WebP diterima', logo(image('image/jpeg', 0xff, 0xd8, 0xff)) === 'ok' && logo(image('image/webp', 0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50)) === 'ok')
   check('logo terlalu besar ditolak', logo('data:image/png;base64,' + Buffer.alloc(600 * 1024).toString('base64')) === 'too_large')
