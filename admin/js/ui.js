@@ -107,8 +107,10 @@ export function openModal({ title, body, actions = [], wide = false, onClose, is
     document.removeEventListener('keydown', onKey)
     dialog.remove()
     if (onClose) onClose()
+    if (dialog.onResumedClose) dialog.onResumedClose()
   }
-  dialog.addEventListener('close', () => { if (!suspended.includes(dialog)) finish() })
+  // event ini menyusul setelah close(), jadi bisa baru tiba saat editornya sudah dibuka lagi
+  dialog.addEventListener('close', () => { if (!dialog.open && !suspended.includes(dialog)) finish() })
   document.body.append(dialog)
   dialog.showModal()
   return { dialog, close, tryClose }
@@ -127,8 +129,8 @@ export function suspendModals() {
 // setelah login lagi; onDone dipanggil setiap kali editor yang dibuka lagi ditutup
 export function resumeModals(onDone) {
   for (const dialog of suspended.splice(0)) {
+    dialog.onResumedClose = onDone
     dialog.showModal()
-    dialog.addEventListener('close', onDone, { once: true })
   }
 }
 
