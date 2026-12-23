@@ -1,5 +1,5 @@
 // app.js — alur kiosk:
-//   (pairing) → Awal → Pilih frame → Kamera → Review/Ulangi → QR → Awal
+//   (pairing) → Awal → Studio (pilih layout + kamera) → Review/Ulangi → QR → Awal
 import { CONFIG } from './config.js'
 import { api } from '../../shared/api.js'
 import { getDevice, setDevice, clearDevice, kioskApi } from './device.js'
@@ -19,8 +19,9 @@ import qrcode from '../../shared/vendor/qrcode.mjs'
 const $ = id => document.getElementById(id)
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
-const SCREENS = ['pair', 'home', 'frames', 'camera', 'review', 'done']
+const SCREENS = ['pair', 'home', 'camera', 'review', 'done']
 const video = $('video')
+const stage = video.parentElement
 
 let currentScreen = null
 let screenTimers = []   // dibersihkan setiap pindah layar
@@ -34,13 +35,17 @@ let session = null
 ========================= */
 
 function show(name) {
-  screenTimers.forEach(t => clearTimeout(t))
-  screenTimers = []
+  clearTimers()
   flowId++
   if ($('discard-dialog').open) $('discard-dialog').close()
   SCREENS.forEach(s => { $('screen-' + s).hidden = s !== name })
   currentScreen = name
   document.body.dataset.screen = name
+}
+
+function clearTimers() {
+  screenTimers.forEach(t => clearTimeout(t))
+  screenTimers = []
 }
 
 function after(ms, fn) {
@@ -147,6 +152,9 @@ function showTheme() {
   document.title = name
   $('brand-logo').hidden = !logoSrc
   if (logoSrc) $('brand-logo-img').src = logoSrc
+  $('studio-name').textContent = name
+  $('studio-logo').hidden = !logoSrc
+  if (logoSrc) $('studio-logo').src = logoSrc
 }
 
 let themeRequest = 0
@@ -194,6 +202,7 @@ function goHome() {
   if (session) clearDraft() // tanpa sesi: cadangan yang gagal dipulihkan tidak ikut terhapus
   session = null
   if (revoked) return handleUnauthorized()
+  setFlash(false)
   showTheme()
   show('home')
 
@@ -205,109 +214,172 @@ function goHome() {
 
 $('start-btn').addEventListener('click', () => {
   enterFullscreen()
-  openFrames()
+  openStudio()
 })
 
 /* =========================
-   PILIH FRAME
+   STUDIO: PILIH LAYOUT
 ========================= */
 
-async function openFrames() {
-  show('frames')
+let layouts = []        // frame yang bisa dipilih tamu di sesi ini
+let layoutPicked = false // tamu sudah memilih sendiri → pemotretan boleh mulai otomatis
+
+async function openStudio() {
+  show('camera')
   const myFlow = flowId
-  const grid = $('frame-grid')
-  const err = $('frames-error')
-  err.hidden = true
-  grid.replaceChildren()
+  layouts = []
+  layoutPicked = false
+  session = null
+  $('layout-panel').hidden = true
+  $('guide').open = matchMedia('(min-width: 901px) and (orientation: landscape)').matches
+  setMode('loading')
 
   after(CONFIG.IDLE_TIMEOUT_SECONDS * 1000, goHome)
 
-  let list = templatesCache
-  if (!list) {
-    // belum siap: tunggu permintaan yang sudah berjalan (jangan buat yang baru) sambil memberi tahu tamu
-    $('frames-loading').hidden = false
-    try {
-      list = await (templatesLoading || warmTemplates())
-    } catch (error) {
-      $('frames-loading').hidden = true
-      if (myFlow !== flowId) return
-      if (error.code === 'unauthorized') return // sudah ditangani warmTemplates
-      err.textContent = error.message
-      err.hidden = false
-      return
-    }
-    $('frames-loading').hidden = true
+  let list
+  try {
+    // belum siap: tunggu permintaan yang sudah berjalan (jangan buat yang baru)
+    list = templatesCache || await (templatesLoading || warmTemplates())
+  } catch (error) {
+    if (myFlow !== flowId || error.code === 'unauthorized') return // unauthorized: sudah ditangani warmTemplates
+    return showStudioError(error.message, openStudio)
   }
   if (myFlow !== flowId) return
   list = themeTemplates(list, shownTheme.theme)
 
-  // hanya satu frame → langsung ke kamera
-  if (list.length === 1) return selectTemplate(list[0])
-
+  // layout pertama yang frame-nya bisa dimuat langsung terpilih, supaya tamu segera melihat kamera
   for (const template of list) {
+    try {
+      const frameSrc = await getFrameSrc(template)
+      if (myFlow !== flowId) return
+      session = newSession(template, frameSrc)
+      break
+    } catch (error) {
+      if (myFlow !== flowId) return
+      if (error.code === 'unauthorized') return handleUnauthorized()
+    }
+  }
+  if (!session) return showStudioError('Frame belum bisa dimuat. Periksa internet, lalu coba lagi.', openStudio)
+
+  layouts = list
+  renderLayouts()
+  openCamera(session.photos.map((_, i) => i))
+}
+
+function newSession(template, frameSrc) {
+  const now = new Date()
+  return {
+    // dibuat di awal supaya sesi yang dipulihkan setelah crash tidak tersimpan dua kali
+    sessionId: newSessionId(now),
+    downloadToken: randomToken(),
+    startedAt: now.toISOString(),
+    template,
+    theme: shownTheme.theme,
+    frameSrc,
+    photos: new Array(template.config.slots.length).fill(null),
+    final: null
+  }
+}
+
+function renderLayouts() {
+  $('layout-list').replaceChildren(...layouts.map(template => {
     const card = document.createElement('button')
     card.type = 'button'
-    card.className = 'frame-card'
+    card.className = 'layout-card'
+    card.dataset.id = template.id
 
-    const thumb = document.createElement('div')
-    thumb.className = 'frame-thumb'
+    const thumb = document.createElement('span')
+    thumb.className = 'layout-thumb'
     const img = document.createElement('img')
     img.alt = ''
     thumb.append(img)
 
     const name = document.createElement('span')
-    name.className = 'frame-name'
+    name.className = 'layout-name'
     name.textContent = template.name
 
     const count = document.createElement('span')
-    count.className = 'frame-count'
+    count.className = 'layout-count'
     count.textContent = `${template.config.slots.length} foto`
 
     card.append(thumb, name, count)
-    card.addEventListener('click', () => selectTemplate(template, card))
-    grid.append(card)
+    card.addEventListener('click', () => pickLayout(template))
 
     // pratinjau dengan kotak bernomor
     getFrameSrc(template)
       .then(src => composeImage(template, [], src, { width: 320, placeholders: true, type: 'image/png' }))
       .then(dataUrl => { img.src = dataUrl })
       .catch(() => { thumb.textContent = 'Pratinjau tidak tersedia' })
+    return card
+  }))
+  markLayout(session.template)
+}
+
+function markLayout(template, loading) {
+  for (const card of $('layout-list').children) {
+    const active = card.dataset.id === template.id
+    card.setAttribute('aria-pressed', active)
+    card.classList.toggle('is-loading', active && !!loading)
   }
 }
 
-async function selectTemplate(template, card) {
-  if (card) card.classList.add('is-loading')
+let pickRequest = 0 // naik setiap ketukan; hanya pilihan terakhir yang dipakai
+
+async function pickLayout(template) {
+  if (mode !== 'ready') return
   const myFlow = flowId
+  const mine = ++pickRequest
+  clearTimers() // jangan mulai memotret dengan layout lama selagi yang baru dimuat
+  after(CONFIG.IDLE_TIMEOUT_SECONDS * 1000, goHome)
+  $('shoot-btn').disabled = true
+  markLayout(template, true)
+
+  let frameSrc
+  let failed = null
   try {
-    const frameSrc = await getFrameSrc(template)
-    if (myFlow !== flowId) return // tamu sudah kembali ke awal saat frame dimuat
-    const now = new Date()
-    session = {
-      // dibuat di awal supaya sesi yang dipulihkan setelah crash tidak tersimpan dua kali
-      sessionId: newSessionId(now),
-      downloadToken: randomToken(),
-      startedAt: now.toISOString(),
-      template,
-      theme: shownTheme.theme,
-      frameSrc,
-      photos: new Array(template.config.slots.length).fill(null),
-      final: null
-    }
-    openCamera(session.photos.map((_, i) => i))
+    frameSrc = await getFrameSrc(template)
   } catch (error) {
-    if (card) card.classList.remove('is-loading')
-    if (myFlow !== flowId) return
-    if (error.code === 'unauthorized') return handleUnauthorized()
-    $('frames-error').textContent = 'Frame ini belum bisa dimuat (periksa internet). Pilih frame lain.'
-    $('frames-error').hidden = false
+    failed = error
   }
+  if (myFlow !== flowId || mine !== pickRequest) return
+  $('shoot-btn').disabled = false
+  if (failed) {
+    if (failed.code === 'unauthorized') return handleUnauthorized()
+    markLayout(session.template)
+    armStart()
+    $('camera-hint').textContent = 'Layout itu belum bisa dimuat (periksa internet). Pilih yang lain.'
+    return
+  }
+
+  layoutPicked = true
+  session = newSession(template, frameSrc)
+  pendingShots = session.photos.map((_, i) => i)
+  markLayout(template)
+  showShot(0)
+  armStart()
 }
 
 /* =========================
-   KAMERA
+   STUDIO: KAMERA
 ========================= */
 
 let pendingShots = [] // foto yang belum diambil di layar kamera ini
+let mode = 'loading'  // loading | ready | shooting | error
+
+function setMode(next) {
+  mode = next
+  const photos = session ? session.photos : []
+  $('screen-camera').dataset.mode = next
+  $('camera-loading').hidden = next !== 'loading'
+  $('camera-error').hidden = next !== 'error'
+  $('countdown').hidden = true
+  $('layout-panel').inert = next !== 'ready'
+  $('camera-actions').inert = next !== 'ready'
+  $('shoot-btn').disabled = next !== 'ready'
+  // sebagian foto sudah diambil: "Kembali" akan membuangnya, jadi tidak ditawarkan
+  $('camera-back').hidden = next === 'shooting' || next === 'error' || (photos.some(Boolean) && !photos.every(Boolean))
+  if (next !== 'ready') $('camera-hint').textContent = ''
+}
 
 // kotak foto di frame: menentukan bagian gambar kamera yang dilihat tamu dan yang dipotret
 function slotAspect(index) {
@@ -315,26 +387,27 @@ function slotAspect(index) {
   return slot.w / slot.h
 }
 
+function showShot(index) {
+  stage.style.setProperty('--shot', slotAspect(index))
+  $('shot-progress').textContent = session.photos[index]
+    ? `Ulangi foto ${index + 1}`
+    : `Foto ${index + 1} dari ${session.photos.length}`
+}
+
 async function openCamera(indices) {
   show('camera')
   pendingShots = indices
-  video.style.setProperty('--shot', slotAspect(indices[0]))
   const myFlow = flowId
-  const total = session.photos.length
 
-  $('camera-error').hidden = true
-  $('countdown').hidden = true
-  // selama kamera menyala hanya tampil "Menyalakan kamera…"; tombol Mulai baru muncul setelah siap
-  $('camera-actions').hidden = true
-  $('camera-loading').hidden = false
-  $('shot-progress').textContent = session.photos[indices[0]]
-    ? `Ulangi foto ${indices[0] + 1}`
-    : `Foto ${indices[0] + 1} dari ${total}`
+  // layout hanya bisa diganti sebelum ada foto
+  const canPick = layouts.length > 1 && !session.photos.some(Boolean)
+  $('layout-panel').hidden = !canPick
+  $('guide-layout').hidden = !canPick
+  setMode('loading')
+  showShot(indices[0])
 
   // kamera tidak kunjung siap (mis. izin tidak dijawab) → jangan macet di layar ini
-  after(CONFIG.IDLE_TIMEOUT_SECONDS * 1000, () => {
-    if (!$('camera-loading').hidden) leaveCamera()
-  })
+  after(CONFIG.IDLE_TIMEOUT_SECONDS * 1000, leaveCamera)
 
   try {
     await startCamera(video)
@@ -342,22 +415,75 @@ async function openCamera(indices) {
     if (myFlow === flowId) showCameraError(err, indices)
     return
   }
+  cameraReady(myFlow)
+}
+
+function cameraReady(myFlow) {
   if (myFlow !== flowId) {
     if (currentScreen !== 'camera') stopCamera(video) // layar sudah ditinggalkan: matikan kamera
     return
   }
-  $('camera-loading').hidden = true
-  $('camera-actions').hidden = false
-
-  let started = false
-  const begin = () => {
-    if (started) return
-    started = true
-    shoot(indices, myFlow)
-  }
-  $('shoot-btn').onclick = begin
-  countdownText($('auto-start'), CONFIG.AUTO_START_SECONDS, begin)
+  setMode('ready')
+  renderSwitchButton()
+  armStart()
 }
+
+// Mulai otomatis hanya kalau tidak ada lagi yang harus dipilih tamu;
+// kalau tidak, kiosk yang ditinggalkan akan memotret ruangan kosong.
+function armStart() {
+  clearTimers()
+  const hint = $('camera-hint')
+  if ($('layout-panel').hidden || layoutPicked) {
+    const left = document.createElement('b')
+    hint.replaceChildren('Otomatis mulai dalam ', left, ' detik')
+    countdownText(left, CONFIG.AUTO_START_SECONDS, begin)
+  } else {
+    hint.textContent = 'Pilih layout, lalu tekan tombol bulat'
+    after(CONFIG.IDLE_TIMEOUT_SECONDS * 1000, goHome)
+  }
+}
+
+function begin() {
+  if (mode === 'ready' && !$('shoot-btn').disabled) shoot(pendingShots, flowId)
+}
+
+$('shoot-btn').addEventListener('click', begin)
+$('camera-back').addEventListener('click', leaveCamera)
+
+let flashOn = false // layar menyala putih tepat sebelum memotret, sebagai lampu
+
+function setFlash(on) {
+  flashOn = on
+  $('flash-btn').setAttribute('aria-pressed', on)
+  $('flash-btn').textContent = on ? 'Kilat: nyala' : 'Kilat: mati'
+}
+
+$('flash-btn').addEventListener('click', () => setFlash(!flashOn))
+
+async function renderSwitchButton() {
+  const cameras = await listCameras().catch(() => [])
+  $('switch-btn').hidden = cameras.length < 2
+}
+
+// Hanya untuk sesi ini: pilihan operator di pengaturan kiosk tidak berubah.
+$('switch-btn').addEventListener('click', async () => {
+  if (mode !== 'ready' || $('shoot-btn').disabled) return
+  const myFlow = flowId
+  const before = currentDeviceId()
+  clearTimers()
+  after(CONFIG.IDLE_TIMEOUT_SECONDS * 1000, leaveCamera)
+  setMode('loading')
+  try {
+    const cameras = await listCameras()
+    if (myFlow !== flowId) return
+    const next = cameras[(cameras.findIndex(c => c.deviceId === before) + 1) % cameras.length]
+    await startCamera(video, next)
+  } catch (err) {
+    if (myFlow === flowId) openCamera(pendingShots) // kamera itu tidak bisa dipakai: kembali ke yang biasa
+    return
+  }
+  cameraReady(myFlow)
+})
 
 // ulangi foto: foto lain sudah ada, jadi kembali ke review; selain itu ke awal
 function leaveCamera() {
@@ -367,13 +493,15 @@ function leaveCamera() {
 
 function showCameraError(err, indices) {
   stopCamera(video)
-  $('camera-loading').hidden = true
-  $('camera-actions').hidden = true
-  $('countdown').hidden = true
-  $('camera-error-text').textContent = cameraErrorMessage(err)
-  $('camera-error').hidden = false
-  $('camera-retry').onclick = () => openCamera(indices)
-  $('camera-leave').textContent = session.photos.every(Boolean) ? 'Pakai foto sebelumnya' : 'Kembali ke awal'
+  showStudioError(cameraErrorMessage(err), () => openCamera(indices))
+}
+
+function showStudioError(text, retry) {
+  clearTimers()
+  setMode('error')
+  $('camera-error-text').textContent = text
+  $('camera-retry').onclick = retry
+  $('camera-leave').textContent = session && session.photos.every(Boolean) ? 'Pakai foto sebelumnya' : 'Kembali ke awal'
   $('camera-leave').onclick = leaveCamera
   after(CONFIG.IDLE_TIMEOUT_SECONDS * 1000, leaveCamera)
 }
@@ -386,7 +514,9 @@ onCameraLost(() => {
 // kamera dipasang lagi: coba otomatis, tanpa menunggu tombol "Coba lagi"
 onCamerasChanged(() => {
   checkCamera()
-  if (currentScreen === 'camera' && !$('camera-error').hidden) openCamera(pendingShots)
+  if (currentScreen !== 'camera' || !session) return
+  if (mode === 'error') openCamera(pendingShots)
+  else renderSwitchButton()
 })
 
 let cameraMissing = null // nama kamera pilihan operator yang tidak terpasang
@@ -400,23 +530,29 @@ async function checkCamera() {
 }
 
 async function shoot(indices, myFlow) {
-  $('camera-actions').hidden = true
-  const total = session.photos.length
+  clearTimers()
+  setMode('shooting')
 
   for (let n = 0; n < indices.length; n++) {
     const index = indices[n]
     pendingShots = indices.slice(n)
-    video.style.setProperty('--shot', slotAspect(index))
-    if (indices.length > 1 || total === 1) $('shot-progress').textContent = `Foto ${index + 1} dari ${total}`
+    showShot(index)
 
     await bigCountdown(CONFIG.COUNTDOWN_SECONDS, myFlow)
     if (myFlow !== flowId) return
 
     try {
+      if (flashOn) {
+        $('flash').classList.add('is-lit')
+        await wait(CONFIG.FLASH_MS)
+        if (myFlow !== flowId) return
+      }
       session.photos[index] = capturePhoto(video, CONFIG.PHOTO_MAX_SIZE, CONFIG.PHOTO_QUALITY, slotAspect(index))
     } catch (err) {
       // kamera terputus di tengah sesi: foto yang sudah diambil tetap disimpan
       return showCameraError(err, indices.slice(n))
+    } finally {
+      $('flash').classList.remove('is-lit')
     }
     pendingShots = indices.slice(n + 1) // foto ini sudah aman, jangan diulang kalau kamera lepas sekarang
     saveDraft(session)
@@ -518,8 +654,7 @@ async function composeFinal({ template, photos, frameSrc }) {
 }
 
 function startReviewTimer() {
-  screenTimers.forEach(t => clearTimeout(t))
-  screenTimers = []
+  clearTimers()
   countdownText($('review-timer'), CONFIG.REVIEW_TIMEOUT_SECONDS, () => finishSession(false))
 }
 
@@ -809,6 +944,7 @@ async function restoreSession() {
   }
 
   session = restored
+  layouts = []
   const missing = session.photos.map((photo, i) => (photo ? -1 : i)).filter(i => i >= 0)
   if (missing.length) openCamera(missing)
   else openReview()

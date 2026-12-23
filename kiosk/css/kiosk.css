@@ -200,21 +200,6 @@ body {
   justify-content: center;
 }
 
-.frame-grid:empty {
-  display: none; /* daftar kosong tidak boleh memakan ruang (spinner tetap di tengah) */
-}
-
-/* ===== indikator memuat ===== */
-.loading {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  font-size: 1.15rem;
-}
-
 .spinner {
   width: 56px;
   height: 56px;
@@ -228,89 +213,164 @@ body {
   to { transform: rotate(360deg); }
 }
 
-/* ===== pilih frame ===== */
-.frame-grid {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  justify-content: center;
-  gap: 20px;
-  padding: 8px;
+/* ===== studio: layout di kiri, kamera di tengah, panduan di kanan ===== */
+.studio {
+  background: var(--surface);
+  gap: clamp(8px, 1.6vh, 16px);
+  padding: clamp(12px, 2vw, 28px);
 }
 
-.frame-card {
+.studio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+}
+
+.studio-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: clamp(1.1rem, 2vw, 1.6rem);
+}
+
+.studio-brand img {
+  max-width: 120px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.studio-brand span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: clamp(12px, 1.6vw, 24px);
+}
+
+.studio-panel {
+  flex: none;
+  width: clamp(150px, 17vw, 240px);
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: var(--shadow-sm);
+  transition: opacity 0.25s ease;
+}
+
+.studio-panel h2,
+.guide summary {
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* saat memotret, perhatian tamu cukup ke kamera */
+.studio[data-mode="shooting"] .studio-panel,
+.studio[data-mode="shooting"] .studio-tools {
+  opacity: 0.35;
+}
+
+.layout-panel:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.layout-list,
+.filter-bar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.layout-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.layout-card {
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  width: clamp(180px, 22vw, 260px);
-  padding: 16px;
-  border: 2px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  font: inherit;
+  gap: 4px;
+  padding: 12px 8px;
+  border: 3px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   color: var(--ink);
+  font: inherit;
   cursor: pointer;
-  transition: box-shadow 0.25s ease, transform 0.25s ease, border-color 0.25s ease;
+  transition: border-color 0.2s ease, background 0.2s ease;
 }
 
-.frame-card:hover,
-.frame-card:focus-visible {
+.layout-card[aria-pressed="true"] {
   border-color: var(--accent);
-  box-shadow: var(--shadow);
-  transform: translateY(-2px);
-  outline: none;
+  background: var(--accent-tint);
+  color: var(--ink);
 }
 
-.frame-card.is-loading {
+.layout-card:focus-visible,
+.shutter:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}
+
+.layout-card.is-loading {
   opacity: 0.6;
-  pointer-events: none;
 }
 
-.frame-thumb {
-  width: 100%;
-  height: clamp(200px, 38vh, 340px);
+.layout-thumb {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  height: clamp(90px, 16vh, 150px);
+  font-size: 0.85rem;
 }
 
-.frame-thumb img {
+.layout-thumb img {
   max-width: 100%;
   max-height: 100%;
   box-shadow: var(--shadow-sm);
 }
 
-.frame-name {
-  font-family: var(--font-heading);
-  font-weight: 700;
-  font-size: 1.05rem;
+.layout-name {
+  max-width: 100%;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
-.frame-count {
-  font-size: 0.9rem;
-  color: var(--muted);
+.layout-count {
+  font-size: 0.85rem;
 }
 
-/* ===== kamera ===== */
-/* kamera memenuhi seluruh layar; judul dan tombol melayang di atas video */
-.camera {
-  position: relative;
-  padding: 0;
-  gap: 0;
+.studio-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.6vh, 16px);
 }
 
 .camera-stage {
   position: relative;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
-  background: #1a1a1a;
+  container-type: size; /* ukuran video dihitung dari kotak ini (cqw/cqh) */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -318,10 +378,19 @@ body {
 
 /* --shot = rasio kotak foto di frame, jadi yang terlihat di sini = yang masuk ke hasil foto */
 .camera-view {
-  width: min(100vw, calc(100dvh * var(--shot, 1.5)));
+  width: min(100cqw, calc(100cqh * var(--shot, 1.5)));
   aspect-ratio: var(--shot, 1.5);
   object-fit: cover;
+  border-radius: var(--radius);
+  background: #1a1a1a;
   /* sengaja TIDAK di-mirror: tampilan = hasil foto */
+}
+
+/* pratinjau filter: menumpuk persis di atas video, di bawah hitung mundur */
+canvas.camera-view {
+  position: absolute;
+  inset: 0;
+  margin: auto;
 }
 
 .countdown {
@@ -337,14 +406,14 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: min(48vh, 400px);
-  height: min(48vh, 400px);
+  width: min(48cqh, 48cqw, 400px);
+  aspect-ratio: 1;
   border-radius: 50%;
   background: rgba(var(--accent-rgb), 0.92);
   color: var(--accent-ink);
   font-family: var(--font-heading);
   font-weight: 800;
-  font-size: min(30vh, 250px);
+  font-size: min(30cqh, 30cqw, 250px);
   animation: tick 1s ease-out;
 }
 
@@ -355,8 +424,9 @@ body {
 }
 
 .flash {
-  position: absolute;
+  position: fixed;
   inset: 0;
+  z-index: 2;
   background: #fff;
   opacity: 0;
   pointer-events: none;
@@ -366,11 +436,17 @@ body {
   animation: flash 0.45s ease-out;
 }
 
+.flash.is-lit {
+  opacity: 1;
+  animation: none;
+}
+
 @keyframes flash {
   from { opacity: 1; }
   to { opacity: 0; }
 }
 
+.camera-loading,
 .camera-error {
   position: absolute;
   inset: 0;
@@ -380,85 +456,143 @@ body {
   justify-content: center;
   gap: 16px;
   padding: 24px;
-  background: var(--surface);
+  border-radius: var(--radius);
+  background: var(--surface-2);
   text-align: center;
-  font-size: 1.1rem;
+  font-size: 1.15rem;
 }
 
-.camera-actions,
+.camera-loading p,
+.camera-error p {
+  margin: 0;
+}
+
+.studio-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px 14px;
+  min-height: 1.6em; /* tinggi tetap: kamera tidak berubah ukuran saat pemotretan mulai */
+  font-size: clamp(1rem, 2.2vh, 1.3rem);
+  text-align: center;
+}
+
+.studio-tools {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  transition: opacity 0.25s ease;
+}
+
+.tool-group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.filter-bar {
+  flex: none;
+  display: flex;
+  gap: 10px;
+  max-width: 100%;
+  margin-inline: auto;
+  overflow-x: auto;
+}
+
+.studio-tools > :first-child {
+  justify-self: end;
+}
+
+.studio-tools > :last-child {
+  justify-self: start;
+}
+
+.studio-tools [aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--ink);
+}
+
+.shutter {
+  width: clamp(76px, 12vh, 120px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 5px solid var(--bg);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent), var(--shadow);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.shutter:active {
+  transform: scale(0.94);
+}
+
+.guide:not([open]) {
+  width: auto;
+  align-self: flex-start;
+}
+
+.guide summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.guide summary::-webkit-details-marker {
+  display: none;
+}
+
+.guide summary::after {
+  content: "+";
+}
+
+.guide[open] summary::after {
+  content: "–";
+}
+
+.guide ol {
+  counter-reset: langkah;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+}
+
+.guide li:not([hidden]) {
+  counter-increment: langkah;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  line-height: 1.35;
+}
+
+.guide li::before {
+  content: counter(langkah);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--ink);
+  font-weight: 700;
+}
+
 .review-actions {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-}
-
-/* "Foto x dari 3": teks kecil polos di kiri atas, di atas video */
-.camera .screen-head {
-  position: absolute;
-  z-index: 1; /* elemen berposisi yang muncul lebih akhir (video) akan menimpa tanpa ini */
-  top: clamp(16px, 3vh, 28px);
-  left: clamp(16px, 3vw, 32px);
-  display: block;
-  pointer-events: none;
-}
-
-/* label baru muncul setelah foto dimulai: sembunyikan selama tombol Mulai tampil (atau kamera error) */
-.camera:has(.camera-actions:not([hidden])) .screen-head,
-.camera:has(.camera-loading:not([hidden])) .screen-head,
-.camera:has(.camera-error:not([hidden])) .screen-head {
-  display: none;
-}
-
-/* kamera sedang menyala: spinner di tengah, di atas lapisan gelap yang sama dengan layar Mulai */
-.camera .camera-loading {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 24px;
-  background: rgba(10, 10, 10, 0.6);
-  color: #fff;
-  font-size: clamp(1.6rem, 3.6vh, 2.6rem);
-}
-
-.camera .camera-loading p {
-  margin: 0;
-}
-
-.camera .screen-title {
-  text-align: left;
-}
-
-.camera .screen-title h2 {
-  font-family: var(--font-body);
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: #fff;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
-}
-
-/* tombol mulai + hitung mundur otomatis di tengah, di atas lapisan gelap.
-   Lapisan ini ikut hilang saat .camera-actions disembunyikan (pemotretan mulai). */
-.camera .camera-actions {
-  position: absolute;
-  inset: 0;
-  justify-content: center;
-  gap: 24px;
-  background: rgba(10, 10, 10, 0.6);
-}
-
-.camera .camera-actions .btn-xl {
-  height: clamp(140px, 24vh, 280px);
-  padding: 0 clamp(4rem, 10vw, 10rem);
-  font-size: clamp(2.8rem, 7.5vh, 5.5rem);
-}
-
-.camera .camera-actions .muted {
-  color: #fff;
-  font-size: clamp(1.6rem, 3.6vh, 2.6rem);
 }
 
 /* ===== review ===== */
@@ -654,23 +788,6 @@ body {
     height: 45dvh;
   }
 
-  /* tombol di bawah pratinjau, bukan menutupi wajah tamu */
-  .camera .camera-actions {
-    justify-content: flex-end;
-    padding-bottom: 5dvh;
-    background: none;
-  }
-
-  .camera .camera-actions .btn-xl {
-    height: clamp(88px, 11dvh, 140px);
-    padding: 0 3rem;
-    font-size: clamp(1.6rem, 4dvh, 3rem);
-  }
-
-  .camera .camera-actions .muted {
-    font-size: clamp(1.1rem, 2.2dvh, 1.6rem);
-  }
-
   .review-photos {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   }
@@ -681,5 +798,109 @@ body {
     height: 64px;
     padding: 0 1.8rem;
     font-size: 1.25rem;
+  }
+}
+
+/* ===== studio di kiosk tegak dan HP: layout jadi baris geser, panduan di bawah ===== */
+@media (max-width: 900px), (orientation: portrait) {
+  .studio-body {
+    flex-direction: column;
+  }
+
+  .studio-panel,
+  .guide:not([open]) {
+    width: auto;
+    align-self: stretch;
+    padding: 10px 14px;
+  }
+
+  .layout-panel:not([hidden]) {
+    gap: 8px;
+  }
+
+  .layout-list {
+    flex-direction: row;
+  }
+
+  .layout-card {
+    width: clamp(96px, 20vw, 170px);
+    padding: 8px;
+  }
+
+  .layout-thumb {
+    height: clamp(64px, 11dvh, 170px);
+  }
+
+  .guide ol {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+  }
+}
+
+/* HP tegak: kamera didahulukan, daftar layout diringkas */
+@media (max-width: 600px) and (orientation: portrait) {
+  .layout-panel h2,
+  .layout-count {
+    display: none;
+  }
+
+  .layout-card {
+    width: 84px;
+    padding: 6px;
+  }
+
+  .layout-thumb {
+    height: 60px;
+  }
+
+  .layout-name {
+    font-size: 0.8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .guide:not([open]) {
+    padding-block: 0;
+  }
+
+  .studio-tools {
+    gap: 10px;
+  }
+
+  .studio-tools .btn {
+    padding: 0 0.9rem;
+    font-size: 0.9rem;
+  }
+}
+
+/* HP mendatar: ruang vertikal sempit, jadi panduan dan judul mengalah */
+@media (max-height: 520px) and (orientation: landscape) {
+  .studio {
+    padding: 8px 12px;
+  }
+
+  .studio-body {
+    flex-direction: row;
+  }
+
+  .layout-panel {
+    width: 130px;
+  }
+
+  .layout-list {
+    flex-direction: column;
+  }
+
+  .layout-card {
+    width: auto;
+  }
+
+  .guide {
+    display: none;
+  }
+
+  .shutter {
+    width: 60px;
   }
 }
