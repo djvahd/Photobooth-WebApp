@@ -12,10 +12,11 @@ import { el, fill, toast, badge, openModal, emptyState, errorState, confirmDialo
 const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 const LOGO_MAX_CHARS = 640 * 1024 // base64 dari ±480KB; batas backend 500KB
 const PRESETS = [
+  ['Merah muda lembut', '#ff78ae', '#ffffff'],
   ['Kuning cerah', '#f5b800', '#ffffff'],
   ['Biru kampus', '#1d4ed8', '#f5f8ff'],
   ['Malam emas', '#d4a72c', '#14161c'],
-  ['Merah muda', '#db2777', '#fff5f9'],
+  ['Merah muda tegas', '#db2777', '#fff5f9'],
   ['Hijau daun', '#15803d', '#f4faf2'],
   ['Ungu pesta', '#a78bfa', '#1e1033']
 ]

@@ -1,22 +1,22 @@
 /*
  * tokens.css — design token bersama (kiosk, admin, halaman download).
- * Gaya: putih bersih, garis tipis, tombol pil, kartu membulat, aksen kuning.
+ * Gaya: putih bersih, kartu membulat dengan bayangan halus, tombol pil, aksen merah muda.
  */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap');
 
 :root {
   --bg: #ffffff;
-  --surface: #f8f9fa;
-  --surface-2: #f1f3f5;
+  --surface: #fcf7fa;
+  --surface-2: #f6edf2;
   --ink: #1a1a1a;
-  --muted: #5f6368;
-  --line: #e2e8f0;
+  --muted: #66595f;
+  --line: #f0e2e9;
 
-  --accent: #f5b800;
-  --accent-rgb: 245, 184, 0;
-  --accent-hover: #e0a800;
-  --accent-ink: #1a1a1a;          /* teks di atas kuning harus gelap supaya terbaca */
-  --accent-tint: #fff7d6;
+  --accent: #ff78ae;
+  --accent-rgb: 255, 120, 174;
+  --accent-hover: #f5669f;
+  --accent-ink: #1a1a1a;          /* putih di atas merah muda ini kurang terbaca */
+  --accent-tint: #ffe8f1;
 
   /* status: tidak ikut berubah oleh tema acara (shared/theme.js) */
   --warn-fill: #f5b800;
@@ -28,15 +28,15 @@
   --danger: #d93025;
   --danger-tint: #fce8e6;
 
-  --eyebrow: var(--warning);
+  --eyebrow: #b3326c;
 
   --font-heading: "Montserrat", system-ui, sans-serif;
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --radius: 20px;
-  --radius-sm: 12px;
-  --shadow: 0 10px 28px -8px rgba(60, 64, 67, 0.28);
-  --shadow-sm: 0 1px 3px rgba(60, 64, 67, 0.15);
+  --radius: 24px;
+  --radius-sm: 14px;
+  --shadow: 0 14px 34px -12px rgba(70, 40, 55, 0.24);
+  --shadow-sm: 0 2px 10px -2px rgba(70, 40, 55, 0.12);
 }
 
 *,

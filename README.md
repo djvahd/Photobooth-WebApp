@@ -101,7 +101,7 @@ Kalau *Who has access* bukan **Anyone**, website akan mendapat error **403** saa
 
 ## Kiosk (`/kiosk/`)
 
-Alur tamu: **Mulai → pilih layout & foto di satu layar (hitung mundur, otomatis) → review & ulangi → QR** → kembali ke awal.
+Alur tamu: **Mulai → pilih frame → foto (hitung mundur, otomatis) → review & ulangi → QR** → kembali ke awal.
 
 - **Pairing (sekali per perangkat):** buka `/kiosk/` → masukkan nama perangkat + kode 6 digit.
   Sebelum halaman admin baru jadi, kode bisa dibuat dari editor Apps Script: buka **Setup.gs** →
