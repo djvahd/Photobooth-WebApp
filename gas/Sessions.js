@@ -185,15 +185,23 @@ function listSessions_(body) {
   const offset = int_(body.offset, 'offset', { min: 0, def: 0 })
   const query = typeof body.query === 'string' ? body.query.trim().toLowerCase() : ''
 
-  const jobsBySession = groupBy_(table_('PrintJobs').all(), 'sessionId')
+  const status = str_(body.status, 'status', { optional: true, max: 20 })
 
-  let rows = table_('Sessions').all()
+  // pilih halamannya dari beberapa kolom pertama, baru baca baris lengkapnya
+  const sessions = table_('Sessions')
+  let rows = sessions.columns('id', status ? 'status' : 'createdAt')
+  if (status) rows = rows.filter(r => r.status === status)
   if (query) rows = rows.filter(r => r.id.toLowerCase().indexOf(query) !== -1)
   rows.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
 
+  const page = rows.slice(offset, offset + limit)
+  const byRow = {}
+  sessions.rows(page.map(r => r._row)).forEach(r => { byRow[r._row] = r })
+  const jobsBySession = groupBy_(table_('PrintJobs').findAll('sessionId', page.map(r => r.id)), 'sessionId')
+
   return {
     total: rows.length,
-    items: rows.slice(offset, offset + limit).map(r => sessionSummary_(r, jobsBySession[r.id]))
+    items: page.map(r => sessionSummary_(byRow[r._row], jobsBySession[r.id]))
   }
 }
 
@@ -202,11 +210,25 @@ function getSession_(body) {
   const row = table_('Sessions').findBy('id', id)
   if (!row) throw new AppError('not_found', 'Sesi tidak ditemukan')
 
-  const jobs = table_('PrintJobs').all().filter(j => j.sessionId === id)
+  const jobs = table_('PrintJobs').findAll('sessionId', [id])
   return Object.assign(sessionSummary_(row, jobs), {
     photos: (row.photoFileIds || []).filter(Boolean).map(fileUrls_),
     printJobs: jobs.map(clean_)
   })
+}
+
+// Folder Drive berisi semua foto satu tanggal, untuk diunduh sekaligus dari Drive.
+// Hanya alamatnya: folder tetap privat, jadi hanya terbuka untuk akun Google yang punya akses.
+function getDayFolder_(body) {
+  const date = str_(body.date, 'Tanggal', { pattern: /^\d{4}-\d{2}-\d{2}$/ })
+  const folder = existingFolder_(DriveApp.getFolderById(requireProp_('SESSIONS_FOLDER_ID')), date)
+  const sessions = table_('Sessions').columns('id', 'status').filter(s => dayOf_(s.createdAt) === date)
+  return {
+    date,
+    url: folder ? folder.getUrl() : null,
+    total: sessions.length,
+    uploading: sessions.filter(s => s.status === SESSION_STATUS.UPLOADING).length
+  }
 }
 
 /* =========================
@@ -216,14 +238,18 @@ function getSession_(body) {
 function sessionSummary_(row, jobs) {
   const photoIds = (row.photoFileIds || []).filter(Boolean)
   const list = jobs || []
+  const missingPhotos = [] // nomor foto yang belum masuk, mulai dari 1
+  for (let i = 0; i < row.photoCount; i++) if (!(row.photoFileIds || [])[i]) missingPhotos.push(i + 1)
   return {
     id: row.id,
     createdAt: row.createdAt,
+    updatedAt: row.updatedAt, // selama masih mengupload: saat berkas terakhir masuk
     status: row.status,
     templateId: row.templateId,
     deviceId: row.deviceId,
     photoCount: row.photoCount,
     uploadedPhotos: photoIds.length,
+    missingPhotos,
     downloadToken: row.downloadToken,
     final: fileUrls_(row.finalFileId),
     thumb: fileUrls_(row.finalFileId || photoIds[0]),
@@ -251,10 +277,13 @@ function childFolder_(parent, name) {
   return it.hasNext() ? it.next() : parent.createFolder(name)
 }
 
+function dayOf_(iso) {
+  return Utilities.formatDate(new Date(iso), Session.getScriptTimeZone(), 'yyyy-MM-dd')
+}
+
 function sessionFolder_(sessionId, createdAt) {
   const root = DriveApp.getFolderById(requireProp_('SESSIONS_FOLDER_ID'))
-  const day = Utilities.formatDate(new Date(createdAt), Session.getScriptTimeZone(), 'yyyy-MM-dd')
-  return childFolder_(childFolder_(root, day), sessionId)
+  return childFolder_(childFolder_(root, dayOf_(createdAt)), sessionId)
 }
 
 function groupBy_(rows, key) {

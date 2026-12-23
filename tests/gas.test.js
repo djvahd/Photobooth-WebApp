@@ -141,6 +141,30 @@ check('getSettings', call('getSettings', { adminToken: A }).data.autoPrint === t
 const list = call('listSessions', { adminToken: A }).data
 check('listSessions: previews = 3 URL small untuk slideshow', list.items.find(s => s.id === S1).previews.length === 3 && list.items.find(s => s.id === S1).previews.every(u => /sz=w400$/.test(u)))
 check('listSessions + hitungan print', list.total === 4 && list.items.find(s => s.id === S1).prints.done === 1)
+{
+  const s = 'sesi-tertahan-1'
+  const token = 'tertahan'.repeat(4)
+  call('createSession', { deviceToken: K, sessionId: s, downloadToken: token, photoCount: 3 })
+  for (const index of [0, 2]) call('uploadFile', { deviceToken: K, sessionId: s, kind: 'photo', index, data: jpg })
+  const { items, total } = call('listSessions', { adminToken: A, status: 'uploading' }).data
+  const got = items.find(x => x.id === s)
+  check('sesi tertahan: hanya yang belum lengkap, dengan foto yang kurang', items.length === total && items.every(x => x.status === 'uploading') && got.missingPhotos.join() === '2' && got.final === null && got.updatedAt >= got.createdAt)
+  check('sesi lengkap tidak kekurangan foto', call('getSession', { adminToken: A, sessionId: S1 }).data.missingPhotos.length === 0)
+  call('uploadFile', { deviceToken: K, sessionId: s, kind: 'photo', index: 1, data: jpg })
+  call('uploadFile', { deviceToken: K, sessionId: s, kind: 'final', data: jpg, autoPrint: false })
+}
+{
+  const day = date => call('getDayFolder', { adminToken: A, date }).data
+  const all = call('listSessions', { adminToken: A, limit: 200 }).data.items
+  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10) // zona waktu script tiruan
+  const folder = [...store.folders.values()].find(f => f.name === today)
+  const folders = store.folders.size
+  const got = day(today)
+  check('folder per tanggal: alamat dan jumlah sesinya', got.url === folder.getUrl() && got.total === all.filter(s => new Date(Date.parse(s.createdAt) + 7 * 3600e3).toISOString().startsWith(today)).length && got.uploading === all.filter(s => s.status === 'uploading').length, JSON.stringify(got))
+  check('folder per tanggal: tanggal kosong tidak membuat folder', day('2001-01-01').url === null && day('2001-01-01').total === 0 && store.folders.size === folders)
+  check('folder per tanggal: hanya admin, tanggal diperiksa', err(call('getDayFolder', { deviceToken: K, date: today })) === 'unauthorized' && err(call('getDayFolder', { adminToken: A, date: '../x' })) === 'invalid_input')
+  check('folder per tanggal: folder tidak dibagikan', !folder.sharing)
+}
 check('listSessions filter query', call('listSessions', { adminToken: A, query: 'autoprint' }).data.total === 1)
 check('getSession detail', call('getSession', { adminToken: A, sessionId: S1 }).data.photos.length === 3)
 call('heartbeat', { deviceToken: K, info: { pendingUploads: 0 } })
@@ -213,6 +237,37 @@ check('sesi lama tanpa final → incomplete', legacySessions.some(s => s.status 
 const fullDetail = call('getSession', { adminToken: A2, sessionId: full.id }).data
 check('urutan foto lama dipertahankan', fullDetail.photos.map(p => store.files.get(p.id).name).join(',') === 'photo1.jpg,photo2.jpg,photo3.jpg')
 check('file lama tidak dihapus (disalin)', [...store.files.values()].filter(f => f.parent && store.folders.get(f.parent) && store.folders.get(f.parent).parent === legacy.id && !f.trashed).length === 5)
+
+{
+  const state = () => JSON.stringify([...store.files.values()].map(f => [f.id, f.name, f.parent, f.trashed, f.sharing])) + store.folders.size + JSON.stringify(ss.sheets.map(s => s.data))
+  const before = state()
+  const clean = gas.laporanMigrasi()
+  check('laporan migrasi: semua salinan sama', clean.done && clean.checked === 2 && clean.different.length === 0, JSON.stringify(clean))
+  check('laporan migrasi: tidak mengubah apa pun', state() === before)
+
+  const copy = store.files.get(fullDetail.photos[1].id)
+  copy.trashed = true
+  const small = store.files.get(fullDetail.photos[0].id)
+  const { bytes } = small
+  small.bytes = []
+  mk('#baru-belum-pindah', ['photo1.jpg'])
+  const bad = gas.laporanMigrasi().different
+  const text = JSON.stringify(bad)
+  check('laporan migrasi: menyebut yang hilang, beda ukuran, dan belum dipindahkan', bad.length === 2 && bad.some(l => l.before === 4 && l.after === 3)
+    && text.includes('tidak ada di salinan: photo1.jpg (1 byte), photo2.jpg (1 byte)') && text.includes('hanya ada di salinan: photo1.jpg (0 byte)') && text.includes('belum dipindahkan'), text)
+  copy.trashed = false
+  small.bytes = bytes
+
+  useFakeClock(true)
+  let part
+  let rounds = 0
+  let checked = 0
+  for (const f of store.folders.values()) { f.realGetFiles = f.getFiles; f.getFiles = function () { ctx.__clock.t += 150 * 1000; return this.realGetFiles() } }
+  do { part = gas.laporanMigrasi(); checked += part.checked; rounds++ } while (!part.done && rounds < 20)
+  for (const f of store.folders.values()) f.getFiles = f.realGetFiles
+  useFakeClock(false)
+  check('laporan migrasi: dilanjutkan setelah waktu habis', part.done && rounds > 1 && checked === 3, `${rounds} putaran, ${checked} folder`)
+}
 
 /* ---------- 12. error internal tidak membocorkan detail ---------- */
 const orig = ctx.DriveApp.getFolderById

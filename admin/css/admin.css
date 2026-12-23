@@ -374,6 +374,13 @@ body.printer-off .print-only { display: none !important; }
   border: 1px solid var(--line);
 }
 
+.day-folder,
+.day-folder > div {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
 .facts {
   display: grid;
   grid-template-columns: auto 1fr;

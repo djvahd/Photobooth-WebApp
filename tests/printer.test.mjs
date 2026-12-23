@@ -137,9 +137,12 @@ p.stopStation()
 /* job dibatalkan operator saat gambarnya masih dimuat */
 let prints = 0
 let imageLoaded = () => {}
+let imageFailed = () => {}
+let requests = 0 // berapa kali gambar diminta
 const node = tag => ({
+  set src(v) { requests++ },
   style: {}, setAttribute() {}, append() {}, remove() {},
-  addEventListener(type, fn) { if (tag === 'img' && type === 'load') imageLoaded = fn },
+  addEventListener(type, fn) { if (tag !== 'img') return; if (type === 'load') imageLoaded = fn; if (type === 'error') imageFailed = fn },
   contentDocument: tag === 'iframe' ? { createElement: node, head: { append() {} }, body: { append() {} } } : null,
   contentWindow: { focus() {}, print() { prints++ } }
 })
@@ -161,6 +164,24 @@ for (const [label, change, expected] of [
   await flush()
   down = false
   check(`gambar selesai dimuat, job ${label}`, prints === expected[0] && job.status === expected[1], `${prints}× ${job.status}`)
+  p.stopStation()
+}
+
+/* gambar gagal dimuat: Drive kadang belum siap tepat setelah upload, atau internet putus sesaat */
+const waitUntil = async fn => { for (let i = 0; i < 400 && !fn(); i++) await flush() }
+for (const [label, failures, expected] of [['sekali → dicoba lagi, lalu dicetak', 1, [1, 'done']], ['terus → ditandai gagal, tidak dicetak', 3, [0, 'failed']]]) {
+  prints = requests = 0
+  job = { id: 'j7', status: 'queued', copies: 1, final: { view: 'x' }, updatedAt: new Date().toISOString(), ageMs: 0 }
+  p = await openTab()
+  p.startStation()
+  await waitUntil(() => requests === 1)
+  for (let i = 1; i <= failures; i++) {
+    imageFailed()
+    if (i < 3) await waitUntil(() => requests === i + 1 || job.status === 'failed')
+  }
+  if (failures < 3) imageLoaded()
+  await waitUntil(() => job.status !== 'printing')
+  check(`gambar gagal dimuat ${label}`, prints === expected[0] && job.status === expected[1], `${prints}× ${job.status}, ${requests} permintaan`)
   p.stopStation()
 }
 

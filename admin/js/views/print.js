@@ -62,7 +62,7 @@ export function mount(root) {
     try {
       const [active, history] = await Promise.all([
         adminApi('listPrintJobs', { status: ['queued', 'printing', 'failed'], limit: 200 }),
-        adminApi('listPrintJobs', { status: ['done', 'cancelled'], limit: 500, newest: true })
+        adminApi('listPrintJobs', { status: ['done', 'cancelled'], limit: 30, newest: true })
       ])
       queueBox.replaceChildren(active.length ? table(active, true) : emptyState('Antrean kosong.'))
       const recent = history.slice(-30).reverse()

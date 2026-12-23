@@ -5,7 +5,7 @@ const check = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'
 let broken = () => false // (nama fungsi canvas, canvas) → true = gagal, mis. memori habis
 let calls = []
 function fakeCanvas() {
-  const canvas = { width: 0, height: 0, toDataURL: () => 'data:hasil' }
+  const canvas = { width: 0, height: 0, toDataURL: () => (broken('toDataURL', canvas) ? 'data:,' : 'data:hasil') } // browser memberi 'data:,' tanpa error
   const ctx = new Proxy({ canvas }, {
     get: (t, key) => key in t ? t[key] : (...args) => {
       if (broken(key, canvas)) throw new Error(`${String(key)} gagal`)
@@ -38,6 +38,9 @@ check('memori habis saat menghias → foto tetap jadi', noMemory.startsWith('dat
 const badSticker = await run({ decor }, key => key === 'rotate')
 check('stiker gagal digambar → foto bersih tanpa hiasan setengah jadi', badSticker === 'data:hasil Hiasan' && calls.includes('putImageData'), badSticker)
 check('hiasan gagal → keadaan canvas dipulihkan', calls.filter(c => c === 'save').length === calls.filter(c => c === 'restore').length)
+
+const blank = await run({}, key => key === 'toDataURL')
+check('kanvas gagal menjadi gambar → dilaporkan, bukan hasil kosong', blank.startsWith('GAGAL'), blank)
 
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))

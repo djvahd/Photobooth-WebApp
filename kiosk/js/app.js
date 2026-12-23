@@ -13,7 +13,7 @@ import {
 } from './camera.js'
 import { composeImage } from './compose.js'
 import { checkStorage, storageLow, markStorageLow } from './storage.js'
-import { exportOutbox } from './export.js'
+import { exportOutbox, exportSession } from './export.js'
 import { loadTemplates, fetchTemplates, themeTemplates, getFrameSrc, preloadFrames } from './templates.js'
 import { NO_FILTER, lookOptions } from './looks.js'
 import { renderFilterBar, startLivePreview } from './look-bar.js'
@@ -90,6 +90,7 @@ function showPair(message) {
   const err = $('pair-error')
   err.hidden = !message
   err.textContent = message || ''
+  $('pair-export-info').hidden = true
   $('pair-code').value = ''
   $('pair-code').focus()
 }
@@ -557,6 +558,7 @@ async function openReview() {
   })
 
   $('review-final').removeAttribute('src')
+  showSaveFailed(false)
   $('decor-btn').hidden = !(session.theme && session.theme.options && session.theme.options.stickers)
   renderReviewLooks(myFlow)
   renderFinal(myFlow)
@@ -599,28 +601,21 @@ async function renderFinal(myFlow) {
   $('review-final').classList.add('is-stale')
   reviewError('')
 
-  let result
-  try {
-    result = await composeFinal(session)
-  } catch (error) {
-    if (myFlow !== flowId || mine !== composing) return
-    // filter atau hiasan baru gagal: kembali ke hasil sebelumnya, asalkan fotonya masih sama
-    if (lastGood && lastGood.session === session && lastGood.photos.every((p, i) => p === session.photos[i])) {
-      session.look = lastGood.look
-      session.decor = lastGood.decor
-      saveDraft(session)
-      renderReviewLooks(myFlow)
-      showFinal(lastGood.final)
-      reviewError('Perubahan tadi gagal diproses, jadi hasil sebelumnya yang dipakai.')
-      return
-    }
-    reviewError('Foto gagal diproses. Ulangi salah satu foto, atau panggil petugas.')
-    after(CONFIG.REVIEW_TIMEOUT_SECONDS * 1000, goHome)
+  const result = await composeFinal(session)
+  if (myFlow !== flowId || mine !== composing) return
+  // filter atau hiasan baru gagal: kembali ke hasil sebelumnya, asalkan fotonya masih sama
+  if (result.notMerged && lastGood && lastGood.session === session && lastGood.photos.every((p, i) => p === session.photos[i])) {
+    session.look = lastGood.look
+    session.decor = lastGood.decor
+    saveDraft(session)
+    renderReviewLooks(myFlow)
+    showFinal(lastGood.final)
+    reviewError('Perubahan tadi gagal diproses, jadi hasil sebelumnya yang dipakai.')
     return
   }
-  if (myFlow !== flowId || mine !== composing) return
-  lastGood = { session, final: result.final, photos: session.photos.slice(), look: session.look, decor: structuredClone(session.decor) }
-  if (result.withoutFrame) reviewError('Frame gagal dimuat, jadi foto disimpan tanpa frame.')
+  if (!result.notMerged) lastGood = { session, final: result.final, photos: session.photos.slice(), look: session.look, decor: structuredClone(session.decor) }
+  if (result.notMerged) reviewError('Foto gagal digabung, jadi hasilnya hanya foto pertama. Semua fotomu tetap tersimpan satu per satu.')
+  else if (result.withoutFrame) reviewError('Frame gagal dimuat, jadi foto disimpan tanpa frame.')
   else if (result.missing) reviewError(`${result.missing} gagal dipasang, jadi foto disimpan tanpa ${result.missing.toLowerCase()}.`)
   showFinal(result.final)
 }
@@ -642,21 +637,27 @@ $('decor-btn').addEventListener('click', async () => {
   const myFlow = flowId
   clearTimers()
   $('screen-review').inert = true
+  let opened = false
   try {
-    const { final: base } = await composeFinal(Object.assign({}, session, { decor: [] }))
+    const { final: base, notMerged } = await composeFinal(Object.assign({}, session, { decor: [] }))
+    if (notMerged) throw new Error('Foto gagal digabung') // hiasan akan salah letak di atas foto mentah
     // disimpan tiap perubahan, supaya refresh di tengah menghias tidak menghilangkannya
     const save = items => {
       if (myFlow !== flowId) return
       session.decor = items
       saveDraft(session)
     }
+    opened = true
     await editDecor($('decor-dialog'), { base, items: session.decor || [], idleSeconds: CONFIG.REVIEW_TIMEOUT_SECONDS, onChange: save })
   } catch (err) {
     console.error('Layar hias gagal dibuka:', err)
   } finally {
     $('screen-review').inert = false
   }
-  if (myFlow === flowId) renderFinal(myFlow)
+  if (myFlow !== flowId) return
+  if (opened) return renderFinal(myFlow)
+  reviewError('Layar hias tidak bisa dibuka. Fotomu tetap aman.')
+  startReviewTimer()
 })
 
 async function composeFinal(s) {
@@ -674,7 +675,13 @@ async function composeFinal(s) {
     console.error('Frame gagal dipasang:', err)
     // lebih baik foto tanpa frame daripada tamu kehilangan fotonya
     // dan kalau itu pun gagal, fotonya saja
-    return { final: await compose(null, extras).catch(() => compose(null)), withoutFrame: true, missing }
+    try {
+      return { final: await compose(null, extras).catch(() => compose(null)), withoutFrame: true, missing }
+    } catch (error) {
+      // tidak bisa digabung sama sekali: foto pertama jadi hasil akhir, supaya semua foto tetap terkirim
+      console.error('Foto gagal digabung:', error)
+      return { final: photos[0], notMerged: true }
+    }
   }
 }
 
@@ -715,6 +722,8 @@ async function finishSession(saved) {
     renderStatus(getUploadState())
     sendHeartbeat()
     reviewError('Foto belum tersimpan karena penyimpanan perangkat bermasalah. Coba lagi, atau panggil petugas.')
+    if ($('review-export').hidden) $('review-export-info').hidden = true
+    showSaveFailed(true)
     startReviewTimer()
   } finally {
     finishing = false
@@ -724,6 +733,27 @@ async function finishSession(saved) {
     $('decor-btn').disabled = false
   }
 }
+
+function showSaveFailed(failed) {
+  $('review-export').hidden = !failed
+  $('review-again').hidden = !failed
+  $('review-auto').hidden = failed
+}
+
+// Sesi yang gagal disimpan: petugas menyalin fotonya ke file. Sesinya tetap di layar ini dan tetap
+// dicoba lagi, karena browser tidak memberi tahu apakah filenya benar-benar tertulis.
+$('review-export-btn').addEventListener('click', () => {
+  if (!session || !session.final) return
+  const info = $('review-export-info')
+  info.hidden = false
+  try {
+    downloadFile(exportSession(session), `foto-${session.sessionId}.zip`)
+    info.textContent = 'Foto disalin ke file ZIP di folder unduhan. Buka dan periksa dulu filenya sebelum menekan Batal. Selama belum tersimpan, tamu tidak mendapat QR, jadi kirim fotonya langsung.'
+  } catch (err) {
+    console.error('Foto gagal disalin:', err)
+    info.textContent = 'Foto gagal disalin. Coba lagi, atau foto layar ini.'
+  }
+})
 
 // pindahkan sesi ke antrean upload; cadangannya baru dihapus setelah itu berhasil
 async function queueSession(s, autoPrint) {
@@ -830,7 +860,7 @@ function renderStatus(state) {
   // kiosk belum terhubung: foto yang tertahan disebut di layar pairing
   const waiting = state.pending + state.failed
   $('pair-pending').hidden = !waiting
-  $('pair-pending').textContent = `${waiting} sesi foto belum terkirim. Fotonya aman di perangkat ini dan dikirim otomatis setelah kiosk terhubung lagi. Jangan hapus data browser.`
+  $('pair-pending-text').textContent = `${waiting} sesi foto belum terkirim. Fotonya aman di perangkat ini dan dikirim otomatis setelah kiosk terhubung lagi. Jangan hapus data browser.`
 
   if (state.unauthorized && getDevice()) handleUnauthorized()
 }
@@ -873,6 +903,34 @@ function renderPrintNote() {
 /* =========================
    PENGATURAN (tekan lama 5 detik pada judul halaman awal)
 ========================= */
+
+// Menyalin foto yang belum terkirim ke satu file ZIP. Antrean tidak diubah.
+async function copyWaitingPhotos(button, info) {
+  info.hidden = false
+  info.textContent = 'Menyiapkan file…'
+  button.disabled = true
+  try {
+    const { blob, sessions, unreadable } = await exportOutbox()
+    if (blob) downloadFile(blob, `foto-belum-terkirim-${newSessionId(new Date()).slice(0, 15)}.zip`)
+    info.textContent = (blob ? `${sessions} sesi disalin ke file ZIP di folder unduhan. Antrean tidak berubah. Hapus file itu dari perangkat ini setelah dipindahkan, karena berisi foto tamu.` : 'Tidak ada foto yang bisa disalin.') +
+      (unreadable ? ` ${unreadable} sesi tidak bisa dibaca.` : '')
+  } catch (err) {
+    console.error('Foto gagal disalin:', err)
+    info.textContent = 'Foto gagal disalin. Antrean tidak berubah, coba lagi.'
+  } finally {
+    button.disabled = false
+  }
+}
+
+function downloadFile(blob, name) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 10 * 60 * 1000) // unduhan besar butuh waktu
+}
+
+$('pair-export').addEventListener('click', () => copyWaitingPhotos($('pair-export'), $('pair-export-info')))
 
 function setupSettings() {
   const dialog = $('settings')
@@ -945,29 +1003,7 @@ function setupSettings() {
     $('set-choose-camera').hidden = false
   })
 
-  $('set-export').addEventListener('click', async () => {
-    const info = $('set-export-info')
-    info.hidden = false
-    info.textContent = 'Menyiapkan file…'
-    $('set-export').disabled = true
-    try {
-      const { blob, sessions, unreadable } = await exportOutbox()
-      if (blob) {
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(blob)
-        link.download = `foto-belum-terkirim-${newSessionId(new Date()).slice(0, 15)}.zip`
-        link.click()
-        setTimeout(() => URL.revokeObjectURL(link.href), 10 * 60 * 1000) // unduhan besar butuh waktu
-      }
-      info.textContent = (blob ? `${sessions} sesi disalin ke file ZIP di folder unduhan. Antrean tidak berubah. Hapus file itu dari perangkat ini setelah dipindahkan, karena berisi foto tamu.` : 'Tidak ada foto yang bisa disalin.') +
-        (unreadable ? ` ${unreadable} sesi tidak bisa dibaca.` : '')
-    } catch (err) {
-      console.error('Foto gagal disalin:', err)
-      info.textContent = 'Foto gagal disalin. Antrean tidak berubah, coba lagi.'
-    } finally {
-      $('set-export').disabled = false
-    }
-  })
+  $('set-export').addEventListener('click', () => copyWaitingPhotos($('set-export'), $('set-export-info')))
   $('set-close').addEventListener('click', () => dialog.close())
   $('set-retry').addEventListener('click', () => { retryFailed(); dialog.close() })
   $('set-fullscreen').addEventListener('click', () => { enterFullscreen(); dialog.close() })

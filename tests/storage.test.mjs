@@ -75,7 +75,7 @@ later()
 check('koneksi ditutup paksa browser → dibuka lagi', await checkStorage() === false && opened === 2)
 
 /* ---------- 2. salin foto ke ZIP ---------- */
-const { exportOutbox } = await import('../kiosk/js/export.js')
+const { exportOutbox, exportSession } = await import('../kiosk/js/export.js')
 // dibaca lewat direktori di akhir file, seperti program ZIP pada umumnya
 async function unzip(blob) {
   const b = Buffer.from(await blob.arrayBuffer())
@@ -112,6 +112,9 @@ const files = await unzip(out.blob)
 check('sesi gagal dan menunggu ikut tersalin', out.sessions === 2 && Object.keys(files).length === 6 && files['gagal-1/foto-2.jpg'] === 'gagal-1 dua' && files['tunggu-1/hasil.png'] === 'tunggu-1 akhir', Object.keys(files).join())
 check('sesi yang rusak dilaporkan, tidak menggagalkan yang lain', out.unreadable === 1)
 check('antrean tidak berubah', JSON.stringify([...stores.outbox]) === snapshot && writes === writesBefore)
+
+const single = await unzip(exportSession(session('belum-tersimpan')))
+check('sesi yang belum masuk antrean bisa disalin', Object.keys(single).length === 3 && single['belum-tersimpan/foto-1.jpg'] === 'belum-tersimpan satu' && single['belum-tersimpan/hasil.png'] === 'belum-tersimpan akhir')
 
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))

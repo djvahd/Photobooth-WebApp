@@ -92,11 +92,30 @@ Temuan keamanan yang masih terbuka tidak ditulis di sini karena repo ini publik.
 | 59 | Simpanan admin kedua menimpa frame atau tema tanpa peringatan | `tests/gas.test.js`, `tests/admin.test.mjs` |
 | 60 | Pemeriksaan bagian yang berubah: "Timpa" bisa memasang kotak foto ke PNG milik admin lain, koneksi IndexedDB yang ditutup browser tidak dibuka lagi, chip penyimpanan terlambat, layar QR sesi yang gagal menulis "sedang diunggah" | semua berkas tes, browser |
 
+## Round 61-70 (selesai 2026-12-23)
+
+| Round | Masalah | Bukti |
+|---|---|---|
+| 61 | Antrean cetak dan daftar sesi membaca 10.013 sel per panggilan pada 500 sesi. Sekarang antrean 2.421, antrean kosong 1.500, daftar sesi 1.975, detail sesi 1.021. Isi jawaban dibandingkan dengan isi tabel | `tests/load.test.js` |
+| 62 | Kiosk yang belum terhubung atau dicabut tidak punya jalan menyalin foto yang belum terkirim; sekarang ada tombolnya di layar pairing | browser |
+| 63 | Penyimpanan gagal saat tamu menekan Simpan: petugas bisa menyalin foto sesi itu ke file dari layar review, tanpa QR | `tests/storage.test.mjs`, browser |
+| 64 | Sesi yang tertahan tidak bisa dicari di admin; sekarang ada saringan "Belum lengkap" dengan nama kiosk, waktu berkas terakhir, dan foto yang kurang | `tests/gas.test.js`, `tests/admin.test.mjs` |
+| 65 | Mengambil semua foto satu acara: admin membuka folder Drive per tanggal, lalu mengunduhnya dari Drive. Folder tetap privat | `tests/gas.test.js`, browser |
+| 66 | Kanvas yang gagal memberi gambar kosong tanpa error, lalu server menolak sesinya selamanya. Sekarang dianggap gagal; kalau foto sama sekali tidak bisa digabung, foto pertama jadi hasil akhir dan semua foto tetap terkirim | `tests/compose.test.mjs`, browser |
+| 67 | Pencarian sesi yang dijawab terlambat menimpa hasil yang baru, dan sesi baru membuat kartu ganda di halaman berikutnya | `tests/admin.test.mjs` |
+| 68 | Isi salinan migrasi belum pernah dibandingkan; fungsi `laporanMigrasi` membuat daftarnya tanpa mengubah apa pun | `tests/gas.test.js` |
+| 69 | Gambar yang sekali gagal dimuat langsung menandai cetaknya gagal; sekarang diminta lagi sampai dua kali sebelum ada yang dicetak | `tests/printer.test.mjs`, browser |
+| 70 | Pemeriksaan bagian yang berubah: "Muat lebih banyak" membatalkan pencarian yang ditunggu, daftar sesi menunggu nama kiosk, saringan "Belum lengkap" tidak menyebut batas 200 sesi, layar hias terbuka di atas foto mentah, dan teks hitung mundur yang salah saat penyimpanan gagal | semua berkas tes, browser |
+
+Rencana semula round 66 (PIN pengaturan kiosk), 67 (admin menghapus sesi), dan 69 (hasil uji perangkat) diganti karena keputusan atau datanya belum ada.
+
 Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 
 ## Antrean berikutnya
 1. Uji perangkat asli dengan `docs/uji-perangkat.md`.
-2. Setelah backend dirilis: jalankan `laporanFileYatim` dan tentukan apa yang boleh dibuang.
+2. Jalankan `laporanFileYatim` dan tentukan apa yang boleh dibuang.
+3. Setelah backend dirilis: jalankan `laporanMigrasi`. Folder lama jangan dihapus sebelum semuanya sama.
+4. Menunggu keputusan pemilik: PIN pengaturan kiosk, dan admin menghapus sesi atas permintaan tamu.
 
 ## Keputusan
 Pemilik (2026-12-22):
@@ -116,7 +135,9 @@ Dipilih saat pengerjaan round 21-30:
 - Kiosk tidak memuat ulang dirinya saat ada versi baru; versi itu dipakai saat halaman dibuka lagi. Memuat ulang sendiri akan keluar dari layar penuh dan bisa mengganti versi di tengah acara.
 - Alamat `/` tidak terbuka saat offline, hanya `/kiosk/`.
 - Menimpa perubahan admin lain tetap boleh setelah peringatan. Admin versi lama tidak mengirim versinya, jadi tidak diperingatkan.
+- Semua foto satu acara diambil lewat folder Drive, bukan ZIP buatan sendiri: Drive sudah bisa mengunduh satu folder, sedangkan ZIP di browser terhalang izin gambar Drive dan ZIP di Apps Script terbentur batas waktu dan ukuran.
+- Setelah foto disalin ke file dari layar review, sesinya tetap di layar dan tetap dicoba simpan: browser tidak memberi tahu apakah filenya benar-benar tertulis.
 - Pemeriksaan terakhir sebelum mencetak gagal karena internet putus: tetap dicetak.
 
 ## Belum teruji
-Kamera dan printer asli, disk yang benar-benar penuh, mode offline di Safari/iPad, `laporanFileYatim` di Drive asli, fitur round 21-40 di Google Apps Script dan Drive asli (termasuk logo transparan), Safari/iPhone, layar sentuh asli, kamera yang dipasang miring (tidak ada rotasi), dua laptop sebagai stasiun cetak.
+Kamera dan printer asli, disk yang benar-benar penuh, mode offline di Safari/iPad, `laporanFileYatim`, `laporanMigrasi`, dan folder per tanggal di Drive asli, waktu nyata antrean cetak di Google Sheets asli, fitur round 21-40 di Google Apps Script dan Drive asli (termasuk logo transparan), Safari/iPhone, layar sentuh asli, kamera yang dipasang miring (tidak ada rotasi), dua laptop sebagai stasiun cetak.

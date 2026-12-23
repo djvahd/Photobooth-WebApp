@@ -17,6 +17,7 @@ const POLL_MS = 5000
 const HEARTBEAT_MS = 30000
 const RECOVER_MS = 30000
 const IMAGE_TIMEOUT_MS = 60000
+const IMAGE_RETRY_MS = [1000, 3000]        // jeda sebelum gambar yang gagal dimuat diminta lagi
 const STALE_JOB_MS = 5 * 60 * 1000          // "printing" selama ini = stasiunnya mati di tengah cetak
 const CURRENT_KEY = 'pb.admin.printCurrent' // per tab: job yang sedang dicetak tab ini
 const PRINTED_KEY = 'pb.admin.printDone'    // sudah dicetak, tapi laporannya belum sampai ke server
@@ -229,9 +230,24 @@ async function stillWanted(job) {
   }
 }
 
+// Gambar kadang gagal sekali (internet putus sesaat, atau Drive belum siap tepat setelah upload).
+// Aman diulang karena belum ada yang dicetak.
+async function loadImage(img, src, expired) {
+  for (let i = 0; ; i++) {
+    img.src = src
+    try {
+      return await waitForImage(img)
+    } catch (err) {
+      if (i >= IMAGE_RETRY_MS.length || expired()) throw err
+      await new Promise(resolve => setTimeout(resolve, IMAGE_RETRY_MS[i]))
+    }
+  }
+}
+
 function waitForImage(img) {
   return new Promise((resolve, reject) => {
-    if (img.complete) return img.naturalWidth ? resolve() : reject(new Error('Gambar rusak'))
+    // hanya melihat gambar yang sudah berhasil: tepat setelah src diisi ulang, "complete" masih milik percobaan lama
+    if (img.complete && img.naturalWidth) return resolve()
     img.addEventListener('load', () => resolve(), { once: true })
     img.addEventListener('error', () => reject(new Error('Gambar gagal dimuat')), { once: true })
   })
@@ -258,21 +274,23 @@ export function printImage(src, copies = 1, beforePrint = async () => {}) {
     const images = []
     for (let i = 0; i < copies; i++) {
       const img = doc.createElement('img')
-      img.src = src
       doc.body.append(img)
       images.push(img)
     }
 
     const cleanup = () => setTimeout(() => frame.remove(), 1000)
+    let expired = false
     const timer = setTimeout(() => {
+      expired = true
       cleanup()
       reject(new Error('Gambar tidak bisa dimuat (periksa internet)'))
     }, IMAGE_TIMEOUT_MS)
 
     // catatan: jangan pakai img.decode() — di iframe 0×0 yang tidak dirender,
     // Chrome tidak pernah menyelesaikan promise-nya walau gambar sudah termuat
-    Promise.all(images.map(waitForImage))
+    Promise.all(images.map(img => loadImage(img, src, () => expired)))
       .then(() => {
+        if (expired) throw new Error('Waktu habis') // sudah dilaporkan gagal, jangan dicetak belakangan
         clearTimeout(timer)
         return beforePrint()
       })

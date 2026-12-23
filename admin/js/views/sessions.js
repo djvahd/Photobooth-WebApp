@@ -1,12 +1,15 @@
 // views/sessions.js — daftar sesi foto, detail, QR/link download, dan cetak.
 import { adminApi } from '../auth.js'
 import { el, fill, toast, openModal, badge, fmtDate, timeAgo, emptyState, errorState } from '../ui.js'
+import { onStatus } from '../status.js'
 import { STATUS_LABEL as PRINT_STATUS } from './print.js'
 import qrcode from '../../../shared/vendor/qrcode.mjs'
 import { slideshow } from '../../../shared/slideshow.js'
 
 const PAGE_SIZE = 24
 const REFRESH_MS = 20000
+const STUCK_LIMIT = 200          // batas server
+const STUCK_MS = 10 * 60 * 1000  // tanpa berkas baru selama ini = tertahan, bukan sekadar sedang dikirim
 const DOWNLOAD_PAGE = new URL('../download/', location.href).href
 
 const STATUS_BADGE = {
@@ -15,7 +18,28 @@ const STATUS_BADGE = {
   incomplete: ['Tidak lengkap', 'bad']
 }
 
+// backend lama tidak mengirim updatedAt dan missingPhotos
+const lastFileAt = s => s.updatedAt || s.createdAt
+const isStuck = s => s.status === 'uploading' && Date.now() - new Date(lastFileAt(s)).getTime() > STUCK_MS
+const statusBadge = s => (isStuck(s) ? ['Tertahan', 'bad'] : STATUS_BADGE[s.status] || [s.status, 'neutral'])
+
+function missingText(s) {
+  const photos = s.photoCount - s.uploadedPhotos
+  return [
+    photos ? (s.missingPhotos ? `foto ${s.missingPhotos.join(', ')}` : `${photos} foto`) : '',
+    s.final ? '' : 'hasil akhir'
+  ].filter(Boolean).join(' dan ')
+}
+
+let deviceNames = {} // id → nama; kiosk yang aksesnya dicabut tetap dikenali
+
+async function loadDeviceNames() {
+  const devices = await adminApi('listDevices')
+  deviceNames = Object.fromEntries(devices.map(d => [d.id, d.name + (d.revoked ? ' (akses dicabut)' : '')]))
+}
+
 export function mount(root) {
+  let stuckOnly = false
   let query = ''
   let items = []
   let total = 0
@@ -26,10 +50,21 @@ export function mount(root) {
   const grid = el('div', { class: 'session-grid' })
   const more = el('button', { class: 'btn btn-outline', type: 'button', text: 'Muat lebih banyak', hidden: true })
 
+  const stuckBtn = el('button', {
+    class: 'btn btn-outline', type: 'button', 'aria-pressed': 'false', text: 'Belum lengkap',
+    onclick: () => {
+      stuckOnly = !stuckOnly
+      stuckBtn.setAttribute('aria-pressed', String(stuckOnly))
+      stuckBtn.className = `btn ${stuckOnly ? 'btn-primary' : 'btn-outline'}`
+      load(true)
+    }
+  })
+
   root.append(
     el('header', { class: 'view-head' },
       el('div', {}, el('h1', { text: 'Sesi foto' }), count),
-      el('div', { class: 'view-tools' }, search,
+      el('div', { class: 'view-tools' }, search, stuckBtn,
+        el('button', { class: 'btn btn-outline', type: 'button', text: 'Semua foto per tanggal', onclick: () => openDayFolder(items[0] && items[0].createdAt) }),
         el('button', { class: 'btn btn-outline', type: 'button', icon: 'arrow-clockwise', text: 'Muat ulang', onclick: () => load(true) }))
     ),
     grid,
@@ -45,23 +80,44 @@ export function mount(root) {
   })
   more.addEventListener('click', () => load(false))
 
+  let request = 0 // hanya jawaban permintaan terakhir yang dipakai; pencarian lama bisa dijawab belakangan
+  let loading = false
+  let partial = false // saringan hanya memeriksa sebagian sesi (batas server, atau backend lama)
+
   async function load(reset) {
+    if (!reset && loading) return // daftar baru sedang ditunggu; halaman berikutnya menyusul setelah itu
+    const mine = ++request
+    loading = true
+    // nama kiosk hanya pelengkap: menyusul belakangan, dan kalau gagal ID-nya yang tampil
+    if (reset) loadDeviceNames().then(() => { if (stuckOnly && !loading) render() }).catch(() => {})
     try {
-      const result = await adminApi('listSessions', { query, limit: PAGE_SIZE, offset: reset ? 0 : items.length })
-      items = reset ? result.items : items.concat(result.items)
+      const result = await adminApi('listSessions', stuckOnly
+        ? { query, status: 'uploading', limit: STUCK_LIMIT }
+        : { query, limit: PAGE_SIZE, offset: reset ? 0 : items.length })
+      if (mine !== request) return
+      // sesi baru menggeser urutan di server, jadi halaman berikutnya bisa berisi sesi yang sudah tampil
+      const shown = new Set(reset ? [] : items.map(s => s.id))
+      items = (reset ? [] : items).concat(result.items.filter(s => !shown.has(s.id)))
       total = result.total
+      partial = stuckOnly && result.total > result.items.length
+      if (stuckOnly) {
+        items = items.filter(s => s.status === 'uploading') // backend lama mengabaikan status
+        total = items.length
+      }
       render()
     } catch (err) {
-      if (err.code === 'unauthorized') return
+      if (err.code === 'unauthorized' || mine !== request) return
       grid.replaceChildren(errorState(err, () => load(true)))
+    } finally {
+      if (mine === request) loading = false
     }
   }
 
   function render() {
-    count.textContent = `${total} sesi`
+    count.textContent = `${total} sesi${partial ? ` · hanya ${STUCK_LIMIT} sesi terbaru yang diperiksa` : ''}`
     more.hidden = items.length >= total
     if (!items.length) {
-      grid.replaceChildren(emptyState(query ? 'Tidak ada sesi yang cocok.' : 'Belum ada sesi foto.'))
+      grid.replaceChildren(emptyState(query ? 'Tidak ada sesi yang cocok.' : stuckOnly ? (partial ? 'Tidak ada yang tertahan di antara sesi terbaru.' : 'Semua sesi sudah lengkap.') : 'Belum ada sesi foto.'))
       return
     }
     grid.replaceChildren(...items.map(card))
@@ -75,7 +131,7 @@ export function mount(root) {
   }
 
   function card(s) {
-    const [label, kind] = STATUS_BADGE[s.status] || [s.status, 'neutral']
+    const [label, kind] = statusBadge(s)
     return el('button', { class: 'session-card', type: 'button', onclick: () => openDetail(s.id) },
       el('div', { class: 'session-thumb' },
         thumbnail(s)
@@ -83,6 +139,9 @@ export function mount(root) {
       el('div', { class: 'session-meta' },
         el('strong', { class: 'mono', text: s.id }),
         el('span', { class: 'muted small', text: timeAgo(s.createdAt) }),
+        stuckOnly ? el('span', { class: 'small', text: `Dari ${deviceNames[s.deviceId] || s.deviceId}` }) : null,
+        stuckOnly ? el('span', { class: 'small', text: `Kurang ${missingText(s)}` }) : null,
+        stuckOnly && s.updatedAt ? el('span', { class: 'muted small', text: `Berkas terakhir masuk ${timeAgo(lastFileAt(s))}` }) : null,
         el('div', { class: 'badges' },
           badge(label, kind),
           s.legacy ? badge('Akun lama', 'neutral') : null,
@@ -98,10 +157,54 @@ export function mount(root) {
   load(true)
   // muat ulang berkala hanya saat melihat halaman pertama tanpa pencarian
   const timer = setInterval(() => {
-    if (!query && items.length <= PAGE_SIZE && !document.querySelector('dialog[open]')) load(true)
+    if (!loading && !query && !stuckOnly && items.length <= PAGE_SIZE && !document.querySelector('dialog[open]')) load(true)
   }, REFRESH_MS)
 
-  return { destroy: () => clearInterval(timer) }
+  const offStatus = onStatus(status => {
+    const n = status.sessions ? status.sessions.uploading : 0
+    stuckBtn.textContent = n ? `Belum lengkap (${n})` : 'Belum lengkap'
+  })
+
+  return { destroy: () => { clearInterval(timer); offStatus() } }
+}
+
+/* =========================
+   SEMUA FOTO SATU TANGGAL
+========================= */
+
+function openDayFolder(latest) {
+  const input = el('input', { class: 'input', type: 'date', 'aria-label': 'Tanggal acara' })
+  input.value = new Date(latest || Date.now()).toLocaleDateString('sv-SE') // yyyy-mm-dd menurut jam laptop
+  const result = el('div', { 'aria-live': 'polite' })
+  openModal({
+    title: 'Semua foto per tanggal',
+    body: el('div', { class: 'day-folder' },
+      el('p', { class: 'muted', text: 'Foto disimpan di Google Drive, satu folder per tanggal. Buka foldernya, klik nama folder di bagian atas, lalu pilih Download untuk mengambil semuanya.' }),
+      input, result,
+      el('p', { class: 'muted small', text: 'Folder ini privat: hanya terbuka di browser yang masuk dengan akun Google pemilik Drive. Acara yang melewati tengah malam terbagi di dua tanggal.' }))
+  })
+
+  let request = 0
+  async function check() {
+    const mine = ++request
+    if (!input.value) return result.replaceChildren()
+    result.replaceChildren(el('p', { class: 'muted', text: 'Memeriksa…' }))
+    try {
+      const day = await adminApi('getDayFolder', { date: input.value })
+      if (mine !== request) return
+      fill(result,
+        el('p', { text: day.total ? `${day.total} sesi pada tanggal ini.` : 'Tidak ada sesi pada tanggal ini.' }),
+        day.uploading ? el('p', { class: 'error-text', text: `${day.uploading} sesi belum lengkap. Tunggu sampai semua foto terkirim supaya tidak ada yang tertinggal.` }) : null,
+        day.url && day.total ? el('a', { class: 'btn btn-primary', href: day.url, target: '_blank', rel: 'noopener', icon: 'arrow-square-out', text: 'Buka folder di Drive' }) : null)
+    } catch (err) {
+      if (mine !== request || err.code === 'unauthorized') return
+      result.replaceChildren(err.code === 'unknown_action'
+        ? el('p', { class: 'error-text', text: 'Perlu backend versi baru. Untuk sekarang, buka folder Photobooth/Sessions di Google Drive.' })
+        : errorState(err, check))
+    }
+  }
+  input.addEventListener('change', check)
+  check()
 }
 
 /* =========================
@@ -169,10 +272,13 @@ async function openDetail(sessionId) {
       el('aside', { class: 'detail-side' },
         el('dl', { class: 'facts' },
           el('dt', { text: 'Waktu' }), el('dd', { text: fmtDate(s.createdAt) }),
-          el('dt', { text: 'Status' }), el('dd', { text: (STATUS_BADGE[s.status] || [s.status])[0] }),
+          el('dt', { text: 'Status' }), el('dd', { text: statusBadge(s)[0] }),
           el('dt', { text: 'Foto' }), el('dd', { text: `${s.uploadedPhotos}/${s.photoCount}` }),
-          el('dt', { text: 'Perangkat' }), el('dd', { class: 'mono', text: s.deviceId || '–' })
+          s.status === 'uploading' ? [el('dt', { text: 'Kurang' }), el('dd', { text: missingText(s) })] : null,
+          s.status === 'uploading' && s.updatedAt ? [el('dt', { text: 'Berkas terakhir masuk' }), el('dd', { text: fmtDate(lastFileAt(s)) })] : null,
+          el('dt', { text: 'Perangkat' }), el('dd', deviceNames[s.deviceId] ? { text: deviceNames[s.deviceId] } : { class: 'mono', text: s.deviceId || '–' })
         ),
+        isStuck(s) ? el('p', { class: 'muted small', text: 'Foto yang kurang mungkin masih ada di kiosk itu. Periksa antreannya di menu Perangkat.' }) : null,
         el('div', { class: 'detail-print print-only' }, copies, printBtn),
         el('h3', { text: 'Link download tamu' }),
         qrBox,

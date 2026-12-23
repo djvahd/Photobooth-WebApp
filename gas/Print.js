@@ -66,17 +66,26 @@ function listPrintJobs_(body) {
 
   // job dibaca SEBELUM sesi: job dibuat bersamaan dengan foto final, jadi urutan
   // sebaliknya bisa menampilkan job baru tanpa fotonya
-  let jobs = table_('PrintJobs').all()
-  const finalBySession = {}
-  table_('Sessions').all().forEach(s => { finalBySession[s.id] = s.finalFileId })
-
-  if (statuses) jobs = jobs.filter(j => statuses.indexOf(j.status) !== -1)
+  // stasiun cetak memanggil ini tiap 5 detik: pilih job dari kolom status dan waktu dulu,
+  // baru baca baris job dan sesi yang benar-benar dikirim
+  const wanted = j => !statuses || statuses.indexOf(j.status) !== -1
+  const table = table_('PrintJobs')
+  let jobs = table.columns('status', 'createdAt').filter(wanted)
   // antrian: yang paling lama dicetak duluan
   jobs.sort((a, b) => (a.createdAt > b.createdAt ? 1 : -1))
   // riwayat: ambil yang terbaru, urutan tetap lama → baru
   if (body.newest) jobs = jobs.slice(-limit)
 
-  return jobs.slice(0, limit).map(j => Object.assign(clean_(j), {
+  const order = jobs.slice(0, limit).map(j => j._row)
+  const byRow = {}
+  // statusnya bisa berubah di antara dua pembacaan
+  table.rows(order).filter(wanted).forEach(j => { byRow[j._row] = j })
+  jobs = order.map(row => byRow[row]).filter(Boolean)
+
+  const finalBySession = {}
+  table_('Sessions').findAll('id', jobs.map(j => j.sessionId)).forEach(s => { finalBySession[s.id] = s.finalFileId })
+
+  return jobs.map(j => Object.assign(clean_(j), {
     final: fileUrls_(finalBySession[j.sessionId]),
     ageMs: Date.now() - new Date(j.updatedAt).getTime() // dihitung di sini: jam laptop bisa meleset
   }))

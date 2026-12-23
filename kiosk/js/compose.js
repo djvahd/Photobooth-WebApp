@@ -12,6 +12,14 @@ function loadImage(src) {
   })
 }
 
+// Kanvas yang gagal (mis. memori habis) memberi "data:," tanpa error. Isi seperti itu ditolak server
+// selamanya, jadi harus dianggap gagal di sini, selagi fotonya masih bisa diulang.
+export function canvasToUrl(canvas, type, quality) {
+  const url = canvas.toDataURL(type, quality)
+  if (url === 'data:,') throw new Error('Kanvas tidak menghasilkan gambar')
+  return url
+}
+
 // isi kotak tanpa gepeng (potong bagian tengah)
 function drawCover(ctx, img, x, y, w, h) {
   const ir = img.width / img.height
@@ -124,5 +132,5 @@ export async function composeImage(template, photos, frameSrc, opts = {}) {
     }
   }
 
-  return canvas.toDataURL(opts.type || 'image/jpeg', opts.quality || 0.92)
+  return canvasToUrl(canvas, opts.type || 'image/jpeg', opts.quality || 0.92)
 }

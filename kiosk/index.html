@@ -21,7 +21,11 @@
         <span class="eyebrow">Pengaturan awal</span>
         <h1>Hubungkan kiosk</h1>
         <p class="muted">Di halaman admin buka <b>Perangkat → Tambah kiosk</b>, lalu masukkan kode 6 digit yang muncul.</p>
-        <p id="pair-pending" class="pair-pending" role="status" hidden></p>
+        <div id="pair-pending" class="pair-pending" hidden>
+          <p id="pair-pending-text" role="status"></p>
+          <button id="pair-export" class="btn btn-outline" type="button">Salin foto ke file</button>
+          <p id="pair-export-info" class="small" role="status" hidden></p>
+        </div>
 
         <div class="field">
           <label for="pair-name">Nama perangkat</label>
@@ -128,6 +132,10 @@
 
       <div id="review-filter-bar" class="filter-bar" hidden></div>
       <p id="review-error" class="error-text center" role="alert" hidden></p>
+      <div id="review-export" class="review-export" hidden>
+        <button id="review-export-btn" class="btn btn-outline" type="button">Salin foto ke file (petugas)</button>
+        <p id="review-export-info" class="muted small center" role="status" hidden></p>
+      </div>
       <div class="review-actions">
         <div class="review-buttons">
           <button id="discard-btn" class="btn btn-outline btn-xl" type="button"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#x"/></svg>Batal</button>
@@ -135,7 +143,7 @@
         </div>
         <p class="muted center">
           <span id="review-print-note">Tekan <b>Simpan</b> kalau fotomu mau dicetak.</span>
-          Dalam <b id="review-timer">60</b> detik foto tersimpan sendiri<span id="review-print-warn">, tanpa dicetak</span>.
+          Dalam <b id="review-timer">60</b> detik <span id="review-auto">foto tersimpan sendiri<span id="review-print-warn">, tanpa dicetak</span></span><span id="review-again" hidden>foto dicoba simpan lagi</span>.
         </p>
       </div>
     </section>

@@ -6,6 +6,8 @@
  * secara otomatis; konversi tipe dilakukan di sini (lihat COLUMN_TYPES).
  */
 
+const MAX_ROW_GAP = 100
+
 let spreadsheetCache_ = null
 
 function spreadsheet_() {
@@ -54,7 +56,28 @@ function table_(name) {
     return headers.map(h => encodeValue_(h, obj[h]))
   }
 
+  // Baris tertentu saja. Baris yang berdekatan diambil sekali jalan: satu perjalanan ke Sheets
+  // jauh lebih mahal daripada beberapa baris tambahan.
+  function rows(rowNumbers) {
+    const runs = []
+    rowNumbers.slice().sort((a, b) => a - b).forEach(n => {
+      const run = runs[runs.length - 1]
+      if (run && n - run.to <= MAX_ROW_GAP) run.to = n
+      else runs.push({ from: n, to: n })
+    })
+    const wanted = new Set(rowNumbers)
+    const out = []
+    runs.forEach(({ from, to }) => {
+      sheet.getRange(from, 1, to - from + 1, headers.length).getValues().forEach((values, i) => {
+        if (wanted.has(from + i)) out.push(decode(values, from + i))
+      })
+    })
+    return out
+  }
+
   return {
+    rows,
+
     all() {
       const last = sheet.getLastRow()
       if (last < 2) return []
@@ -67,6 +90,27 @@ function table_(name) {
       const last = sheet.getLastRow()
       if (last < 2) return []
       return sheet.getRange(2, headers.indexOf(name) + 1, last - 1, 1).getValues().map(v => decodeValue_(name, v[0]))
+    },
+
+    // beberapa kolom bersebelahan (from..to) untuk semua baris, dalam satu pembacaan
+    columns(from, to) {
+      const last = sheet.getLastRow()
+      if (last < 2) return []
+      const start = headers.indexOf(from)
+      const names = headers.slice(start, headers.indexOf(to) + 1)
+      return sheet.getRange(2, start + 1, last - 1, names.length).getValues().map((values, i) => {
+        const obj = { _row: i + 2 }
+        names.forEach((h, j) => { obj[h] = decodeValue_(h, values[j]) })
+        return obj
+      })
+    },
+
+    // semua baris yang kolomnya berisi salah satu nilai itu, urut seperti di sheet
+    findAll(column, values) {
+      if (!values.length) return []
+      const wanted = new Set(values)
+      const found = this.columns(column, column).filter(r => wanted.has(r[column])).map(r => r._row)
+      return rows(found)
     },
 
     // baca satu kolom dulu, baru satu baris yang cocok (jauh lebih ringan daripada all())

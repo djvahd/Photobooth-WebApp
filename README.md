@@ -62,6 +62,8 @@ Butuh **Node.js** (sudah terpasang kalau `node -v` di terminal menampilkan versi
 3. Kalau log menulis *"Belum selesai"*, klik **Run** lagi sampai muncul *"Selesai"*.
    File disalin (bukan dipindah), jadi data di akun lama tetap utuh.
 
+Setelah selesai, jalankan **laporanMigrasi** di file yang sama untuk membandingkan isi tiap folder lama dengan salinannya. Hanya laporan, tidak ada yang diubah.
+
 ### Mencari file yang tidak terpakai di Drive
 
 Di editor Apps Script: buka **Orphans.gs** → pilih fungsi **laporanFileYatim** → ▶ **Run** → lihat Execution log.
