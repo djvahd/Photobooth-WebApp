@@ -73,5 +73,6 @@ export const outbox = {
 
 export const kv = {
   get: key => run('kv', 'readonly', s => s.get(key)),
-  set: (key, value) => run('kv', 'readwrite', s => s.put(value, key))
+  set: (key, value) => run('kv', 'readwrite', s => s.put(value, key)),
+  remove: key => run('kv', 'readwrite', s => s.delete(key))
 }

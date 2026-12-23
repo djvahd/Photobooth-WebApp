@@ -4,6 +4,7 @@ import { CONFIG } from './config.js'
 import { api } from '../../shared/api.js'
 import { getDevice, setDevice, clearDevice, kioskApi } from './device.js'
 import { outbox } from './db.js'
+import { saveDraft, clearDraft, readDraft } from './draft.js'
 import { kick, onUploadState, getUploadState, refreshCounts, retryFailed } from './uploader.js'
 import { startCamera, stopCamera, capturePhoto, cameraErrorMessage } from './camera.js'
 import { composeImage } from './compose.js'
@@ -148,6 +149,7 @@ function warmTemplates() {
 function goHome() {
   if (!getDevice()) return showPair()
   stopCamera(video)
+  if (session) clearDraft() // tanpa sesi: cadangan yang gagal dipulihkan tidak ikut terhapus
   session = null
   if (revoked) return handleUnauthorized()
   show('home')
@@ -233,7 +235,12 @@ async function selectTemplate(template, card) {
   try {
     const frameSrc = await getFrameSrc(template)
     if (myFlow !== flowId) return // tamu sudah kembali ke awal saat frame dimuat
+    const now = new Date()
     session = {
+      // dibuat di awal supaya sesi yang dipulihkan setelah crash tidak tersimpan dua kali
+      sessionId: newSessionId(now),
+      downloadToken: randomToken(),
+      startedAt: now.toISOString(),
       template,
       frameSrc,
       photos: new Array(template.config.slots.length).fill(null),
@@ -331,6 +338,7 @@ async function shoot(indices, myFlow) {
       // kamera terputus di tengah sesi: foto yang sudah diambil tetap disimpan
       return showCameraError(err, indices.slice(n))
     }
+    saveDraft(session)
     flash()
     await wait(CONFIG.BETWEEN_SHOTS_MS)
     if (myFlow !== flowId) return
@@ -397,31 +405,34 @@ async function openReview() {
   $('review-final').removeAttribute('src')
   reviewError('')
 
-  const { template, photos, frameSrc } = session
-  const compose = src => composeImage(template, photos, src, { quality: CONFIG.FINAL_QUALITY })
-  let final
+  let result
   try {
-    final = await compose(frameSrc)
-  } catch (err) {
-    console.error('Frame gagal dipasang:', err)
-    // lebih baik foto tanpa frame daripada tamu kehilangan fotonya
-    try {
-      final = await compose(null)
-      if (myFlow === flowId) reviewError('Frame gagal dimuat, jadi foto disimpan tanpa frame.')
-    } catch (error) {
-      if (myFlow !== flowId) return
-      reviewError('Foto gagal diproses. Ulangi salah satu foto, atau panggil petugas.')
-      after(CONFIG.REVIEW_TIMEOUT_SECONDS * 1000, goHome)
-      return
-    }
+    result = await composeFinal(session)
+  } catch (error) {
+    if (myFlow !== flowId) return
+    reviewError('Foto gagal diproses. Ulangi salah satu foto, atau panggil petugas.')
+    after(CONFIG.REVIEW_TIMEOUT_SECONDS * 1000, goHome)
+    return
   }
   if (myFlow !== flowId) return
-  session.final = final
+  session.final = result.final
+  if (result.withoutFrame) reviewError('Frame gagal dimuat, jadi foto disimpan tanpa frame.')
 
   $('review-final').src = session.final
   confirmBtn.disabled = false
   confirmBtn.onclick = () => finishSession(true)
   startReviewTimer()
+}
+
+async function composeFinal({ template, photos, frameSrc }) {
+  const compose = src => composeImage(template, photos, src, { quality: CONFIG.FINAL_QUALITY })
+  try {
+    return { final: await compose(frameSrc), withoutFrame: false }
+  } catch (err) {
+    console.error('Frame gagal dipasang:', err)
+    // lebih baik foto tanpa frame daripada tamu kehilangan fotonya
+    return { final: await compose(null), withoutFrame: true }
+  }
 }
 
 function startReviewTimer() {
@@ -449,27 +460,9 @@ async function finishSession(saved) {
   $('discard-btn').disabled = true
 
   try {
-    const now = new Date()
-    const item = {
-      sessionId: newSessionId(now),
-      downloadToken: randomToken(),
-      templateId: session.template.builtin ? '' : session.template.id,
-      createdAt: now.toISOString(),
-      photos: session.photos,
-      final: session.final,
-      autoPrint: saved,
-      created: false,
-      uploaded: session.photos.map(() => false),
-      finalUploaded: false,
-      failed: false,
-      lastError: null
-    }
-    await outbox.put(item)
-    refreshCounts().catch(() => {})
-    kick(0)
-
+    await queueSession(session, saved)
     stopCamera(video)
-    showDone(CONFIG.DOWNLOAD_PAGE + '#t=' + item.downloadToken)
+    showDone(CONFIG.DOWNLOAD_PAGE + '#t=' + session.downloadToken)
   } catch (err) {
     // penyimpanan perangkat penuh/bermasalah: jangan tampilkan QR untuk foto yang belum tersimpan
     console.error('Sesi gagal disimpan:', err)
@@ -480,6 +473,27 @@ async function finishSession(saved) {
     $('confirm-btn').disabled = false
     $('discard-btn').disabled = false
   }
+}
+
+// pindahkan sesi ke antrean upload; cadangannya baru dihapus setelah itu berhasil
+async function queueSession(s, autoPrint) {
+  await outbox.put({
+    sessionId: s.sessionId,
+    downloadToken: s.downloadToken,
+    templateId: s.template.builtin ? '' : s.template.id,
+    createdAt: s.startedAt,
+    photos: s.photos,
+    final: s.final,
+    autoPrint,
+    created: false,
+    uploaded: s.photos.map(() => false),
+    finalUploaded: false,
+    failed: false,
+    lastError: null
+  })
+  clearDraft()
+  refreshCounts().catch(() => {})
+  kick(0)
 }
 
 // Batal: sesi dibuang, tidak disimpan. Hitung mundur tetap jalan selama konfirmasi terbuka.
@@ -627,9 +641,42 @@ keepScreenOn()
 // minta browser tidak menghapus foto yang belum terkirim saat penyimpanan menipis
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {})
 
-if (getDevice()) {
-  goHome()
-  sendHeartbeat()
-} else {
-  showPair()
+// lanjutkan sesi yang terputus karena refresh/crash; true = layar sudah diambil alih
+async function restoreSession() {
+  const draft = await readDraft({ canResume: !!getDevice() })
+  if (!draft) return false
+
+  const restored = Object.assign({}, draft.session, { final: null })
+  try {
+    restored.frameSrc = await getFrameSrc(restored.template)
+  } catch (err) {
+    restored.frameSrc = null // frame belum bisa dimuat: foto tetap diselamatkan tanpa frame
+  }
+
+  if (draft.mode === 'save') {
+    restored.final = (await composeFinal(restored)).final
+    await queueSession(restored, false)
+    return false
+  }
+
+  session = restored
+  const missing = session.photos.map((photo, i) => (photo ? -1 : i)).filter(i => i >= 0)
+  if (missing.length) openCamera(missing)
+  else openReview()
+  return true
 }
+
+async function start() {
+  let restored = false
+  try {
+    restored = await restoreSession()
+  } catch (err) {
+    console.error('Sesi sebelumnya gagal dipulihkan:', err)
+  }
+  if (!restored) {
+    if (getDevice()) goHome()
+    else showPair()
+  }
+  sendHeartbeat()
+}
+start()
