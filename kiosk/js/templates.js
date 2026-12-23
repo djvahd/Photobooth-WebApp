@@ -28,8 +28,8 @@ export const BUILTIN_TEMPLATE = {
 }
 
 // semua frame aktif, langsung dari server
-export async function fetchTemplates() {
-  const list = await kioskApi('listTemplates', { allActive: true })
+export async function fetchTemplates(opts) {
+  const list = await kioskApi('listTemplates', { allActive: true }, opts)
   await kv.set('templates', list)
   return list.length ? list : [BUILTIN_TEMPLATE]
 }
@@ -45,11 +45,12 @@ export function themeTemplates(list, theme) {
 }
 
 export async function loadTemplates() {
+  const cached = await kv.get('templates').catch(() => null)
   try {
-    return await fetchTemplates()
+    // internet tersendat: jangan menahan tamu semenit kalau daftar tersimpan sudah ada
+    return await fetchTemplates({ timeoutMs: cached && cached.length ? 15000 : 60000 })
   } catch (err) {
     if (err.code === 'unauthorized') throw err
-    const cached = await kv.get('templates')
     return cached && cached.length ? cached : [BUILTIN_TEMPLATE]
   }
 }
