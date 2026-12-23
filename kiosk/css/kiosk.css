@@ -499,7 +499,47 @@ canvas.camera-view {
   gap: 10px;
   max-width: 100%;
   margin-inline: auto;
+  padding: 2px;
   overflow-x: auto;
+}
+
+.filter-chip {
+  flex: none;
+  width: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 6px;
+  border: 3px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filter-chip canvas {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+
+.filter-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+
+.filter-chip:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}
+
+.filter-bar[inert] {
+  opacity: 0.5;
 }
 
 .studio-tools > :first-child {
@@ -680,6 +720,12 @@ canvas.camera-view {
   max-width: 100%;
   max-height: 100%;
   box-shadow: var(--shadow);
+  transition: opacity 0.15s ease;
+}
+
+/* hasil lama, selagi yang baru disusun */
+.review-final img.is-stale {
+  opacity: 0.45;
 }
 
 .review-buttons {
@@ -902,5 +948,17 @@ canvas.camera-view {
 
   .shutter {
     width: 60px;
+  }
+
+  /* nama saja: thumbnail akan memakan tempat kamera */
+  .filter-chip {
+    width: auto;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0 12px;
+  }
+
+  .filter-chip canvas {
+    display: none;
   }
 }

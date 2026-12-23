@@ -12,6 +12,8 @@ import {
 } from './camera.js'
 import { composeImage } from './compose.js'
 import { loadTemplates, fetchTemplates, themeTemplates, getFrameSrc, preloadFrames } from './templates.js'
+import { NO_FILTER, lookOptions } from './looks.js'
+import { renderFilterBar, startLivePreview } from './look-bar.js'
 import { NO_THEME, cachedTheme, updateTheme, storeTheme, sameTheme } from './theme.js'
 import { applyTheme } from '../../shared/theme.js'
 import qrcode from '../../shared/vendor/qrcode.mjs'
@@ -29,6 +31,7 @@ let flowId = 0          // naik setiap pindah layar, untuk membatalkan alur asyn
 
 // data sesi yang sedang berjalan
 let session = null
+let stopPreview = () => {} // pratinjau filter di layar kamera
 
 /* =========================
    NAVIGASI
@@ -37,6 +40,7 @@ let session = null
 function show(name) {
   clearTimers()
   flowId++
+  stopPreview()
   if ($('discard-dialog').open) $('discard-dialog').close()
   SCREENS.forEach(s => { $('screen-' + s).hidden = s !== name })
   currentScreen = name
@@ -229,6 +233,7 @@ async function openStudio() {
   const myFlow = flowId
   layouts = []
   layoutPicked = false
+  guestLook = {}
   session = null
   $('layout-panel').hidden = true
   $('guide').open = matchMedia('(min-width: 901px) and (orientation: landscape)').matches
@@ -275,10 +280,40 @@ function newSession(template, frameSrc) {
     startedAt: now.toISOString(),
     template,
     theme: shownTheme.theme,
+    look: firstLook(template),
     frameSrc,
     photos: new Array(template.config.slots.length).fill(null),
     final: null
   }
+}
+
+/* filter dan fish eye: satu pilihan untuk semua foto di sesi ini */
+let guestLook = {} // yang diketuk tamu; dibawa saat layout diganti
+
+function firstLook(template) {
+  const options = lookOptions(shownTheme.theme, template)
+  // gaya siap pakai membawa filternya sendiri; frame biasa meneruskan pilihan tamu
+  const own = template.filter && template.filter !== NO_FILTER
+  return { filter: !own && options.filters.includes(guestLook.filter) ? guestLook.filter : options.filter, fisheye: options.fisheye && !!guestLook.fisheye }
+}
+
+const lookOf = s => Object.assign({ date: s.startedAt }, s.look)
+
+let drawThumbs = () => {}
+
+function renderStudioLooks() {
+  drawThumbs = renderFilterBar($('filter-bar'), {
+    options: lookOptions(session.theme, session.template),
+    look: lookOf(session),
+    onChange: change => {
+      if (mode !== 'ready') return
+      Object.assign(session.look, change)
+      Object.assign(guestLook, change)
+      armStart() // tamu masih memilih: jangan difoto dulu
+    }
+  })
+  // mengulang foto: filter diganti di layar review, karena berlaku untuk semua foto
+  if (session.photos.some(Boolean)) $('filter-bar').hidden = true
 }
 
 function renderLayouts() {
@@ -355,6 +390,7 @@ async function pickLayout(template) {
   session = newSession(template, frameSrc)
   pendingShots = session.photos.map((_, i) => i)
   markLayout(template)
+  renderStudioLooks()
   showShot(0)
   armStart()
 }
@@ -375,6 +411,7 @@ function setMode(next) {
   $('countdown').hidden = true
   $('layout-panel').inert = next !== 'ready'
   $('camera-actions').inert = next !== 'ready'
+  $('filter-bar').inert = next !== 'ready'
   $('shoot-btn').disabled = next !== 'ready'
   // sebagian foto sudah diambil: "Kembali" akan membuangnya, jadi tidak ditawarkan
   $('camera-back').hidden = next === 'shooting' || next === 'error' || (photos.some(Boolean) && !photos.every(Boolean))
@@ -387,7 +424,10 @@ function slotAspect(index) {
   return slot.w / slot.h
 }
 
+let shownShot = 0
+
 function showShot(index) {
+  shownShot = index
   stage.style.setProperty('--shot', slotAspect(index))
   $('shot-progress').textContent = session.photos[index]
     ? `Ulangi foto ${index + 1}`
@@ -425,6 +465,9 @@ function cameraReady(myFlow) {
   }
   setMode('ready')
   renderSwitchButton()
+  renderStudioLooks()
+  stopPreview()
+  stopPreview = startLivePreview(video, $('camera-fx'), () => ({ look: lookOf(session), aspect: slotAspect(shownShot), drawThumbs }))
   armStart()
 }
 
@@ -497,6 +540,7 @@ function showCameraError(err, indices) {
 }
 
 function showStudioError(text, retry) {
+  stopPreview()
   clearTimers()
   setMode('error')
   $('camera-error-text').textContent = text
@@ -618,38 +662,70 @@ async function openReview() {
     list.append(item)
   })
 
-  const confirmBtn = $('confirm-btn')
-  confirmBtn.disabled = true
   $('review-final').removeAttribute('src')
+  const drawReviewThumbs = renderFilterBar($('review-filter-bar'), {
+    options: lookOptions(session.theme, session.template),
+    look: lookOf(session),
+    onChange: change => {
+      if (finishing) return
+      session.look = Object.assign({}, session.look, change)
+      saveDraft(session)
+      drawFirst()
+      renderFinal(myFlow)
+    }
+  })
+  const first = new Image()
+  const drawFirst = () => { if (myFlow === flowId) drawReviewThumbs(first, first.naturalWidth, first.naturalHeight) }
+  first.onload = drawFirst
+  first.src = session.photos[0]
+  renderFinal(myFlow)
+}
+
+let composing = 0 // naik setiap kali hasil akhir disusun; hanya yang terakhir dipakai
+
+async function renderFinal(myFlow) {
+  const mine = ++composing
+  const confirmBtn = $('confirm-btn')
+  clearTimers() // waktu habis di tengah penyusunan akan menyimpan hasil yang lama
+  confirmBtn.disabled = true
+  $('review-final').classList.add('is-stale')
   reviewError('')
 
   let result
   try {
     result = await composeFinal(session)
   } catch (error) {
-    if (myFlow !== flowId) return
+    if (myFlow !== flowId || mine !== composing) return
     reviewError('Foto gagal diproses. Ulangi salah satu foto, atau panggil petugas.')
     after(CONFIG.REVIEW_TIMEOUT_SECONDS * 1000, goHome)
     return
   }
-  if (myFlow !== flowId) return
+  if (myFlow !== flowId || mine !== composing) return
   session.final = result.final
   if (result.withoutFrame) reviewError('Frame gagal dimuat, jadi foto disimpan tanpa frame.')
+  else if (result.withoutLook) reviewError('Filter gagal dipasang, jadi foto disimpan tanpa filter.')
 
   $('review-final').src = session.final
+  $('review-final').classList.remove('is-stale')
   confirmBtn.disabled = false
   confirmBtn.onclick = () => finishSession(true)
   startReviewTimer()
 }
 
-async function composeFinal({ template, photos, frameSrc }) {
-  const compose = src => composeImage(template, photos, src, { quality: CONFIG.FINAL_QUALITY })
+async function composeFinal(s) {
+  const { template, photos, frameSrc } = s
+  let withoutLook = false
+  const onProblem = err => {
+    console.error('Filter gagal dipasang:', err)
+    withoutLook = true
+  }
+  const compose = src => composeImage(template, photos, src, { quality: CONFIG.FINAL_QUALITY, look: lookOf(s), onProblem })
   try {
-    return { final: await compose(frameSrc), withoutFrame: false }
+    return { final: await compose(frameSrc), withoutFrame: false, withoutLook }
   } catch (err) {
     console.error('Frame gagal dipasang:', err)
     // lebih baik foto tanpa frame daripada tamu kehilangan fotonya
-    return { final: await compose(null), withoutFrame: true }
+    return { final: await compose(null), withoutFrame: true, withoutLook }
   }
 }
 
@@ -676,6 +752,7 @@ async function finishSession(saved) {
   session.wantsPrint = session.wantsPrint || saved // tetap berlaku kalau penyimpanan harus diulang
   $('confirm-btn').disabled = true
   $('discard-btn').disabled = true
+  $('review-filter-bar').inert = true
 
   try {
     await queueSession(session, session.wantsPrint)
@@ -690,6 +767,7 @@ async function finishSession(saved) {
     finishing = false
     $('confirm-btn').disabled = false
     $('discard-btn').disabled = false
+    $('review-filter-bar').inert = false
   }
 }
 

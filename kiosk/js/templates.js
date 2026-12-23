@@ -78,6 +78,7 @@ export async function getFrameSrc(template) {
 // unduh semua frame di belakang layar supaya siap dipakai saat offline
 export async function preloadFrames(list) {
   for (const t of list) {
+    if (t.style) continue // digambar di tempat, tidak ada yang diunduh
     try {
       await getFrameSrc(t)
     } catch (err) {

@@ -9,40 +9,55 @@ const SLOW_MS = 22            // lebih lama dari ini per gambar: resolusi pratin
 const PREVIEW_SIZES = [960, 720, 540, 400] // sisi terpanjang (px)
 
 /**
- * Isi baris filter. Kurang dari dua pilihan → baris disembunyikan, tamu tidak ditanya.
+ * Isi baris filter. Tidak ada yang bisa dipilih → baris disembunyikan, tamu tidak ditanya.
+ * @param options   dari lookOptions(): { filters, fisheye }
+ * @param look      { filter, fisheye, date } yang sedang terpasang
+ * @param onChange  dipanggil dengan { filter } atau { fisheye }
  * @returns fungsi (source, width, height) yang menggambar ulang semua thumbnail dari foto atau video itu
  */
-export function renderFilterBar(bar, { filters, look, onPick }) {
-  bar.hidden = filters.length < 2
-  if (bar.hidden) {
-    bar.replaceChildren()
-    return () => {}
-  }
+export function renderFilterBar(bar, { options, look, onChange }) {
+  const current = Object.assign({}, look)
+  const chips = []
 
-  const thumbs = filters.map(id => {
+  const chip = (name, change, pressed) => {
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'filter-chip'
-    button.setAttribute('aria-pressed', id === look.filter)
     const canvas = document.createElement('canvas')
     canvas.width = THUMB.width
     canvas.height = THUMB.height
-    const name = document.createElement('span')
-    name.textContent = FILTERS.find(f => f.id === id).name
-    button.append(canvas, name)
+    const label = document.createElement('span')
+    label.textContent = name
+    button.append(canvas, label)
     button.addEventListener('click', () => {
-      for (const other of bar.children) other.setAttribute('aria-pressed', other === button)
-      onPick(id)
+      const picked = change()
+      Object.assign(current, picked)
+      mark()
+      onChange(picked)
     })
-    return { id, button, ctx: canvas.getContext('2d', { willReadFrequently: true }) }
-  })
-  bar.replaceChildren(...thumbs.map(t => t.button))
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    chips.push({ button, ctx, pressed, sample: () => Object.assign({}, current, change(true)) })
+  }
+  const mark = () => chips.forEach(c => c.button.setAttribute('aria-pressed', c.pressed()))
+
+  if (options.filters.length > 1) {
+    for (const id of options.filters) chip(FILTERS.find(f => f.id === id).name, () => ({ filter: id }), () => current.filter === id)
+  }
+  // thumbnail fish eye selalu memperlihatkan efeknya; ketukan menyalakan atau mematikan
+  if (options.fisheye) chip('Fish eye', sample => ({ fisheye: sample === true || !current.fisheye }), () => !!current.fisheye)
+
+  mark()
+  bar.hidden = !chips.length
+  bar.replaceChildren(...chips.map(c => c.button))
+  // filter bawaan gaya bisa berada di luar layar HP
+  const active = chips.find(c => c.pressed())
+  if (active) bar.scrollLeft = active.button.offsetLeft - bar.offsetLeft - (bar.clientWidth - active.button.offsetWidth) / 2
 
   return (source, width, height) => {
-    const c = cropToAspect(width, height, THUMB.width / THUMB.height)
-    for (const { id, ctx } of thumbs) {
-      ctx.drawImage(source, c.x, c.y, c.w, c.h, 0, 0, THUMB.width, THUMB.height)
-      applyLook(ctx, Object.assign({}, look, { filter: id }))
+    const crop = cropToAspect(width, height, THUMB.width / THUMB.height)
+    for (const { ctx, sample } of chips) {
+      ctx.drawImage(source, crop.x, crop.y, crop.w, crop.h, 0, 0, THUMB.width, THUMB.height)
+      applyLook(ctx, sample())
     }
   }
 }
