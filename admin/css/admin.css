@@ -1,8 +1,24 @@
 /* admin.css — panel admin (desktop & tablet) */
 
+/* warna status khusus admin, supaya teksnya terbaca (minimal 4,5:1); kiosk memakai tokens.css */
 body {
+  --success: #146c2e;
+  --danger: #b3261e;
+  --warning: #855000;
   background: var(--surface);
 }
+
+/* mode gelap */
+[data-theme] body {
+  --success: #7bd88f;
+  --success-tint: #17331f;
+  --danger: #ff9c92;
+  --danger-tint: #42201d;
+  --warning: #f5c463;
+  --warn-fill-tint: #3a2f10;
+}
+
+html:not([data-theme]) .chip.is-warn::before { background: #a86b00; }
 
 .muted { color: var(--muted); margin: 0; }
 .small { font-size: 0.85rem; }
@@ -879,8 +895,8 @@ body.printer-off .print-only { display: none !important; }
   transition: opacity 0.4s ease, transform 0.4s ease;
 }
 
-.toast-ok { background: var(--success); }
-.toast-bad { background: var(--danger); }
+.toast-ok { background: #146c2e; }
+.toast-bad { background: #b3261e; }
 .toast-warn { background: var(--warn-fill); color: #1a1a1a; }
 .toast.is-leaving { opacity: 0; transform: translateY(8px); }
 
