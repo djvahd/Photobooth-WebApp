@@ -558,7 +558,7 @@ async function openReview() {
   })
 
   $('review-final').removeAttribute('src')
-  $('review-export').hidden = true
+  showSaveFailed(false)
   $('decor-btn').hidden = !(session.theme && session.theme.options && session.theme.options.stickers)
   renderReviewLooks(myFlow)
   renderFinal(myFlow)
@@ -637,6 +637,7 @@ $('decor-btn').addEventListener('click', async () => {
   const myFlow = flowId
   clearTimers()
   $('screen-review').inert = true
+  let opened = false
   try {
     const { final: base, notMerged } = await composeFinal(Object.assign({}, session, { decor: [] }))
     if (notMerged) throw new Error('Foto gagal digabung') // hiasan akan salah letak di atas foto mentah
@@ -646,13 +647,17 @@ $('decor-btn').addEventListener('click', async () => {
       session.decor = items
       saveDraft(session)
     }
+    opened = true
     await editDecor($('decor-dialog'), { base, items: session.decor || [], idleSeconds: CONFIG.REVIEW_TIMEOUT_SECONDS, onChange: save })
   } catch (err) {
     console.error('Layar hias gagal dibuka:', err)
   } finally {
     $('screen-review').inert = false
   }
-  if (myFlow === flowId) renderFinal(myFlow)
+  if (myFlow !== flowId) return
+  if (opened) return renderFinal(myFlow)
+  reviewError('Layar hias tidak bisa dibuka. Fotomu tetap aman.')
+  startReviewTimer()
 })
 
 async function composeFinal(s) {
@@ -718,7 +723,7 @@ async function finishSession(saved) {
     sendHeartbeat()
     reviewError('Foto belum tersimpan karena penyimpanan perangkat bermasalah. Coba lagi, atau panggil petugas.')
     if ($('review-export').hidden) $('review-export-info').hidden = true
-    $('review-export').hidden = false
+    showSaveFailed(true)
     startReviewTimer()
   } finally {
     finishing = false
@@ -727,6 +732,12 @@ async function finishSession(saved) {
     $('review-filter-bar').inert = false
     $('decor-btn').disabled = false
   }
+}
+
+function showSaveFailed(failed) {
+  $('review-export').hidden = !failed
+  $('review-again').hidden = !failed
+  $('review-auto').hidden = failed
 }
 
 // Sesi yang gagal disimpan: petugas menyalin fotonya ke file. Sesinya tetap di layar ini dan tetap

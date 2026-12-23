@@ -197,7 +197,10 @@ function openDayFolder(latest) {
         day.uploading ? el('p', { class: 'error-text', text: `${day.uploading} sesi belum lengkap. Tunggu sampai semua foto terkirim supaya tidak ada yang tertinggal.` }) : null,
         day.url && day.total ? el('a', { class: 'btn btn-primary', href: day.url, target: '_blank', rel: 'noopener', icon: 'arrow-square-out', text: 'Buka folder di Drive' }) : null)
     } catch (err) {
-      if (mine === request) result.replaceChildren(el('p', { class: 'error-text', text: err.code === 'unknown_action' ? 'Perlu backend versi baru. Untuk sekarang, buka folder Photobooth/Sessions di Google Drive.' : err.message }))
+      if (mine !== request || err.code === 'unauthorized') return
+      result.replaceChildren(err.code === 'unknown_action'
+        ? el('p', { class: 'error-text', text: 'Perlu backend versi baru. Untuk sekarang, buka folder Photobooth/Sessions di Google Drive.' })
+        : errorState(err, check))
     }
   }
   input.addEventListener('change', check)
