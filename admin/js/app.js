@@ -20,6 +20,8 @@ const ROUTES = {
   pengaturan: settingsView
 }
 
+const MORE_ROUTES = ['frame', 'tema', 'pengaturan'] // di HP ada di dalam menu Lainnya
+
 const $ = id => document.getElementById(id)
 let currentView = null
 let appStarted = false
@@ -110,8 +112,12 @@ function route() {
   const view = ROUTES[name] || ROUTES.sesi
 
   document.querySelectorAll('.nav a').forEach(a => {
-    a.classList.toggle('is-active', a.dataset.route === name)
+    const active = a.dataset.route === name
+    a.classList.toggle('is-active', active)
+    if (active) a.setAttribute('aria-current', 'page')
+    else a.removeAttribute('aria-current')
   })
+  $('nav-more-btn').classList.toggle('is-active', MORE_ROUTES.includes(name))
 
   if (currentView && currentView.destroy) currentView.destroy()
   const content = $('content')
@@ -121,6 +127,25 @@ function route() {
 }
 
 window.addEventListener('hashchange', route)
+
+/* =========================
+   MENU "LAINNYA" (HP)
+========================= */
+
+function toggleMore(open) {
+  $('nav-more').classList.toggle('is-open', open)
+  $('nav-more-btn').setAttribute('aria-expanded', String(open))
+}
+
+$('nav-more-btn').addEventListener('click', () => toggleMore(!$('nav-more').classList.contains('is-open')))
+document.addEventListener('click', e => {
+  if (!e.target.closest('#nav-more-btn, .nav-more .mode-toggle')) toggleMore(false)
+})
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !$('nav-more').classList.contains('is-open')) return
+  toggleMore(false)
+  $('nav-more-btn').focus()
+})
 
 startMode()
 renderPrinterSwitch()

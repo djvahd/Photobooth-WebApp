@@ -201,6 +201,9 @@ await press(top(), 'Simpan')
 check('tema sudah diubah admin lain → ditanya, belum tertimpa', await until(() => dialogs().length === 2) && themeName() === 'Tema admin lain')
 await press(top(), 'Timpa')
 check('tema ditimpa setelah setuju', await until(() => themeName() === 'Tema saya') && await until(() => !top()))
+check('HP: halaman Tema ada di menu Lainnya, tombolnya ditandai', $('nav-more-btn').classList.contains('is-active'))
+$('nav-more-btn').click()
+check('HP: tombol Lainnya membuka dan menutup menunya', $('nav-more').classList.contains('is-open') && $('nav-more-btn').attrs['aria-expanded'] === 'true' && ($('nav-more-btn').click(), !$('nav-more').classList.contains('is-open')))
 
 /* ---------- 4. sesi yang tertahan ---------- */
 const jpg = 'data:image/jpeg;base64,eA=='
