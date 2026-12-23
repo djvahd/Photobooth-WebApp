@@ -109,6 +109,7 @@ export function mount(root) {
       class: 'btn btn-outline', type: 'button', text: 'Hapus PIN',
       onclick: async () => { if (await confirmDialog('Hapus PIN kiosk? Siapa pun di depan kiosk bisa membuka pengaturan dan menyalin foto yang belum terkirim.', { okText: 'Hapus PIN', danger: true })) send(remove, null, 'PIN dihapus') }
     })
+    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !save.disabled) save.click() })
     fill(pinCard,
       el('h2', { text: 'PIN kiosk' }),
       el('p', { class: 'muted', text: 'Diminta saat membuka pengaturan kiosk dan menyalin foto dari layar pairing. Tetap berlaku saat kiosk offline.' }),

@@ -1,7 +1,7 @@
 // Tes halaman admin lengkap (admin/js/app.js) di atas DOM tiruan dan backend tiruan:
 // editor yang bertahan setelah login ulang, peringatan frame tema aktif, dan dua admin yang bertabrakan.
 import { createRequire } from 'node:module'
-const { store, gas, call } = createRequire(import.meta.url)('./gas-mock.js')
+const { store, gas, call, ctx } = createRequire(import.meta.url)('./gas-mock.js')
 
 const results = []
 const check = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? '  → ' + extra : ''}`)
@@ -262,9 +262,20 @@ await until(() => top() && button(top(), 'Hapus sesi'))
 const exists = () => call('getSession', { adminToken: otherToken, sessionId: 'sesi-tertahan' }).ok
 await press(top(), 'Hapus sesi')
 check('hapus sesi → ditanya dulu', dialogs().length === 2 && top().textContent.includes('sesi-tertahan') && exists())
+check('sesi belum lengkap → diberi tahu yang tidak bisa dipulihkan', /belum terkirim \(.*foto.*TIDAK bisa dipulihkan/.test(top().textContent), top().textContent)
 await press(top(), 'Tidak jadi')
 check('batal → sesi tetap ada', await until(() => dialogs().length === 1) && exists())
+const { getFolderById } = ctx.DriveApp
+ctx.DriveApp.getFolderById = () => { throw new Error('Drive sibuk') }
 await press(top(), 'Hapus sesi')
+await press(top(), 'Hapus sesi')
+const marked = await until(() => sessionCards().length === 1 && content.textContent.includes('Belum tuntas dihapus'))
+ctx.DriveApp.getFolderById = getFolderById
+top().all(n => n.className === 'icon-btn')[0].click()
+await until(() => !top())
+content.all(n => n.className === 'session-card')[0].click()
+check('Drive gagal → sesi tetap di daftar dan bisa diselesaikan setelah ditutup', marked && await until(() => top() && button(top(), 'Selesaikan penghapusan')))
+await press(top(), 'Selesaikan penghapusan')
 await press(top(), 'Hapus sesi')
 check('setuju → sesi terhapus dan hilang dari daftar', await until(() => !top() && sessionCards().length === 0) && !exists())
 

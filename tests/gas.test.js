@@ -255,6 +255,11 @@ check('file lama tidak dihapus (disalin)', [...store.files.values()].filter(f =>
   const text = JSON.stringify(bad)
   check('laporan migrasi: menyebut yang hilang, beda ukuran, dan belum dipindahkan', bad.length === 2 && bad.some(l => l.before === 4 && l.after === 3)
     && text.includes('tidak ada di salinan: photo1.jpg (1 byte), photo2.jpg (1 byte)') && text.includes('hanya ada di salinan: photo1.jpg (0 byte)') && text.includes('belum dipindahkan'), text)
+  const migratedRow = ss.getSheetByName('Sessions').data.find(r => r[0] === full.id)
+  const oldStatus = migratedRow[3]
+  migratedRow[3] = 'deleted'
+  check('laporan migrasi: sesi yang dihapus admin tidak dihitung berbeda', gas.laporanMigrasi().different.map(l => l.problems.join()).join() === 'belum dipindahkan')
+  migratedRow[3] = oldStatus
   copy.trashed = false
   small.bytes = bytes
 
@@ -527,6 +532,10 @@ check('error tak terduga → "internal" tanpa detail', err(r4) === 'internal' &&
   ctx.DriveApp.getFolderById = () => { throw new Error('Drive sibuk') }
   const half = admin('deleteSession', { sessionId: s.sessionId })
   ctx.DriveApp.getFolderById = getFolderById
+  const listed = () => admin('listSessions', { query: s.sessionId }).data.items.map(i => i.status).join()
+  check('Drive gagal → tetap di daftar admin supaya bisa diselesaikan', listed() === 'deleting' && admin('getSession', { sessionId: s.sessionId }).data.status === 'deleting')
+  const stopped = [err(admin('enqueuePrint', { sessionId: s.sessionId })), put('photo', 0).data.status, admin('getStatus').data.sessions.total]
+  check('penghapusan belum tuntas → tidak bisa dicetak, diisi, atau dihitung lagi', stopped.join() === ['not_found', 'complete', statusTotal - 1].join(), stopped.join())
   check('Drive gagal → link sudah mati, dan bisa diulang', err(half) === 'drive_failed' && err(open()) === 'deleted' && admin('deleteSession', { sessionId: s.sessionId }).ok)
   check('file tidak lagi publik dan foldernya di sampah', files.length === 3 && files.every(f => f.sharing === 'PRIVATE:VIEW') && store.folders.get(row()[7]).trashed)
   store.cache.set('dl_' + s.downloadToken, cached) // jawaban lama yang masuk cache tepat saat sesinya dihapus

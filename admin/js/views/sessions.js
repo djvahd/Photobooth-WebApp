@@ -15,7 +15,8 @@ const DOWNLOAD_PAGE = new URL('../download/', location.href).href
 const STATUS_BADGE = {
   complete: ['Selesai', 'ok'],
   uploading: ['Mengupload', 'warn'],
-  incomplete: ['Tidak lengkap', 'bad']
+  incomplete: ['Tidak lengkap', 'bad'],
+  deleting: ['Belum tuntas dihapus', 'bad']
 }
 
 // backend lama tidak mengirim updatedAt dan missingPhotos
@@ -262,10 +263,12 @@ async function openDetail(sessionId, onDeleted) {
     }
   })
 
+  // penghapusan sebelumnya terhenti di Drive: link sudah mati, file-nya belum semua dibuang
+  const halfDeleted = s.status === 'deleting'
   const deleteBtn = el('button', {
-    class: 'btn btn-danger', type: 'button', icon: 'trash', text: 'Hapus sesi',
+    class: 'btn btn-danger', type: 'button', icon: 'trash', text: halfDeleted ? 'Selesaikan penghapusan' : 'Hapus sesi',
     onclick: async () => {
-      if (!await confirmDialog(`Hapus sesi ${s.id}? Link dan QR tamu langsung berhenti jalan, dan cetakan yang masih menunggu dibatalkan. Fotonya masuk sampah Google Drive dan terhapus permanen setelah 30 hari.${s.legacy ? ' Foto aslinya di folder akun lama tidak ikut dihapus.' : ''}`, { okText: 'Hapus sesi', danger: true })) return
+      if (!await confirmDialog(`Hapus sesi ${s.id}? Link dan QR tamu langsung berhenti jalan, dan cetakan yang masih menunggu dibatalkan. Fotonya masuk sampah Google Drive dan terhapus permanen setelah 30 hari.${s.status === 'uploading' ? ` Yang belum terkirim (${missingText(s)}) ikut dibuang dari kiosk dan TIDAK bisa dipulihkan.` : ''}${s.legacy ? ' Foto aslinya di folder akun lama tidak ikut dihapus.' : ''}`, { okText: 'Hapus sesi', danger: true })) return
       deleteBtn.disabled = true
       try {
         await adminApi('deleteSession', { sessionId: s.id }, { timeoutMs: 120000 })
@@ -275,6 +278,7 @@ async function openDetail(sessionId, onDeleted) {
       } catch (err) {
         toast(err.code === 'unknown_action' ? 'Perlu backend versi baru untuk menghapus sesi.' : err.message, 'bad')
         deleteBtn.disabled = false
+        if (err.code === 'drive_failed') onDeleted() // daftar menandai sesi ini belum tuntas
       }
     }
   })
@@ -302,6 +306,7 @@ async function openDetail(sessionId, onDeleted) {
         el('div', { class: 'row' }, copyBtn,
           el('a', { class: 'btn btn-outline', href: link, target: '_blank', rel: 'noopener', icon: 'arrow-square-out', text: 'Buka' })),
         el('div', { class: 'row' }, deleteBtn),
+        halfDeleted ? el('p', { class: 'error-text', text: 'Link tamu sudah mati, tapi file di Drive belum semuanya dibuang.' }) : null,
         s.printJobs.length ? el('h3', { class: 'print-only', text: 'Riwayat cetak' }) : null,
         s.printJobs.length ? el('ul', { class: 'mini-list print-only' },
           s.printJobs.map(j => el('li', {}, `${fmtDate(j.createdAt)} · ${j.copies} lembar · ${(PRINT_STATUS[j.status] || [j.status])[0]}${j.error ? ' (' + j.error + ')' : ''}`))) : null

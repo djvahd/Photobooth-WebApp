@@ -342,6 +342,8 @@ body.printer-off .print-only { display: none !important; }
 
 .detail-side h3 { font-size: 1rem; }
 
+.detail-main + h3 { margin-top: 24px; }
+
 .detail-print {
   display: flex;
   gap: 8px;

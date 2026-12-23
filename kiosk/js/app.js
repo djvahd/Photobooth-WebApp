@@ -13,6 +13,7 @@ import {
 } from './camera.js'
 import { composeImage } from './compose.js'
 import { checkStorage, storageLow, markStorageLow } from './storage.js'
+import { PIN_PATTERN } from '../../shared/pin.js'
 import { storePin, pinIsSet, checkPin } from './pin.js'
 import { exportOutbox, exportSession } from './export.js'
 import { loadTemplates, fetchTemplates, themeTemplates, getFrameSrc, preloadFrames } from './templates.js'
@@ -954,6 +955,10 @@ function askPin() {
       clearTimeout(idle)
       idle = setTimeout(() => dialog.close(), PIN_IDLE_MS)
     }
+    // kiosk yang belum terhubung tidak menerima perubahan PIN sebelum pairing ulang
+    $('pin-help').textContent = 'Lupa PIN? Ganti atau hapus di halaman admin, menu Pengaturan. ' + (currentScreen === 'pair'
+      ? 'Lalu hubungkan ulang kiosk ini dengan kode pairing; foto yang menunggu ikut terkirim.'
+      : 'Kiosk menerimanya setelah terhubung ke internet.')
     input.value = ''
     error.hidden = true
     input.oninput = touch
@@ -961,6 +966,11 @@ function askPin() {
     $('pin-form').onsubmit = async e => {
       e.preventDefault()
       touch()
+      if (!PIN_PATTERN.test(input.value)) { // salah ketik, jangan memakan jatah percobaan
+        error.textContent = 'PIN terdiri dari 4 sampai 8 angka.'
+        error.hidden = false
+        return input.focus()
+      }
       $('pin-submit').disabled = true
       let result = 'error'
       try {

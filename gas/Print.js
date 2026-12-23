@@ -82,7 +82,7 @@ function listPrintJobs_(body) {
 
   const finalBySession = {}
   table_('Sessions').findAll('id', jobs.map(j => j.sessionId)).forEach(s => {
-    if (s.status !== SESSION_STATUS.DELETED) finalBySession[s.id] = s.finalFileId
+    if (!isDeleted_(s.status)) finalBySession[s.id] = s.finalFileId
   })
 
   return jobs.map(j => Object.assign(clean_(j), {

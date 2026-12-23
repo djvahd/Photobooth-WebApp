@@ -122,7 +122,7 @@ Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 1. Uji perangkat asli dengan `docs/uji-perangkat.md`.
 2. Jalankan `laporanFileYatim` dan tentukan apa yang boleh dibuang.
 3. Setelah backend dirilis: jalankan `laporanMigrasi`. Folder lama jangan dihapus sebelum semuanya sama.
-4. Reviewer dan qa untuk round 71-72, bersama pemeriksaan 10 round berikutnya.
+4. Setelah rilis, hapus satu sesi uji di Drive asli (izin file dan sampah hanya teruji di layanan tiruan) sebelum fitur hapus dipakai untuk tamu.
 
 ## Keputusan
 Pemilik (2026-12-22):
@@ -145,6 +145,7 @@ Dipilih saat pengerjaan round 21-30:
 - Semua foto satu acara diambil lewat folder Drive, bukan ZIP buatan sendiri: Drive sudah bisa mengunduh satu folder, sedangkan ZIP di browser terhalang izin gambar Drive dan ZIP di Apps Script terbentur batas waktu dan ukuran.
 - Setelah foto disalin ke file dari layar review, sesinya tetap di layar dan tetap dicoba simpan: browser tidak memberi tahu apakah filenya benar-benar tertulis.
 - Sesi yang dihapus tetap punya baris di Sheets sebagai penanda. Kiosk yang mengirimnya lagi dijawab "lengkap" tanpa menyimpan apa pun, jadi kiosk versi lama pun membuang salinannya.
+- Reviewer dan qa round 71-72 menemukan penghapusan yang gagal di Drive tidak bisa diulang setelah detailnya ditutup. Sekarang statusnya `deleting` dan sesinya tetap di daftar admin sampai file-nya benar-benar dibuang. Temuan lain (peringatan untuk sesi yang belum lengkap, petunjuk lupa PIN di layar pairing, jatah percobaan PIN, laporan migrasi, jarak tombol di HP) juga diperbaiki.
 - PIN diacak di browser admin (PBKDF2), jadi server, log, dan kiosk tidak pernah menyimpan PIN aslinya. Lupa PIN: ganti atau hapus di admin; foto tetap terkirim tanpa PIN.
 - Pemeriksaan terakhir sebelum mencetak gagal karena internet putus: tetap dicetak.
 
