@@ -1,5 +1,5 @@
 // download.js — tamu membuka link dari QR: /download/#t=<token>
-// Token ada di bagian "#", jadi tidak terkirim ke server Netlify / tidak masuk log.
+// Token ada di bagian "#", jadi tidak terkirim ke server hosting / tidak masuk log.
 import { api } from '../shared/api.js'
 import { BRAND } from '../shared/brand.js'
 

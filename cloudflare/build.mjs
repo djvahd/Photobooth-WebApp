@@ -1,4 +1,4 @@
-// Menyalin HANYA halaman publik ke dist/ untuk Cloudflare. Jalankan: npm run build
+// Menyalin HANYA halaman publik ke dist/ untuk Cloudflare Pages. Jalankan: npm run build
 import { cpSync, rmSync } from 'node:fs'
 
 const root = new URL('../', import.meta.url)

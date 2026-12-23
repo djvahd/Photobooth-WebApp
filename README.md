@@ -1,6 +1,6 @@
 # Photobooth WebApp
 
-Photobooth berbasis browser. File disimpan di **Google Drive**, backend memakai **Google Apps Script (GAS)**, dan website di-host di **Cloudflare**.
+Photobooth berbasis browser. File disimpan di **Google Drive**, backend memakai **Google Apps Script (GAS)**, dan website di-host di **Cloudflare Pages**.
 
 ```
 kiosk/   → halaman photobooth untuk tamu (kamera, preview, QR)
@@ -166,22 +166,15 @@ bunyi, dan notifikasi browser (aktifkan di Pengaturan).
 
 ---
 
-## Deploy website (Cloudflare)
+## Deploy website (Cloudflare Pages)
 
 `npm run build` menyalin `kiosk/`, `admin/`, `download/`, dan `shared/` ke `dist/`; hanya isi folder itu yang terbit.
-Setiap merge ke `main` terbit otomatis.
-Redirect dan header ada di `cloudflare/`, nama projek di `wrangler.jsonc`.
+Setiap merge ke `main` terbit otomatis. Redirect dan header ada di `cloudflare/`.
 
-Menyambungkan (sekali saja): dashboard Cloudflare → **Workers & Pages** → **Create application** → sambungkan repo GitHub ini.
-Nama projek `photobooth-webapp`, production branch `main`, build command `npm run build`, deploy command `npx wrangler deploy`.
+Pengaturan projek di dashboard Cloudflare (**Workers & Pages** → `photobooth-webapp`):
+production branch `main`, build command `npm run build`, build output directory `dist`.
 
 Saat pindah alamat website:
 1. Pastikan **upload tertunda** di admin sudah 0. Foto yang belum terkirim tersimpan di browser untuk alamat lama dan tidak ikut pindah.
 2. Di alamat baru: pairing ulang kiosk, login admin, dan nyalakan lagi stasiun cetak. Matikan stasiun cetak di alamat lama.
-3. Biarkan alamat lama tetap hidup, karena QR yang sudah dibagikan mengarah ke sana.
-
-### Netlify (alamat lama)
-
-Situs Netlify tetap hidup karena QR yang sudah dibagikan mengarah ke sana.
-Netlify menyajikan repo ini apa adanya (lihat `netlify.toml`), tanpa proses build.
-Folder `gas/` dan file konfigurasi diblokir supaya tidak bisa diakses publik.
+3. QR yang sudah dibagikan mengarah ke alamat lama dan mati bila situs lama dihapus.

@@ -1,7 +1,7 @@
 {
   "name": "photobooth-webapp",
   "private": true,
-  "description": "Photobooth kiosk + admin (Netlify) dengan backend Google Apps Script",
+  "description": "Photobooth kiosk + admin (Cloudflare Pages) dengan backend Google Apps Script",
   "scripts": {
     "build": "node cloudflare/build.mjs",
     "test": "node tests/run.mjs",
