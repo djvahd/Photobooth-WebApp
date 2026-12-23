@@ -132,8 +132,8 @@ Rencana round 73-80 (diminta pemilik 2026-12-24):
 | 74 | Peringatan dan status di admin bisa ditekan dan membuka halaman terkait |
 | 75 | Toolbar Sesi foto lebih ringkas di HP. Sekarang foto pertama baru mulai di 504 dari 812 px |
 | 76 | Panduan "Siapkan acara" di admin: tema, frame, printer, PIN, lalu cek kiosk |
-| 77 | Percobaan AR aksesori wajah di halaman terpisah, di luar alur tamu dan tidak ikut terbit |
-| 78 | Ukur percobaan AR: kelancaran dengan 1 sampai 4 wajah, ukuran unduhan, jalan offline. Tidak layak: hentikan dan catat angkanya |
+| 77 | Percobaan AR foto cetak di halaman terpisah, tidak ikut terbit: tamu memindai QR di cetakan, mengarahkan kamera HP ke fotonya, lalu foto-foto sesi itu bergerak di atas cetakan |
+| 78 | Ukur percobaan AR: seberapa cepat cetakan dikenali di Android dan iPhone, cahaya redup, ukuran unduhan, waktu mengolah foto. Tidak layak: hentikan dan catat angkanya |
 | 79 | Perbaikan dari hasil uji perangkat asli, atau masalah lain dengan dampak tertinggi bila hasilnya belum ada |
 | 80 | Pemeriksaan penuh oleh reviewer dan qa |
 
