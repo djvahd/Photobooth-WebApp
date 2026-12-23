@@ -238,6 +238,37 @@ const fullDetail = call('getSession', { adminToken: A2, sessionId: full.id }).da
 check('urutan foto lama dipertahankan', fullDetail.photos.map(p => store.files.get(p.id).name).join(',') === 'photo1.jpg,photo2.jpg,photo3.jpg')
 check('file lama tidak dihapus (disalin)', [...store.files.values()].filter(f => f.parent && store.folders.get(f.parent) && store.folders.get(f.parent).parent === legacy.id && !f.trashed).length === 5)
 
+{
+  const state = () => JSON.stringify([...store.files.values()].map(f => [f.id, f.name, f.parent, f.trashed, f.sharing])) + store.folders.size + JSON.stringify(ss.sheets.map(s => s.data))
+  const before = state()
+  const clean = gas.laporanMigrasi()
+  check('laporan migrasi: semua salinan sama', clean.done && clean.checked === 2 && clean.different.length === 0, JSON.stringify(clean))
+  check('laporan migrasi: tidak mengubah apa pun', state() === before)
+
+  const copy = store.files.get(fullDetail.photos[1].id)
+  copy.trashed = true
+  const small = store.files.get(fullDetail.photos[0].id)
+  const { bytes } = small
+  small.bytes = []
+  mk('#baru-belum-pindah', ['photo1.jpg'])
+  const bad = gas.laporanMigrasi().different
+  const text = JSON.stringify(bad)
+  check('laporan migrasi: menyebut yang hilang, beda ukuran, dan belum dipindahkan', bad.length === 2 && bad.some(l => l.before === 4 && l.after === 3)
+    && text.includes('tidak ada di salinan: photo1.jpg (1 byte), photo2.jpg (1 byte)') && text.includes('hanya ada di salinan: photo1.jpg (0 byte)') && text.includes('belum dipindahkan'), text)
+  copy.trashed = false
+  small.bytes = bytes
+
+  useFakeClock(true)
+  let part
+  let rounds = 0
+  let checked = 0
+  for (const f of store.folders.values()) { f.realGetFiles = f.getFiles; f.getFiles = function () { ctx.__clock.t += 150 * 1000; return this.realGetFiles() } }
+  do { part = gas.laporanMigrasi(); checked += part.checked; rounds++ } while (!part.done && rounds < 20)
+  for (const f of store.folders.values()) f.getFiles = f.realGetFiles
+  useFakeClock(false)
+  check('laporan migrasi: dilanjutkan setelah waktu habis', part.done && rounds > 1 && checked === 3, `${rounds} putaran, ${checked} folder`)
+}
+
 /* ---------- 12. error internal tidak membocorkan detail ---------- */
 const orig = ctx.DriveApp.getFolderById
 ctx.DriveApp.getFolderById = () => { throw new Error('Drive meledak: detail rahasia') }

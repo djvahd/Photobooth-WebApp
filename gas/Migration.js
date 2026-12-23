@@ -12,6 +12,7 @@
  *
  * File di-SALIN (bukan dipindah), jadi data di akun lama tetap utuh.
  * Sesi yang terpotong batas waktu dibatalkan bersih dan diulang di putaran berikutnya.
+ * Setelah selesai, jalankan "laporanMigrasi" untuk membandingkan isi tiap folder lama dengan salinannya.
  * Kalau ID folder lama berbeda, isi Script Property LEGACY_FOLDER_ID.
  */
 
@@ -85,6 +86,83 @@ function statusMigrasi() {
 }
 
 /**
+ * Membandingkan isi tiap folder lama dengan salinannya: jumlah, nama, dan ukuran file.
+ * HANYA LAPORAN. Tidak ada file, folder, atau data yang diubah.
+ * Kalau log menulis "Belum selesai", klik Run lagi; pemeriksaan dilanjutkan.
+ */
+function laporanMigrasi() {
+  const started = Date.now()
+  const copies = {}
+  table_('Sessions').all().forEach(s => { if (s.legacyFolderId) copies[s.legacyFolderId] = s })
+
+  const folders = []
+  const it = openLegacyRoot_().getFolders()
+  while (it.hasNext()) folders.push(it.next())
+  folders.sort((a, b) => (a.getId() < b.getId() ? -1 : 1))
+
+  const resumeAfter = prop_('MIGRATION_REPORT_RESUME') || ''
+  const result = { done: true, checked: 0, different: [] }
+  for (const folder of folders) {
+    if (folder.getId() <= resumeAfter) continue
+    if (Date.now() - started > MIGRATION_TIME_BUDGET_MS) {
+      result.done = false
+      break
+    }
+    const line = compareLegacyFolder_(folder, copies[folder.getId()])
+    result.checked++
+    if (line.problems.length) result.different.push(line)
+    console.log(`${line.problems.length ? '✗ BEDA' : '✓ sama'} | ${line.name} | lama ${line.before} file, salinan ${line.after} file` +
+      (line.problems.length ? ' | ' + line.problems.join('; ') : ''))
+    setProp_('MIGRATION_REPORT_RESUME', folder.getId())
+  }
+
+  if (result.done) setProp_('MIGRATION_REPORT_RESUME', '')
+  const lanjutan = resumeAfter ? ' (lanjutan putaran sebelumnya)' : ''
+  console.log(`${result.checked} dari ${folders.length} folder lama diperiksa${lanjutan}, ${result.different.length} tidak sama. Tidak ada yang diubah.`)
+  console.log(result.done ? 'Selesai.' : 'Belum selesai: klik Run lagi untuk melanjutkan. Catat dulu daftar di atas.')
+  return result
+}
+
+function compareLegacyFolder_(folder, session) {
+  const all = listFiles_(folder)
+  const images = all.filter(isLegacyImage_)
+  const line = { name: folder.getName(), before: images.length, after: 0, problems: [] }
+  const others = all.filter(f => !isLegacyImage_(f)).map(f => f.getName())
+  if (others.length) line.problems.push('bukan foto, tidak ikut disalin: ' + others.join(', '))
+  if (!session) {
+    line.problems.push('belum dipindahkan')
+    return line
+  }
+
+  let copied
+  try {
+    const target = DriveApp.getFolderById(session.folderId)
+    if (target.isTrashed()) line.problems.push('folder salinan ada di sampah')
+    copied = listFiles_(target)
+  } catch (err) {
+    line.problems.push('folder salinan tidak bisa dibuka')
+    return line
+  }
+  line.after = copied.length
+
+  // nama dan ukuran harus sama; nama kembar dihitung satu per satu
+  const key = f => `${f.getName()} (${f.getSize()} byte)`
+  const extra = copied.map(key)
+  const missing = images.map(key).filter(k => {
+    const i = extra.indexOf(k)
+    if (i !== -1) extra.splice(i, 1)
+    return i === -1
+  })
+  if (missing.length) line.problems.push('tidak ada di salinan: ' + missing.sort().join(', '))
+  if (extra.length) line.problems.push('hanya ada di salinan: ' + extra.join(', '))
+
+  const recorded = (session.photoFileIds || []).concat(session.finalFileId)
+  const unseen = copied.filter(f => recorded.indexOf(f.getId()) === -1).map(f => f.getName())
+  if (unseen.length) line.problems.push('tersalin tapi tidak tampil di sesi: ' + unseen.join(', '))
+  return line
+}
+
+/**
  * @returns true kalau sesi selesai disalin & dicatat,
  *          false kalau waktu habis di tengah jalan (salinan setengah jadi dibuang)
  */
@@ -95,12 +173,7 @@ function migrateOneLegacySession_(legacyFolder, outOfTime) {
   const base = legacyFolder.getName().replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 45)
   const id = `legacy-${base || 'sesi'}-${randomHex_().slice(0, 6)}`
 
-  const files = []
-  const it = legacyFolder.getFiles()
-  while (it.hasNext()) {
-    const file = it.next()
-    if (/\.(jpe?g|png)$/i.test(file.getName())) files.push(file)
-  }
+  const files = listFiles_(legacyFolder).filter(isLegacyImage_)
   files.sort((a, b) => a.getName().localeCompare(b.getName(), undefined, { numeric: true }))
 
   const target = sessionFolder_(id, createdAt)
@@ -141,6 +214,18 @@ function migrateOneLegacySession_(legacyFolder, outOfTime) {
 /* =========================
    HELPER
 ========================= */
+
+function listFiles_(folder) {
+  const files = []
+  const it = folder.getFiles()
+  while (it.hasNext()) {
+    const file = it.next()
+    if (!file.isTrashed()) files.push(file)
+  }
+  return files
+}
+
+const isLegacyImage_ = file => /\.(jpe?g|png)$/i.test(file.getName())
 
 function openLegacyRoot_() {
   const legacyId = prop_('LEGACY_FOLDER_ID') || LEGACY_DEFAULT_FOLDER_ID
