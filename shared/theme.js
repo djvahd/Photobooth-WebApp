@@ -87,7 +87,16 @@ export function logoSvg(accent) {
 export function themeLogo(theme, uploaded) {
   if (uploaded) return uploaded
   if (theme.logoId || theme.logo) return null
-  return 'data:image/svg+xml,' + encodeURIComponent(logoSvg(theme.colors.accent))
+  return logoUrl(theme.colors.accent)
+}
+
+const logoUrl = accent => 'data:image/svg+xml,' + encodeURIComponent(logoSvg(accent))
+
+// ikon tab memakai kamera bawaan: logo unggahan sering terlalu lebar untuk ukuran sekecil itu
+function setTabIcon(root, accent) {
+  if (root !== globalThis.document?.documentElement) return // pratinjau di admin
+  const link = document.querySelector('link[rel="icon"]')
+  if (link) link.href = accent ? logoUrl(accent) : new URL('./logo.svg', import.meta.url).href
 }
 
 const NAMES = Object.keys(themeVars({ accent: '#000000', bg: '#ffffff' }))
@@ -98,10 +107,12 @@ export function applyTheme(theme, root = document.documentElement) {
     NAMES.forEach(name => root.style.removeProperty(name))
     root.style.colorScheme = ''
     delete root.dataset.theme
+    setTabIcon(root)
     return
   }
   const vars = themeVars(theme.colors)
   NAMES.forEach(name => root.style.setProperty(name, vars[name]))
   root.style.colorScheme = autoInk(vars['--bg']) === DARK ? 'light' : 'dark'
   root.dataset.theme = 'custom'
+  setTabIcon(root, theme.colors.accent)
 }

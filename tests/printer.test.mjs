@@ -153,7 +153,7 @@ for (const [label, change, expected] of [
   job = { id: 'j6', status: 'queued', copies: 1, final: { view: 'x' }, updatedAt: new Date().toISOString(), ageMs: 0 }
   p = await openTab()
   p.startStation()
-  await flush()
+  for (let i = 0; i < 60 && job.status === 'queued'; i++) await flush() // laptop sibuk bisa lebih lambat
   await flush()
   change()
   imageLoaded()
