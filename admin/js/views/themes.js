@@ -3,6 +3,8 @@ import { adminApi } from '../auth.js'
 import { setTheme, loadLogo } from '../theme.js'
 import { applyTheme, autoInk, contrast, MIN_CONTRAST } from '../../../shared/theme.js'
 import { composeImage } from '../../../kiosk/js/compose.js'
+import { FILTERS, NO_FILTER } from '../../../kiosk/js/looks.js'
+import { STYLES, styleTemplate, drawStyleFrame } from '../../../kiosk/js/styles.js'
 import { loadFrameSrc } from './frames.js'
 import { openEditor as openFrameEditor } from './frame-editor.js'
 import { el, fill, toast, badge, openModal, emptyState, errorState, confirmDialog } from '../ui.js'
@@ -57,7 +59,7 @@ export function mount(root) {
         el('h3', { text: theme.name }),
         el('div', { class: 'badges' },
           active ? badge('Aktif', 'ok') : badge('Tidak dipakai', 'neutral'),
-          badge(theme.templateIds.length ? `${theme.templateIds.length} frame` : 'Semua frame', 'neutral'))
+          badge(contents(theme), 'neutral'))
       ),
       el('div', { class: 'row' },
         el('button', { class: `btn btn-sm ${active ? 'btn-outline' : 'btn-primary'}`, type: 'button', text: active ? 'Nonaktifkan' : 'Aktifkan', onclick: () => activate(active ? '' : theme.id) }),
@@ -65,6 +67,17 @@ export function mount(root) {
         el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Hapus', onclick: () => remove(theme, active) })
       )
     )
+  }
+
+  function contents({ templateIds, options }) {
+    const styles = options ? options.styles.length : 0
+    const parts = [
+      templateIds.length ? `${templateIds.length} frame` : '',
+      styles ? `${styles} gaya` : '',
+      options && options.filters.length > 1 ? `${options.filters.length} filter` : ''
+    ].filter(Boolean)
+    if (!templateIds.length && !styles) parts.unshift('Semua frame')
+    return parts.join(' · ')
   }
 
   async function activate(themeId) {
@@ -153,13 +166,14 @@ function openThemeEditor(theme, onSaved) {
     tagline: theme ? theme.tagline : '',
     colors: theme ? { ...theme.colors } : { accent: PRESETS[0][1], bg: PRESETS[0][2], ink: '' },
     templateIds: theme ? theme.templateIds.slice() : [],
+    options: Object.assign({ filters: [], styles: [], fisheye: false }, theme && structuredClone(theme.options)),
     newLogo: null,
     removeLogo: false
   }
   let logo = null // yang sedang tampil di pratinjau
   let templates = null
 
-  const snapshot = () => JSON.stringify([state.name, state.tagline, state.colors, state.templateIds, state.newLogo && state.newLogo.length, state.removeLogo])
+  const snapshot = () => JSON.stringify([state.name, state.tagline, state.colors, state.templateIds, state.options, state.newLogo && state.newLogo.length, state.removeLogo])
   const saved = snapshot()
 
   const preview = kioskPreview()
@@ -197,6 +211,26 @@ function openThemeEditor(theme, onSaved) {
     }
   })
 
+  // urutannya mengikuti daftar di kiosk, bukan urutan mencentang
+  const toggle = (key, all, id, on) => {
+    state.options[key] = all.map(x => x.id).filter(x => (x === id ? on : state.options[key].includes(x)))
+  }
+  const filterBox = el('div', { class: 'theme-checks' }, FILTERS.map(f => el('label', { class: 'switch' },
+    el('input', { type: 'checkbox', checked: state.options.filters.includes(f.id), onchange: e => toggle('filters', FILTERS, f.id, e.target.checked) }),
+    el('span', { text: f.name }))))
+  const styleBox = el('div', { class: 'theme-frames theme-styles' }, STYLES.map(s => {
+    const img = el('img', { alt: '' })
+    const sample = styleTemplate(s.id, { name: state.name || 'Nama acara', tagline: state.tagline, date: new Date().toISOString(), accent: state.colors.accent })
+    composeImage(sample, [], drawStyleFrame(sample), { width: 120, placeholders: true, type: 'image/png' })
+      .then(dataUrl => { img.src = dataUrl })
+      .catch(() => {})
+    const count = `${s.slots.length} foto`
+    const filter = s.filter === NO_FILTER ? '' : ` · ${FILTERS.find(f => f.id === s.filter).name}`
+    return el('label', { class: 'theme-frame' },
+      el('input', { type: 'checkbox', checked: state.options.styles.includes(s.id), onchange: e => toggle('styles', STYLES, s.id, e.target.checked) }),
+      img, el('span', {}, s.name, el('span', { class: 'muted small', text: ` ${count}${filter}` })))
+  }))
+
   const saveBtn = el('button', { class: 'btn btn-outline', type: 'button', text: 'Simpan', onclick: () => save(false) })
   const saveActiveBtn = el('button', { class: 'btn btn-primary', type: 'button', text: 'Simpan & aktifkan', onclick: () => save(true) })
 
@@ -219,7 +253,7 @@ function openThemeEditor(theme, onSaved) {
     el('label', { class: 'switch' }, inkAuto, el('span', { text: 'Warna teks otomatis' })),
     inkWarning,
     el('div', { class: 'field' }, el('label', { text: 'Frame untuk tema ini' }),
-      el('span', { class: 'muted small', text: 'Tidak ada yang dicentang = semua frame aktif dipakai.' }),
+      el('span', { class: 'muted small', text: 'Tidak ada frame maupun gaya yang dicentang = semua frame aktif dipakai.' }),
       frameBox,
       el('div', { class: 'row' }, el('button', {
         class: 'btn btn-sm btn-outline', type: 'button', text: 'Unggah frame baru', disabled: false,
@@ -228,7 +262,16 @@ function openThemeEditor(theme, onSaved) {
           state.templateIds.push(created.id)
           renderFrames()
         })
-      })))
+      }))),
+    el('div', { class: 'field' }, el('label', { text: 'Gaya siap pakai' }),
+      el('span', { class: 'muted small', text: 'Bingkai dan filternya sudah jadi satu. Teksnya memakai nama acara dan tanggal hari itu.' }),
+      styleBox),
+    el('div', { class: 'field' }, el('label', { text: 'Filter yang boleh dipilih tamu' }),
+      el('span', { class: 'muted small', text: 'Satu yang dicentang = langsung dipakai tanpa bertanya. Tidak ada = foto asli. Foto tanpa filter selalu ikut disimpan.' }),
+      filterBox),
+    el('label', { class: 'switch' },
+      el('input', { type: 'checkbox', checked: state.options.fisheye, onchange: e => { state.options.fisheye = e.target.checked } }),
+      el('span', { text: 'Tamu boleh memakai efek fish eye' }))
   )
 
   const modal = openModal({
@@ -297,12 +340,15 @@ function openThemeEditor(theme, onSaved) {
         colors: state.colors,
         // frame yang sudah dihapus tidak ikut disimpan lagi
         templateIds: templates ? state.templateIds.filter(id => templates.some(t => t.id === id)) : state.templateIds,
+        options: state.options,
         logoData: state.newLogo || undefined,
         removeLogo: state.removeLogo || undefined
       }, { timeoutMs: 120000 })
       theme = result // kalau aktivasi gagal, Simpan berikutnya mengubah tema ini, bukan membuat kembar
       if (activate) await adminApi('activateTheme', { themeId: result.id })
-      toast(activate ? 'Tema disimpan dan diaktifkan' : 'Tema disimpan', 'ok')
+      const { filters, styles, fisheye } = state.options
+      if (!result.options && (filters.length || styles.length || fisheye)) toast('Tema disimpan, tapi filter dan gaya belum: perlu backend versi baru.', 'bad')
+      else toast(activate ? 'Tema disimpan dan diaktifkan' : 'Tema disimpan', 'ok')
       modal.close()
       onSaved()
     } catch (err) {

@@ -21,7 +21,7 @@ const SHEETS = {
   PrintJobs: ['id', 'sessionId', 'copies', 'status', 'error', 'createdAt', 'updatedAt'],
   Devices: ['id', 'name', 'tokenHash', 'createdAt', 'revoked'],
   Templates: ['id', 'name', 'active', 'sortOrder', 'frameFileId', 'config', 'updatedAt'],
-  Themes: ['id', 'name', 'tagline', 'logoFileId', 'colors', 'templateIds', 'updatedAt']
+  Themes: ['id', 'name', 'tagline', 'logoFileId', 'colors', 'templateIds', 'updatedAt', 'options']
 }
 
 // Tipe kolom selain string (semua disimpan sebagai teks di Sheets)
@@ -35,7 +35,8 @@ const COLUMN_TYPES = {
   config: 'json',
   theme: 'json',
   colors: 'json',
-  templateIds: 'json'
+  templateIds: 'json',
+  options: 'json'
 }
 
 const ADMIN_TOKEN_TTL = 6 * 60 * 60   // detik (maks CacheService = 21600)
