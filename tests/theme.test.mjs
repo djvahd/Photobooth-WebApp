@@ -27,7 +27,7 @@ check('warna teks manual dihormati walau kurang kontras', manual['--ink'] === '#
 check('warna status tidak ikut tema', !Object.keys(manual).some(k => /success|warning|danger|warn/.test(k)))
 
 const file = readFileSync(new URL('../shared/logo.svg', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
-check('logo bertema sebentuk dengan logo.svg', logoSvg('#ff78ae') === file)
+check('logo bertema sebentuk dengan logo.svg', logoSvg('#2b2b2b') === file)
 const t = { colors: { accent: '#7f1d2d' } }
 check('tema tanpa logo → logo bawaan ikut warna tema', decodeURIComponent(themeLogo(t)).includes('#7f1d2d'))
 check('logo unggahan didahulukan', themeLogo({ ...t, logoId: 'x' }, 'data:unggahan') === 'data:unggahan' && themeLogo({ ...t, logoId: 'x' }) === null)
