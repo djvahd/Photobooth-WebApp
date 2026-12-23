@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#ffffff">
   <title>Photobooth</title>
   <link rel="icon" href="../shared/logo.svg" type="image/svg+xml">
+  <!-- media="print": font tidak menahan tampilan saat internet macet -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Montserrat:wght@600;700;800&amp;display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="../shared/tokens.css">
   <link rel="stylesheet" href="css/kiosk.css">
   <script type="module" src="js/app.js"></script>
@@ -19,6 +21,7 @@
         <span class="eyebrow">Pengaturan awal</span>
         <h1>Hubungkan kiosk</h1>
         <p class="muted">Di halaman admin buka <b>Perangkat → Tambah kiosk</b>, lalu masukkan kode 6 digit yang muncul.</p>
+        <p id="pair-pending" class="pair-pending" role="status" hidden></p>
 
         <div class="field">
           <label for="pair-name">Nama perangkat</label>
@@ -143,7 +146,7 @@
         <span class="eyebrow">Selesai! <svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#confetti"/></svg></span>
         <h1>Scan untuk ambil fotomu</h1>
         <div id="qr" class="qr" role="img" aria-label="QR code untuk mengunduh foto"></div>
-        <p class="muted">Foto sedang diunggah. Kalau belum muncul, buka lagi link-nya beberapa saat kemudian.</p>
+        <p id="done-note" class="muted">Foto sedang diunggah. Kalau belum muncul, buka lagi link-nya beberapa saat kemudian.</p>
         <button class="btn btn-primary btn-lg" type="button" data-action="home">Selesai</button>
         <p class="muted small">Kembali otomatis dalam <b id="done-timer">45</b> detik</p>
       </div>

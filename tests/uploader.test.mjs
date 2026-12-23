@@ -162,9 +162,12 @@ call('revokeDevice', { adminToken, deviceId: first.deviceId })
 uploader.kick()
 check('kiosk dicabut → foto tetap di perangkat', await until(() => uploader.getUploadState().unauthorized) && !!(await outbox.get(half.sessionId)))
 await idle()
+check('jumlah foto yang menunggu tetap diketahui selama belum di-pairing', uploader.getUploadState().pending === 1)
 const second = pair()
 setDevice(second.deviceToken, second.name)
-uploader.kick()
+const retried = uploader.retryFailed() // yang dipanggil kiosk setelah pairing
+check('penolakan lama langsung dilupakan setelah pairing ulang', !uploader.getUploadState().unauthorized)
+await retried
 check('setelah pairing ulang, sesi lama selesai terkirim', await until(() => download(half) === 'complete'))
 await idle()
 const other = call('uploadFile', { deviceToken: pair().deviceToken, sessionId: half.sessionId, kind: 'final', data: jpg })
@@ -260,6 +263,15 @@ await idle()
   check('frame tema terhapus → semua frame aktif', await pick(loadTemplates, ['tpl-hilang']) === 'FA,FB')
   intercept = b => (b.action === 'listTemplates' ? 'putus' : undefined)
   check('offline → daftar tersimpan tetap disaring menurut tema', await pick(loadTemplates, [fa]) === 'FA')
+  {
+    // daftar baru tersimpan selagi permintaan lama macet: jangan kembali ke daftar lama
+    const { kv } = await import('../kiosk/js/db.js')
+    const before = await kv.get('templates')
+    intercept = async b => { if (b.action === 'listTemplates') { await kv.set('templates', [{ id: 'baru', name: 'BARU' }]); return 'putus' } }
+    check('permintaan lama yang gagal memakai daftar terbaru', await pick(loadTemplates, ['baru']) === 'BARU')
+    await kv.set('templates', before)
+    intercept = b => (b.action === 'listTemplates' ? 'putus' : undefined)
+  }
   check('ganti tema butuh daftar terbaru, bukan cache', await fetchTemplates().then(() => false, () => true))
   intercept = null
 

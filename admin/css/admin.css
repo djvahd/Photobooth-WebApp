@@ -1,8 +1,24 @@
 /* admin.css — panel admin (desktop & tablet) */
 
+/* warna status khusus admin, supaya teksnya terbaca (minimal 4,5:1); kiosk memakai tokens.css */
 body {
+  --success: #146c2e;
+  --danger: #b3261e;
+  --warning: #855000;
   background: var(--surface);
 }
+
+/* mode gelap */
+[data-theme] body {
+  --success: #7bd88f;
+  --success-tint: #17331f;
+  --danger: #ff9c92;
+  --danger-tint: #42201d;
+  --warning: #f5c463;
+  --warn-fill-tint: #3a2f10;
+}
+
+html:not([data-theme]) .chip.is-warn::before { background: #a86b00; }
 
 .muted { color: var(--muted); margin: 0; }
 .small { font-size: 0.85rem; }
@@ -879,8 +895,8 @@ body.printer-off .print-only { display: none !important; }
   transition: opacity 0.4s ease, transform 0.4s ease;
 }
 
-.toast-ok { background: var(--success); }
-.toast-bad { background: var(--danger); }
+.toast-ok { background: #146c2e; }
+.toast-bad { background: #b3261e; }
 .toast-warn { background: var(--warn-fill); color: #1a1a1a; }
 .toast.is-leaving { opacity: 0; transform: translateY(8px); }
 
@@ -914,6 +930,34 @@ body.printer-off .print-only { display: none !important; }
   .detail-main,
   .editor { grid-template-columns: minmax(0, 1fr); }
   .editor-canvas { height: 55vh; }
+}
+
+/* antrean cetak di HP: satu job = satu kartu, tidak perlu digeser ke samping */
+@media (max-width: 640px) {
+  .jobs,
+  .jobs tbody { display: block; }
+  .jobs thead { display: none; }
+
+  .jobs tr {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    align-items: center;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .jobs tr:last-child { border-bottom: 0; }
+  .jobs td { padding: 0; border: 0; }
+  .jobs td:first-child { grid-row: 1 / span 3; align-self: start; }
+  .jobs td:nth-child(2) { grid-column: 2 / -1; overflow-wrap: anywhere; }
+  .jobs td:nth-child(4) { grid-column: 2; grid-row: 2; }
+  .jobs td:nth-child(5) { grid-column: 2 / -1; }
+  .jobs .job-copies { grid-column: 3; grid-row: 2; }
+  .jobs .job-copies::after { content: " lembar"; }
+  .jobs .job-thumb { width: 56px; height: 56px; }
+  .jobs .actions { grid-column: 1 / -1; justify-content: flex-start; margin-top: 6px; }
+  .jobs .actions .btn { flex: 1 1 auto; height: 44px; }
 }
 
 /* kartu kecil: petunjuk tidak terbaca, beri tempat untuk logo */

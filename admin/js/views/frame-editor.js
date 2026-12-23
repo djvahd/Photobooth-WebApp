@@ -13,7 +13,8 @@ import { el, toast, openModal, confirmDialog } from '../ui.js'
 const MAX_FRAME_MB = 15
 const MIN_SLOT = 20
 
-export function openEditor(template, frameSrc, onSaved) {
+// offWarning: akibat menonaktifkan frame ini, ditanyakan sebelum disimpan
+export function openEditor(template, frameSrc, onSaved, offWarning) {
   const state = {
     id: template ? template.id : null,
     name: template ? template.name : '',
@@ -88,7 +89,8 @@ export function openEditor(template, frameSrc, onSaved) {
       el('button', { class: 'btn btn-outline', type: 'button', text: 'Batal', onclick: () => modal.tryClose() }),
       saveBtn
     ],
-    canClose: () => snapshot() === saved || confirmDialog('Perubahan frame belum disimpan. Tutup tanpa menyimpan?', { okText: 'Tutup tanpa menyimpan', danger: true }),
+    isDirty: () => snapshot() !== saved,
+    discardText: 'Perubahan frame belum disimpan. Tutup tanpa menyimpan?',
     onClose: () => window.removeEventListener('resize', layout)
   })
 
@@ -255,6 +257,7 @@ export function openEditor(template, frameSrc, onSaved) {
     if (!state.config || !state.frameSrc) return toast('Pilih gambar frame dulu', 'bad')
     if (!state.name.trim()) return toast('Nama frame wajib diisi', 'bad')
     if (!state.config.slots.length) return toast('Tambahkan minimal satu kotak foto', 'bad')
+    if (offWarning && !state.active && !await confirmDialog(`${offWarning} Simpan sebagai nonaktif?`, { okText: 'Simpan nonaktif', danger: true })) return
 
     saveBtn.disabled = true
     saveBtn.textContent = state.newFrameData ? 'Mengupload frame…' : 'Menyimpan…'

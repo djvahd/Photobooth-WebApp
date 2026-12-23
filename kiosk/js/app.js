@@ -231,6 +231,7 @@ async function openFrames() {
   const grid = $('frame-grid')
   const err = $('frames-error')
   err.hidden = true
+  $('frames-loading').hidden = true
   grid.replaceChildren()
   guestLook = {}
 
@@ -291,6 +292,7 @@ async function openFrames() {
 
 async function selectTemplate(template, card) {
   if (card) card.classList.add('is-loading')
+  else $('frames-loading').hidden = false // satu-satunya frame: tidak ada kartu yang bisa ditandai
   const myFlow = flowId
   try {
     const frameSrc = await getFrameSrc(template)
@@ -301,7 +303,10 @@ async function selectTemplate(template, card) {
     if (card) card.classList.remove('is-loading')
     if (myFlow !== flowId) return
     if (error.code === 'unauthorized') return handleUnauthorized()
-    $('frames-error').textContent = 'Frame ini belum bisa dimuat (periksa internet). Pilih frame lain.'
+    $('frames-loading').hidden = true
+    $('frames-error').textContent = card
+      ? 'Frame ini belum bisa dimuat (periksa internet). Pilih frame lain, atau panggil petugas.'
+      : 'Frame belum bisa dimuat karena koneksi bermasalah. Ketuk Kembali lalu coba lagi, atau panggil petugas.'
     $('frames-error').hidden = false
   }
 }
@@ -767,6 +772,19 @@ function randomToken() {
    STATUS & HEARTBEAT
 ========================= */
 
+// layar QR: menurut sesi tamu ini sendiri, karena error bisa berasal dari sesi lain di antrean
+async function renderDoneNote(state) {
+  if (!session) return
+  const { sessionId } = session
+  const waiting = (await outbox.list()).some(i => i.sessionId === sessionId)
+  if (!session || session.sessionId !== sessionId) return
+  $('done-note').textContent = !waiting
+    ? 'Fotomu sudah terkirim dan bisa langsung dibuka.'
+    : !navigator.onLine || state.lastError
+      ? 'Koneksi di sini sedang bermasalah, jadi fotomu belum terkirim. Fotomu aman di kiosk ini dan muncul di link itu setelah terkirim. Simpan link-nya dulu ya.'
+      : 'Foto sedang diunggah. Kalau belum muncul, buka lagi link-nya beberapa saat kemudian.'
+}
+
 function renderStatus(state) {
   // chip hanya muncul kalau ada masalah; kondisi normal (termasuk sedang upload) disembunyikan
   const chip = $('status-chip')
@@ -788,6 +806,13 @@ function renderStatus(state) {
   } else {
     chip.hidden = true
   }
+
+  renderDoneNote(state).catch(() => {})
+
+  // kiosk belum terhubung: foto yang tertahan disebut di layar pairing
+  const waiting = state.pending + state.failed
+  $('pair-pending').hidden = !waiting
+  $('pair-pending').textContent = `${waiting} sesi foto belum terkirim. Fotonya aman di perangkat ini dan dikirim otomatis setelah kiosk terhubung lagi. Jangan hapus data browser.`
 
   if (state.unauthorized && getDevice()) handleUnauthorized()
 }
