@@ -80,7 +80,12 @@ export function mount(root) {
   })
   more.addEventListener('click', () => load(false))
 
+  let request = 0 // hanya jawaban permintaan terakhir yang dipakai; pencarian lama bisa dijawab belakangan
+  let loading = false
+
   async function load(reset) {
+    const mine = ++request
+    loading = true
     try {
       const [result] = await Promise.all([
         adminApi('listSessions', stuckOnly
@@ -89,7 +94,10 @@ export function mount(root) {
         // nama kiosk hanya pelengkap: kalau gagal dimuat, ID-nya yang tampil
         reset ? loadDeviceNames().catch(() => {}) : null
       ])
-      items = reset ? result.items : items.concat(result.items)
+      if (mine !== request) return
+      // sesi baru menggeser urutan di server, jadi halaman berikutnya bisa berisi sesi yang sudah tampil
+      const shown = new Set(reset ? [] : items.map(s => s.id))
+      items = (reset ? [] : items).concat(result.items.filter(s => !shown.has(s.id)))
       total = result.total
       if (stuckOnly) {
         items = items.filter(s => s.status === 'uploading') // backend lama mengabaikan status
@@ -97,8 +105,10 @@ export function mount(root) {
       }
       render()
     } catch (err) {
-      if (err.code === 'unauthorized') return
+      if (err.code === 'unauthorized' || mine !== request) return
       grid.replaceChildren(errorState(err, () => load(true)))
+    } finally {
+      if (mine === request) loading = false
     }
   }
 
@@ -146,7 +156,7 @@ export function mount(root) {
   load(true)
   // muat ulang berkala hanya saat melihat halaman pertama tanpa pencarian
   const timer = setInterval(() => {
-    if (!query && !stuckOnly && items.length <= PAGE_SIZE && !document.querySelector('dialog[open]')) load(true)
+    if (!loading && !query && !stuckOnly && items.length <= PAGE_SIZE && !document.querySelector('dialog[open]')) load(true)
   }, REFRESH_MS)
 
   const offStatus = onStatus(status => {
