@@ -131,13 +131,14 @@ Alur tamu: **Mulai → pilih frame → foto (hitung mundur, otomatis) → review
 - **Dibuka tanpa internet:** setelah sekali dibuka saat online, `/kiosk/` tetap bisa dibuka dan dimuat ulang saat offline
   (`kiosk/sw.js`). Pakai alamat `/kiosk/`, bukan `/`. Versi baru dipakai saat halaman dibuka lagi, tidak di tengah sesi tamu.
 - **Pengaturan tersembunyi:** tekan lama 5 detik pada judul di halaman awal → status upload,
-  pilihan kamera, coba upload lagi, layar penuh. Memutus kiosk dilakukan dari admin: **Perangkat → Cabut akses**.
+  pilihan kamera, suara, coba upload lagi, layar penuh. Memutus kiosk dilakukan dari admin: **Perangkat → Cabut akses**.
 - **Ubah durasi hitung mundur, kualitas foto, dll.:** `kiosk/js/config.js`. Nama acara dan logo (`shared/logo.svg`): `shared/brand.js`.
 - Kalau belum ada template di admin, kiosk memakai frame bawaan `kiosk/assets/frame.png`.
-- Foto **tidak di-mirror**, dan pratinjau kamera sudah dipotong sesuai kotak foto di frame: yang terlihat di layar sama dengan hasil foto.
+- Pratinjau kamera tampil **seperti cermin** supaya tamu mudah bergaya; foto, live photo, dan hasil cetak **tidak dibalik**, jadi tulisan di baju tetap terbaca. Pratinjau sudah dipotong sesuai kotak foto di frame.
 - **Review:** *Simpan* menyimpan foto dan ikut cetak otomatis. Waktu habis: foto tersimpan, tidak dicetak otomatis. *Batal* membuang sesi.
 - **Live photo:** video 3 detik tanpa suara direkam selama hitung mundur, dan tamu diberi tahu sebelum mulai. Menyala secara bawaan; matikan di admin > Pengaturan. Videonya dikirim paling akhir dan boleh gagal: foto, QR, dan cetak tidak menunggunya. Butuh Chrome atau Edge yang bisa merekam MP4; kalau tidak, kiosk berjalan tanpa live photo.
 - **Refresh atau crash sebelum Simpan:** dalam 5 menit sesi dilanjutkan; lebih lama dari itu, foto yang sudah lengkap disimpan tanpa dicetak.
+- **Suara:** tik saat hitung mundur dan bunyi jepretan, menyala secara bawaan. Matikan per perangkat di pengaturan tersembunyi. Volumenya mengikuti volume perangkat.
 - **Pilih kamera:** semua kamera yang terbaca browser bisa dipakai (webcam USB, kamera HP/tablet, DSLR lewat capture card atau aplikasi webcam).
   Pilihan berlaku untuk perangkat itu saja. Kalau kameranya tidak terpasang, kiosk memakai kamera lain dan memberi tahu admin.
 

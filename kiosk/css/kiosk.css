@@ -352,7 +352,12 @@ body {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   background: var(--surface-2);
-  /* sengaja TIDAK di-mirror: tampilan = hasil foto */
+}
+
+/* pratinjau seperti cermin; foto dan live photo tidak dibalik. Kanvas filter dibalik saat digambar (look-bar.js),
+   supaya cap tanggalnya tetap terbaca */
+#video {
+  transform: scaleX(-1);
 }
 
 /* pratinjau filter: menumpuk persis di atas video, di bawah hitung mundur */

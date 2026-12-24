@@ -8,12 +8,19 @@ const FRAME_MS = 33           // paling cepat 30 gambar per detik
 const SLOW_MS = 22            // lebih lama dari ini per gambar: resolusi pratinjau diturunkan
 const PREVIEW_SIZES = [960, 720, 540, 400] // sisi terpanjang (px)
 
+// mirror: gambarnya dibalik seperti cermin, sebelum filter dipasang, jadi cap tanggal tetap terbaca
+function drawCrop(ctx, source, c, w, h, mirror) {
+  if (mirror) ctx.setTransform(-1, 0, 0, 1, w, 0)
+  ctx.drawImage(source, c.x, c.y, c.w, c.h, 0, 0, w, h)
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+}
+
 /**
  * Isi baris filter. Tidak ada yang bisa dipilih → baris disembunyikan, tamu tidak ditanya.
  * @param options   dari lookOptions(): { filters, fisheye }
  * @param look      { filter, fisheye, date } yang sedang terpasang
  * @param onChange  dipanggil dengan { filter } atau { fisheye }
- * @returns fungsi (source, width, height) yang menggambar ulang semua thumbnail dari foto atau video itu
+ * @returns fungsi (source, width, height, mirror) yang menggambar ulang semua thumbnail dari foto atau video itu
  */
 export function renderFilterBar(bar, { options, look, onChange }) {
   const current = Object.assign({}, look)
@@ -53,17 +60,18 @@ export function renderFilterBar(bar, { options, look, onChange }) {
   const active = chips.find(c => c.pressed())
   if (active) bar.scrollLeft = active.button.offsetLeft - bar.offsetLeft - (bar.clientWidth - active.button.offsetWidth) / 2
 
-  return (source, width, height) => {
+  return (source, width, height, mirror) => {
     const crop = cropToAspect(width, height, THUMB.width / THUMB.height)
     for (const { ctx, sample } of chips) {
-      ctx.drawImage(source, crop.x, crop.y, crop.w, crop.h, 0, 0, THUMB.width, THUMB.height)
+      drawCrop(ctx, source, crop, THUMB.width, THUMB.height, mirror)
       applyLook(ctx, sample())
     }
   }
 }
 
 /**
- * Pratinjau kamera dengan filter: canvas menutupi video hanya kalau ada filter atau efek.
+ * Pratinjau kamera dengan filter: canvas menutupi video hanya kalau ada filter atau efek. Dibalik seperti cermin,
+ * sama dengan videonya (kiosk.css); hasil foto tidak.
  * @param read  () => { look, aspect, drawThumbs }; dibaca tiap gambar, jadi pilihan baru langsung terlihat
  * @returns fungsi untuk menghentikannya
  */
@@ -86,7 +94,7 @@ export function startLivePreview(video, canvas, read) {
     try {
       if (now - lastThumbs > THUMB_EVERY_MS) {
         lastThumbs = now
-        drawThumbs(video, vw, vh)
+        drawThumbs(video, vw, vh, true)
       }
       if (!hasLook(look)) {
         canvas.hidden = true
@@ -99,7 +107,7 @@ export function startLivePreview(video, canvas, read) {
       const w = Math.round(c.w * scale)
       const h = Math.round(c.h * scale)
       if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h })
-      ctx.drawImage(video, c.x, c.y, c.w, c.h, 0, 0, w, h)
+      drawCrop(ctx, video, c, w, h, true)
       applyLook(ctx, look)
       canvas.hidden = false
 

@@ -13,6 +13,7 @@ import {
 } from './camera.js'
 import { composeImage } from './compose.js'
 import { recordLive, mp4Type } from './live.js'
+import { soundOn, setSound, unlockSound, tick, shutter } from './sound.js'
 import { checkStorage, storageLow, markStorageLow } from './storage.js'
 import { PIN_PATTERN } from '../../shared/pin.js'
 import { storePin, pinIsSet, checkPin } from './pin.js'
@@ -234,6 +235,7 @@ async function watchStorage() {
 
 $('start-btn').addEventListener('click', () => {
   enterFullscreen()
+  unlockSound()
   openFrames()
 })
 
@@ -464,7 +466,7 @@ function begin() {
   if (mode === 'ready') shoot(pendingShots, flowId)
 }
 
-$('shoot-btn').addEventListener('click', begin)
+$('shoot-btn').addEventListener('click', () => { unlockSound(); begin() }) // sesi yang dipulihkan tidak lewat tombol Mulai
 
 // ulangi foto: foto lain sudah ada, jadi kembali ke review; selain itu ke awal
 function leaveCamera() {
@@ -528,6 +530,7 @@ async function shoot(indices, myFlow) {
     session.videos = Object.assign([], session.videos, { [index]: null }) // video foto yang diulang tidak berlaku lagi
     pendingShots = indices.slice(n + 1) // foto ini sudah aman, jangan diulang kalau kamera lepas sekarang
     saveDraft(session)
+    shutter()
     flash()
     if (recording) attachLive(recording, index)
     recording = null
@@ -546,6 +549,7 @@ async function bigCountdown(seconds, myFlow) {
     const num = document.createElement('span')
     num.textContent = s
     el.replaceChildren(num)
+    tick()
     await wait(1000)
   }
   el.hidden = true
@@ -1107,6 +1111,15 @@ function setupSettings() {
     $('camera-picker').hidden = true
     $('set-choose-camera').hidden = false
   })
+
+  const renderSound = () => { $('set-sound').textContent = soundOn() ? 'Matikan suara' : 'Nyalakan suara' }
+  $('set-sound').addEventListener('click', () => {
+    setSound(!soundOn())
+    unlockSound()
+    tick() // contoh; sunyi kalau baru dimatikan
+    renderSound()
+  })
+  renderSound()
 
   $('set-export').addEventListener('click', () => copyWaitingPhotos($('set-export'), $('set-export-info')))
   $('set-close').addEventListener('click', () => dialog.close())

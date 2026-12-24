@@ -9,7 +9,7 @@ Kerjakan berurutan. Kalau hasilnya berbeda, catat nomor langkah, jam, dan pesan 
 |---|---|---|
 | | **Webcam** | |
 | 1 | Tekan lama judul di layar awal 5 detik → **Pilih kamera** → pilih webcam → **Pakai kamera ini** | Gambar webcam tampil, nama dan resolusinya benar |
-| 2 | Ambil satu sesi, lalu **Simpan** | Foto tajam, tidak terbalik, dan sama dengan pratinjau. Layar QR muncul |
+| 2 | Ambil satu sesi, lalu **Simpan** | Terdengar tik di tiap angka dan bunyi jepretan. Pratinjau seperti cermin, tapi fotonya tidak terbalik (tulisan di baju terbaca). Foto tajam, dan bagian yang terpotong sama dengan pratinjau. Layar QR muncul |
 | 3 | Buka **Sesi foto** di admin | Sesi itu ada dan lengkap dalam 1-2 menit |
 | 4 | Cabut webcam di layar kamera, lalu pasang lagi | Kiosk memakai kamera lain atau memberi pesan; foto yang sudah diambil tetap ada |
 | | **Printer Canon G3020** | |
