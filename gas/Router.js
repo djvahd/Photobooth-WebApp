@@ -36,6 +36,7 @@ function routes_() {
     createSession: { auth: 'kiosk', handler: createSession_ },
     uploadFile: { auth: 'kiosk', handler: uploadFile_ },
     getDownload: { auth: 'public', handler: getDownload_ },
+    getVideo: { auth: 'public', handler: getVideo_ }, // dibuka dengan token download, sama seperti getDownload
     listSessions: { auth: 'admin', handler: listSessions_ },
     getSession: { auth: 'admin', handler: getSession_ },
     deleteSession: { auth: 'admin', handler: deleteSession_ },

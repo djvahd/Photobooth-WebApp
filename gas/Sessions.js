@@ -9,9 +9,11 @@
  *   2. uploadFile     { sessionId, downloadToken, kind: "photo", index: 0..n-1, data }  (per foto)
  *      uploadFile     { sessionId, downloadToken, kind: "final", data }
  *      autoPrint: false di uploadFile = jangan dicetak otomatis
+ *   3. uploadFile     { sessionId, downloadToken, kind: "video", index, data }  (live photo, MP4, boleh tidak ada)
+ *      createSession menyebut jumlahnya di videoCount. Video tidak pernah memengaruhi status sesi.
  *   Status sesi otomatis jadi "complete" setelah semua foto + final masuk.
  *
- * Struktur Drive: Photobooth/Sessions/<yyyy-MM-dd>/<sessionId>/photo-1.jpg … final.png
+ * Struktur Drive: Photobooth/Sessions/<yyyy-MM-dd>/<sessionId>/photo-1.jpg … live-1.mp4 … final.png
  * Setiap file di-share "Anyone with the link (Viewer)" supaya bisa tampil di
  * halaman download; foldernya sendiri tidak di-share.
  */
@@ -29,6 +31,7 @@ function createSession_(body, ctx) {
   const downloadToken = str_(body.downloadToken, 'downloadToken', { pattern: DOWNLOAD_TOKEN_PATTERN })
   const templateId = str_(body.templateId, 'templateId', { optional: true, max: 64, pattern: /^[A-Za-z0-9-]*$/ })
   const photoCount = int_(body.photoCount, 'photoCount', { min: 1, max: MAX_PHOTOS_PER_SESSION })
+  const videoCount = int_(body.videoCount, 'videoCount', { min: 0, max: photoCount, def: 0 })
   const createdAt = clientDate_(body.createdAt)
 
   return withLock_(() => {
@@ -58,7 +61,8 @@ function createSession_(body, ctx) {
       photoFileIds: new Array(photoCount).fill(''),
       finalFileId: '',
       legacyFolderId: '',
-      theme: sessionTheme_(body.theme)
+      theme: sessionTheme_(body.theme),
+      videos: videoCount ? { expected: videoCount, ids: new Array(photoCount).fill('') } : null
     })
     return sessionSummary_(row)
   })
@@ -76,12 +80,14 @@ const DELETED_UPLOAD = { status: 'complete', alreadyUploaded: true }
 
 function uploadFile_(body, ctx) {
   const id = str_(body.sessionId, 'sessionId', { pattern: SESSION_ID_PATTERN })
-  const kind = str_(body.kind, 'kind', { pattern: /^(photo|final)$/ })
+  const kind = str_(body.kind, 'kind', { pattern: /^(photo|final|video)$/ })
 
   const row = table_('Sessions').findBy('id', id)
   if (!row) throw new AppError('not_found', 'Sesi belum dibuat (panggil createSession dulu)')
   if (!ownsSession_(row, ctx, body.downloadToken)) throw new AppError('forbidden', 'Sesi ini milik perangkat lain')
   if (isDeleted_(row.status)) return DELETED_UPLOAD
+
+  if (kind === 'video') return uploadVideo_(row, body)
 
   let index = null
   if (kind === 'photo') {
@@ -147,6 +153,64 @@ function uploadFile_(body, ctx) {
   return { status: saved.status, alreadyUploaded: false }
 }
 
+// Live photo: pelengkap satu foto. Terpisah dari foto supaya tidak menyentuh status sesi atau cetak otomatis.
+function uploadVideo_(row, body) {
+  const index = int_(body.index, 'index', { min: 0, max: row.photoCount - 1 })
+  if (videoIds_(row)[index]) return { status: row.status, alreadyUploaded: true }
+
+  const { bytes } = decodeBase64_(body.data, ['video/mp4'], MAX_VIDEO_BYTES)
+  if (!isMp4_(bytes)) throw new AppError('invalid_input', 'Live photo harus berupa video MP4 yang utuh')
+
+  const file = DriveApp.getFolderById(row.folderId).createFile(Utilities.newBlob(bytes, 'video/mp4', `live-${index + 1}.mp4`))
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW)
+
+  try {
+    return withLock_(() => {
+      const sessions = table_('Sessions')
+      const fresh = sessions.findBy('id', row.id)
+      const deleted = isDeleted_(fresh.status)
+      const ids = videoIds_(fresh)
+      if (deleted || ids[index]) { // dihapus admin selagi dikirim, atau request kembar
+        if (deleted) file.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.VIEW)
+        file.setTrashed(true)
+        return deleted ? DELETED_UPLOAD : { status: fresh.status, alreadyUploaded: true }
+      }
+      ids[index] = file.getId()
+      const received = ids.filter(Boolean).length
+      const expected = Math.max(received, (fresh.videos && fresh.videos.expected) || 0)
+      sessions.update(fresh, { videos: { expected, ids }, updatedAt: nowIso_() })
+      // jawaban getDownload yang tersimpan dengan video lebih sedikit dari ini dianggap basi
+      CacheService.getScriptCache().put('vid_' + fresh.downloadToken, String(received), DOWNLOAD_CACHE_TTL)
+      return { status: fresh.status, alreadyUploaded: false }
+    })
+  } catch (err) {
+    if (err.code === 'busy') file.setTrashed(true)
+    throw err
+  }
+}
+
+function videoIds_(row) {
+  const ids = (row.videos && row.videos.ids) || []
+  return Array.from({ length: row.photoCount }, (_, i) => ids[i] || '')
+}
+
+// Susunan kotak MP4: ftyp di depan, moov dan mdat ada, dan ukurannya pas sampai byte terakhir (tidak terpotong)
+function isMp4_(bytes) {
+  const u8 = i => bytes[i] & 255 // byte GAS bertanda
+  const u32 = i => u8(i) * 16777216 + u8(i + 1) * 65536 + u8(i + 2) * 256 + u8(i + 3)
+  const seen = {}
+  let at = 0
+  while (at + 8 <= bytes.length) {
+    const type = String.fromCharCode(u8(at + 4), u8(at + 5), u8(at + 6), u8(at + 7))
+    let size = u32(at)
+    if (size === 1 && at + 16 <= bytes.length) size = u32(at + 8) * 4294967296 + u32(at + 12)
+    if (size < 8 || (at === 0 && type !== 'ftyp')) return false
+    seen[type] = true
+    at += size
+  }
+  return at === bytes.length && !!seen.moov && !!seen.mdat
+}
+
 /* =========================
    TAMU (halaman download)
 ========================= */
@@ -154,12 +218,15 @@ function uploadFile_(body, ctx) {
 function getDownload_(body) {
   const token = str_(body.token, 'token', { pattern: DOWNLOAD_TOKEN_PATTERN })
 
-  // sesi yang sudah lengkap tidak berubah lagi → jawaban boleh di-cache
+  // sesi yang sudah lengkap hanya bisa bertambah live photo → jawaban boleh di-cache
   const cache = CacheService.getScriptCache()
   // tanda hapus dilihat lebih dulu: jawaban lama bisa masuk cache tepat saat sesinya dihapus
   if (cache.get('del_' + token)) throw deletedError_()
   const cached = cache.get('dl_' + token)
-  if (cached) return JSON.parse(cached)
+  if (cached) {
+    const saved = JSON.parse(cached)
+    if ((saved.videos || []).filter(Boolean).length >= Number(cache.get('vid_' + token) || 0)) return saved
+  }
 
   const row = table_('Sessions').findBy('downloadToken', token)
   if (row && isDeleted_(row.status)) throw deletedError_()
@@ -184,10 +251,34 @@ function getDownload_(body) {
     createdAt: row.createdAt,
     final: fileUrls_(row.finalFileId),
     photos,
+    videos: videoIds_(row).map(videoFile_), // urutannya sama dengan photos; null = foto itu tanpa live photo
+    videosPending: videosPending_(row),
     theme
   }
   cache.put('dl_' + token, JSON.stringify(result), DOWNLOAD_CACHE_TTL)
   return result
+}
+
+// Isi satu live photo. Drive menolak video yang dipasang di halaman lain (403), jadi pemutarannya lewat sini;
+// link unduh Drive tetap jalan karena dibuka sebagai halaman.
+function getVideo_(body) {
+  const token = str_(body.token, 'token', { pattern: DOWNLOAD_TOKEN_PATTERN })
+  const index = int_(body.index, 'index', { min: 0, max: MAX_PHOTOS_PER_SESSION - 1 })
+  if (CacheService.getScriptCache().get('del_' + token)) throw deletedError_()
+  const row = table_('Sessions').findBy('downloadToken', token)
+  if (row && isDeleted_(row.status)) throw deletedError_()
+  const id = row && videoIds_(row)[index]
+  if (!id) throw new AppError('not_found', 'Live photo tidak ditemukan')
+  const bytes = DriveApp.getFileById(id).getBlob().getBytes()
+  return { dataUrl: 'data:video/mp4;base64,' + Utilities.base64Encode(bytes) }
+}
+
+function videoFile_(id) {
+  return id ? { id, download: fileUrls_(id).download } : null
+}
+
+function videosPending_(row) {
+  return Math.max(0, ((row.videos && row.videos.expected) || 0) - videoIds_(row).filter(Boolean).length)
 }
 
 /* =========================
@@ -226,6 +317,8 @@ function getSession_(body) {
   const jobs = table_('PrintJobs').findAll('sessionId', [id])
   return Object.assign(sessionSummary_(row, jobs), {
     photos: (row.photoFileIds || []).filter(Boolean).map(fileUrls_),
+    videos: videoIds_(row).map(videoFile_),
+    videosPending: videosPending_(row),
     printJobs: jobs.map(clean_)
   })
 }
@@ -288,6 +381,11 @@ function requireSession_(id) {
   const row = table_('Sessions').findBy('id', id)
   if (!row || isDeleted_(row.status)) throw new AppError('not_found', 'Sesi tidak ditemukan')
   return row
+}
+
+// semua file Drive milik satu sesi
+function sessionFileIds_(row) {
+  return (row.photoFileIds || []).concat(row.finalFileId, videoIds_(row)).filter(Boolean)
 }
 
 function deletedError_() {

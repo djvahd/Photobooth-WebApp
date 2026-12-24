@@ -166,7 +166,8 @@ function saveSettings_(body) {
       printerEnabled: input.printerEnabled === undefined ? old.printerEnabled : !!input.printerEnabled,
       autoPrint: input.autoPrint === undefined ? old.autoPrint : !!input.autoPrint,
       autoPrintCopies: int_(input.autoPrintCopies, 'Jumlah cetak otomatis', { min: 1, max: 10, def: old.autoPrintCopies }),
-      kioskPin: input.kioskPin === undefined ? old.kioskPin : kioskPin_(input.kioskPin)
+      kioskPin: input.kioskPin === undefined ? old.kioskPin : kioskPin_(input.kioskPin),
+      livePhoto: input.livePhoto === undefined ? old.livePhoto : !!input.livePhoto
     }
     setProp_('SETTINGS', JSON.stringify(settings))
 
@@ -197,5 +198,5 @@ function clearPrintQueue_() {
 // yang perlu diketahui kiosk; getSettings tetap khusus admin
 function kioskConfig_() {
   const settings = readSettings_()
-  return { autoPrint: settings.printerEnabled && settings.autoPrint, theme: activeTheme_(), pin: settings.kioskPin }
+  return { autoPrint: settings.printerEnabled && settings.autoPrint, theme: activeTheme_(), pin: settings.kioskPin, livePhoto: settings.livePhoto }
 }

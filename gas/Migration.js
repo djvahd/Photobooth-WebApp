@@ -161,7 +161,7 @@ function compareLegacyFolder_(folder, session) {
   if (missing.length) line.problems.push('tidak ada di salinan: ' + missing.sort().join(', '))
   if (extra.length) line.problems.push('hanya ada di salinan: ' + extra.join(', '))
 
-  const recorded = (session.photoFileIds || []).concat(session.finalFileId)
+  const recorded = sessionFileIds_(session)
   const unseen = copied.filter(f => recorded.indexOf(f.getId()) === -1).map(f => f.getName())
   if (unseen.length) line.problems.push('tersalin tapi tidak tampil di sesi: ' + unseen.join(', '))
   return line

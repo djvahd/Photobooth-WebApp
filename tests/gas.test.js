@@ -13,6 +13,11 @@ const pngParts = [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
 const pngUrl = (...parts) => 'data:image/png;base64,' + Buffer.concat(parts).toString('base64')
 const png = pngUrl(...pngParts)
 const fakePng = 'data:image/png;base64,' + Buffer.from('fake-png').toString('base64')
+// kerangka MP4: kotak (panjang, jenis, isi)
+const box = (type, size) => Buffer.concat([Buffer.from([0, 0, 0, size + 8]), Buffer.from(type), Buffer.alloc(size, 200)])
+const mp4Parts = [box('ftyp', 16), box('moov', 100), box('moof', 40), box('mdat', 200)]
+const mp4Url = (...parts) => 'data:video/mp4;base64,' + Buffer.concat(parts).toString('base64')
+const mp4 = mp4Url(...mp4Parts)
 const tok = () => crypto.randomBytes(24).toString('base64url')
 
 /* ---------- 1. setup ---------- */
@@ -562,6 +567,66 @@ check('error tak terduga → "internal" tanpa detail', err(r4) === 'internal' &&
   folder.createFile = function (blob) { file = createFile.call(this, blob); again('deleteSession', { sessionId: late.sessionId }); return file }
   const reply = call('uploadFile', Object.assign({ kind: 'photo', index: 0, data: jpg }, late))
   check('dihapus saat file sedang dikirim → filenya ikut dibuang', reply.data.status === 'complete' && file.trashed && file.sharing === 'PRIVATE:VIEW')
+}
+
+/* ---------- live photo ---------- */
+{
+  store.cache.clear()
+  const adminToken = call('adminLogin', { password: 'rahasia-admin' }).data.adminToken
+  const admin = (action, body) => call(action, Object.assign({ adminToken }, body))
+  const { deviceToken } = call('pairDevice', { code: admin('createPairingCode').data.code, name: 'Kiosk live' }).data
+  const make = (id, extra) => {
+    const s = { deviceToken, sessionId: id, downloadToken: tok() }
+    call('createSession', Object.assign({ photoCount: 2 }, extra, s))
+    const put = (kind, index, data = kind === 'video' ? mp4 : jpg) => call('uploadFile', Object.assign({ kind, index, data }, s))
+    return Object.assign(s, { put, open: () => call('getDownload', { token: s.downloadToken }).data, row: () => ss.getSheetByName('Sessions').data.find(r => r[0] === id) })
+  }
+  const jobs = id => admin('listPrintJobs', { limit: 500 }).data.filter(j => j.sessionId === id).length
+  admin('saveSettings', { settings: { printerEnabled: true, autoPrint: true } })
+
+  const s = make('sesi-live-1', { videoCount: 2 })
+  check('live photo lebih dulu dari foto: status tidak berubah', s.put('video', 0).data.status === 'uploading' && s.open().status === 'processing' && s.open().received === 0)
+  s.put('photo', 0); s.put('photo', 1)
+  check('sesi lengkap tanpa menunggu live photo', s.put('final').data.status === 'complete')
+  const early = s.open()
+  check('halaman unduh: live photo yang sudah ada, dan jumlah yang menyusul', !!early.videos[0].download && early.videos[1] === null && early.videosPending === 1)
+  const again = s.put('video', 0)
+  check('live photo dikirim ulang → tidak disimpan dua kali', again.data.alreadyUploaded && [...store.files.values()].filter(f => f.name === 'live-1.mp4' && !f.trashed).length === 1)
+  const stale = store.cache.get('dl_' + s.downloadToken)
+  const printed = jobs(s.sessionId)
+  check('live photo terakhir → tetap lengkap', s.put('video', 1).data.status === 'complete')
+  check('live photo tidak membuat cetakan baru', printed === 1 && jobs(s.sessionId) === 1)
+  store.cache.set('dl_' + s.downloadToken, stale) // jawaban lama yang baru masuk cache setelah videonya tercatat
+  check('live photo yang menyusul tetap terlihat walau jawaban lama di-cache', s.open().videos.every(Boolean) && s.open().videosPending === 0)
+  check('isi live photo utuh, dan hanya lewat token', call('getVideo', { token: s.downloadToken, index: 1 }).data.dataUrl === mp4 && err(call('getVideo', { token: tok(), index: 1 })) === 'not_found' && err(call('getVideo', { token: s.downloadToken, index: 5 })) === 'not_found')
+  check('detail admin menyebut live photo', admin('getSession', { sessionId: s.sessionId }).data.videos.every(Boolean))
+
+  const bad = (data, index = 0) => err(make('sesi-live-' + tok().replace(/\W/g, 'x').slice(0, 8), { videoCount: 1 }).put('video', index, data))
+  check('bukan MP4 utuh → ditolak', [jpg, mp4.replace('video/mp4', 'image/jpeg'), mp4Url(Buffer.concat(mp4Parts).subarray(0, 300)), mp4Url(mp4Parts[0], mp4Parts[1]), mp4Url(...mp4Parts.slice(1)), 'data:video/mp4;base64,' + jpg.split(',')[1]].every(d => bad(d) === 'invalid_input'))
+  check('live photo terlalu besar → ditolak', bad('data:video/mp4;base64,' + Buffer.alloc(4 * 1024 * 1024 + 1).toString('base64')) === 'too_large')
+  check('live photo untuk foto yang tidak ada → ditolak', bad(mp4, 2) === 'invalid_input')
+
+  const old = make('sesi-live-lama') // kiosk versi lama: tanpa videoCount
+  old.put('photo', 0); old.put('photo', 1); old.put('final')
+  check('sesi tanpa live photo', old.open().videos.every(v => v === null) && old.open().videosPending === 0 && old.row()[13] === '')
+  old.row().length = 13 // baris dari sebelum kolom ini ada
+  store.cache.clear()
+  check('baris lama tanpa kolom live photo tetap terbaca', old.open().status === 'complete')
+
+  for (const f of store.files.values()) if (f.bytes) f.created = new Date(Date.now() - 2 * 3600e3)
+  check('live photo tidak dilaporkan sebagai file yatim', !gas.laporanFileYatim().orphans.some(o => /sesi-live-1\/live-/.test(o.path)))
+
+  const token2 = call('adminLogin', { password: 'rahasia-admin' }).data.adminToken
+  call('deleteSession', { adminToken: token2, sessionId: s.sessionId })
+  check('hapus sesi menutup live photo juga', [...store.files.values()].filter(f => /^live-/.test(f.name) && f.parent === s.row()[7]).every(f => f.sharing === 'PRIVATE:VIEW') && err(call('getVideo', { token: s.downloadToken, index: 0 })) === 'deleted')
+  check('live photo untuk sesi yang dihapus → dijawab selesai', s.put('video', 1).data.alreadyUploaded === true)
+
+  const beat = () => call('heartbeat', { deviceToken }).data.config.livePhoto
+  const on = beat()
+  call('saveSettings', { adminToken: token2, settings: { livePhoto: false } })
+  const off = beat()
+  call('saveSettings', { adminToken: token2, settings: { autoPrint: false } }) // admin versi lama
+  check('saklar live photo: menyala secara bawaan, dan admin lama tidak mengubahnya', on === true && off === false && beat() === false)
 }
 
 /* ---------- laporan file yatim ---------- */
