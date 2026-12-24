@@ -82,8 +82,10 @@ async function refresh() {
     say(loaded.size ? '' : 'Belum ada foto. Setelah berfoto, centang “Tampilkan di layar besar” di photobooth.')
   } catch (err) {
     if (err.network) return // foto yang ada tetap tampil; dicoba lagi sebentar lagi
-    setPhotos([])
-    say(err.code === 'not_found' ? 'Link galeri ini tidak aktif. Buka link terbaru dari halaman admin, menu Pengaturan.' : 'Galeri belum bisa dibuka. Halaman ini mencoba lagi sendiri.')
+    if (err.code === 'not_found') {
+      setPhotos([])
+      say('Link galeri ini tidak aktif. Buka link terbaru dari halaman admin, menu Pengaturan.')
+    } else if (!loaded.size) say('Galeri belum bisa dibuka. Halaman ini mencoba lagi sendiri.') // server terganggu sesaat: foto yang ada tetap tampil
   }
 }
 
