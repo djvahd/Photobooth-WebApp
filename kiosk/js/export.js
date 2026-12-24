@@ -69,7 +69,8 @@ export async function exportOutbox() {
   const zip = new Zip()
   let sessions = 0
   let unreadable = 0
-  for (const { sessionId } of await outbox.list()) {
+  for (const { sessionId, photosDone } of await outbox.list()) {
+    if (photosDone) continue // tinggal live photo, fotonya sudah di server
     try {
       const item = await outbox.get(sessionId) // satu sesi per giliran
       if (!item) continue // baru saja terkirim

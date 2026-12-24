@@ -11,6 +11,7 @@
   "js/device.js",
   "js/draft.js",
   "js/export.js",
+  "js/live.js",
   "js/look-bar.js",
   "js/looks.js",
   "js/pin.js",

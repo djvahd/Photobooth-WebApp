@@ -5,6 +5,7 @@ import { onStatus } from '../status.js'
 import { STATUS_LABEL as PRINT_STATUS } from './print.js'
 import qrcode from '../../../shared/vendor/qrcode.mjs'
 import { slideshow } from '../../../shared/slideshow.js'
+import { loadLiveVideo } from '../../../shared/live-video.js'
 
 const PAGE_SIZE = 24
 const REFRESH_MS = 20000
@@ -316,6 +317,35 @@ async function openDetail(sessionId, onDeleted) {
     el('div', { class: 'detail-photos' },
       s.photos.map((p, i) => el('a', { href: p.download, target: '_blank', rel: 'noopener', title: `Download foto ${i + 1}` },
         el('img', { src: p.thumb, alt: `Foto ${i + 1}`, loading: 'lazy', referrerpolicy: 'no-referrer' })))
-    )
+    ),
+    liveSection(s)
   )
+}
+
+// backend lama tidak mengirim videos
+function liveSection(s) {
+  const videos = (s.videos || []).map((file, i) => ({ file, i })).filter(v => v.file)
+  if (!videos.length && !s.videosPending) return null
+  return [
+    el('h3', { text: 'Live photo' }),
+    s.videosPending ? el('p', { class: 'muted small', text: `${s.videosPending} live photo belum diterima: masih di kiosk, atau gagal dikirim. Fotonya tidak terpengaruh.` }) : null,
+    el('div', { class: 'detail-photos' }, videos.map(({ file, i }) => {
+      const play = el('button', {
+        class: 'btn btn-outline', type: 'button', icon: 'play', text: `Putar ${i + 1}`,
+        onclick: async () => {
+          play.disabled = true
+          try {
+            const video = await loadLiveVideo(s.downloadToken, i)
+            play.replaceWith(video)
+            video.play().catch(() => { video.controls = true })
+          } catch (err) {
+            toast('Live photo tidak bisa diputar di sini. Coba unduh videonya.', 'bad')
+            play.disabled = false
+          }
+        }
+      })
+      return el('div', { class: 'live-tile' }, play,
+        el('a', { class: 'btn btn-outline', href: file.download, target: '_blank', rel: 'noopener', icon: 'download-simple', text: `Unduh ${i + 1}` }))
+    }))
+  ]
 }

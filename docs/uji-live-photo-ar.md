@@ -1,6 +1,6 @@
 # Uji live photo dan AR foto cetak di HP
 
-Percobaan round 77 dan 78, sekitar 20 menit. Halamannya ada di `percobaan/`, tidak ikut terbit ke situs dan belum menjadi bagian alur tamu.
+Sekitar 20 menit. Live photo sudah masuk alur tamu (round 81-86); cara mengujinya ada di `docs/uji-perangkat.md` langkah 11b. AR masih percobaan di `percobaan/`, tidak ikut terbit ke situs.
 
 **Persiapan di laptop**
 1. Siapkan MindAR: jalankan `npm pack mind-ar@1.2.5` di folder sementara, buka arsipnya, lalu salin `mindar-image.prod.js`, `controller-mGt1s8dJ.js`, dan `ui-fBadYuor.js` dari `package/dist` ke `percobaan/ar-cetak/vendor/`.
@@ -20,4 +20,5 @@ Percobaan round 77 dan 78, sekitar 20 menit. Halamannya ada di `percobaan/`, tid
 | 4 | Miringkan HP, gerakkan pelan, lalu menjauh sampai 60 cm | Video tetap menempel, bergetar, atau hilang |
 | 5 | Redupkan ruangan seperti suasana pesta | Masih dikenali atau tidak |
 | 6 | Pakai kertas mengilap dengan lampu memantul di foto | Dikenali, dan apakah video bergeser |
+| 6b | Lihat apakah video pernah menempel di tempat yang salah | Sejak round 87 letak yang tidak mirip fotonya disembunyikan |
 | 7 | Biarkan 2 menit | HP panas atau tersendat |

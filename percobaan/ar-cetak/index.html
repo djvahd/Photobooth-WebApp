@@ -34,7 +34,7 @@
   <pre id="hasil"></pre>
 
   <script type="module">
-    import { olahFoto, lacak, matriksCss } from './ar.js'
+    import { olahDiWorker, pembanding, lacak, matriksCss } from './ar.js'
     import { BUILTIN_TEMPLATE } from '../../kiosk/js/templates.js'
 
     const $ = id => document.getElementById(id)
@@ -62,7 +62,8 @@
         const img = new Image()
         img.src = URL.createObjectURL($('foto').files[0])
         await img.decode()
-        const { buffer, ms } = await olahFoto(img)
+        const { buffer, ms } = await olahDiWorker(img).selesai
+        const mirip = pembanding(img)
         tulis(`Mengolah foto: ${Math.round(ms)} ms, ${Math.round(buffer.byteLength / 1024)} KB`)
 
         const [x0, y0, x1, y1] = $('letak').value.split(',').map(Number)
@@ -71,8 +72,9 @@
         live.style.width = '300px'
         live.style.height = '300px'
         await lacak(kamera, buffer, titik => {
-          live.hidden = !titik
-          if (!titik) return
+          // letak yang tidak mirip fotonya (mis. karena pantulan) tidak ditampilkan
+          live.hidden = !titik || mirip(kamera, titik) < 0.45
+          if (live.hidden) return
           if (pertama) tulis(`Dikenali setelah ${Math.round(performance.now() - t0)} ms`)
           pertama = false
           const skala = kamera.clientWidth / kamera.width

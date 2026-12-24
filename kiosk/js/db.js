@@ -40,15 +40,34 @@ async function run(storeName, mode, fn) {
 }
 
 // Ringkasan antrean (tanpa foto) supaya menghitung/mengurutkan tidak memuat semua foto ke memori.
-const summaries = new Map() // sessionId → { sessionId, createdAt, failed }
+const summaries = new Map() // sessionId → { sessionId, createdAt, failed, photosDone }
 
-const summarize = ({ sessionId, createdAt, failed }) => ({ sessionId, createdAt, failed: !!failed })
+const summarize = ({ sessionId, createdAt, failed, photosDone }) => ({ sessionId, createdAt, failed: !!failed, photosDone: !!photosDone })
 
 export const outbox = {
   // sengaja tidak bergantung pada data lama: foto baru harus tetap tersimpan walau ada yang rusak
   async put(item) {
     await run('outbox', 'readwrite', s => s.put(item))
     summaries.set(item.sessionId, summarize(item))
+  },
+  // Untuk sesi yang fotonya belum aman di server. Tidak bisa ditulis → live photo dikorbankan, bukan fotonya:
+  // dulu video sesi ini, lalu sesi lain yang tinggal menunggu video (fotonya sudah di server).
+  async save(item) {
+    try {
+      return await outbox.put(item)
+    } catch (err) {
+      if ((item.videos || []).some(Boolean)) {
+        console.warn('Live photo dilepas supaya fotonya tersimpan:', err)
+        item.videos = []
+        try {
+          return await outbox.put(item)
+        } catch (again) { /* masih belum muat */ }
+      }
+      const done = (await outbox.list()).filter(i => i.photosDone && i.sessionId !== item.sessionId)
+      if (!done.length) throw err
+      for (const { sessionId } of done) await outbox.remove(sessionId)
+      return outbox.put(item)
+    }
   },
   get: id => run('outbox', 'readonly', s => s.get(id)),
   // daftar kunci selalu dibaca ulang (tab lain bisa menambah/menghapus); isi hanya untuk yang belum dikenal

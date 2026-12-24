@@ -478,6 +478,12 @@ canvas.camera-view {
   pointer-events: none; /* baris filter di bawahnya harus bisa diketuk */
 }
 
+.live-note {
+  max-width: min(90%, 42em);
+  font-size: clamp(0.95rem, 1.9vh, 1.2rem);
+  text-align: center;
+}
+
 .camera-actions .btn {
   pointer-events: auto;
   height: clamp(110px, 19vh, 220px);

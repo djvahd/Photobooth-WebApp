@@ -4,18 +4,21 @@ const check = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'
 
 const disk = new Map()
 let full = false
+let refuses = () => false // simpanan tertentu tidak muat
 globalThis.indexedDB = {
   open() {
     const req = {}
+    let tx
     const store = {
-      put: (v, k) => { disk.set(k, structuredClone(v)); return {} },
+      put: (v, k) => { if (refuses(v)) tx.error = new Error('penuh'); else disk.set(k, structuredClone(v)); return {} },
       get: k => ({ result: structuredClone(disk.get(k)) }),
       delete: k => { disk.delete(k); return {} }
     }
     const transaction = () => {
-      const tx = { objectStore: () => store, error: full ? new Error('penuh') : null }
-      queueMicrotask(() => (full ? tx.onerror() : tx.oncomplete()))
-      return tx
+      tx = { objectStore: () => store, error: full ? new Error('penuh') : null }
+      const mine = tx
+      queueMicrotask(() => (mine.error ? mine.onerror() : mine.oncomplete()))
+      return mine
     }
     queueMicrotask(() => { req.result = { transaction }; req.onsuccess() })
     return req
@@ -27,6 +30,20 @@ const realNow = Date.now
 const session = photos => ({ sessionId: 's-1', downloadToken: 't', startedAt: 'x', template: { id: 'a' }, look: { filter: 'bw' }, decor: [1], photos, frameSrc: 'besar', final: 'besar' })
 const mode = async (canResume = true) => { const d = await readDraft({ canResume }); return d && d.mode }
 
+{
+  refuses = v => v.videos.some(Boolean)
+  await saveDraft(Object.assign(session(['a']), { videos: [new Blob(['v'])] }))
+  const saved = await readDraft({ canResume: true })
+  check('live photo tidak muat → cadangan fotonya tetap ditulis', !!saved && saved.session.photos[0] === 'a')
+  await clearDraft()
+  const late = saveDraft(Object.assign(session(['a']), { videos: [new Blob(['v'])] }))
+  await Promise.all([late, clearDraft()])
+  check('dibatalkan selagi cadangan diulang → tidak hidup lagi', await readDraft({ canResume: true }) === null)
+  refuses = () => false
+  await saveDraft(Object.assign(session(['a']), { videos: [new Blob(['v'])] }))
+  check('live photo ikut dipulihkan', (await readDraft({ canResume: true })).session.videos.length === 1)
+  await clearDraft()
+}
 check('tanpa cadangan', await mode() === null)
 await saveDraft(session([null, null]))
 check('belum ada foto → tidak ada yang dipulihkan', await mode() === null)

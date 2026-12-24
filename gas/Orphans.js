@@ -68,8 +68,7 @@ function usedFileIds_() {
   const used = {}
   const add = id => { if (id) used[id] = true }
   table_('Sessions').all().forEach(s => {
-    (s.photoFileIds || []).forEach(add)
-    add(s.finalFileId)
+    sessionFileIds_(s).forEach(add)
     if (s.theme) add(s.theme.logoId) // logo tema yang sudah dihapus tetap tampil di halaman unduh sesi lama
   })
   table_('Templates').all().forEach(t => add(t.frameFileId))

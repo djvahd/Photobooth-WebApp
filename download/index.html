@@ -67,6 +67,12 @@
 
       <div id="photos-section">
         <h2 class="section-title">Foto satu per satu</h2>
+        <div id="live-bar" class="live-bar" role="group" aria-label="Tampilan foto" hidden>
+          <button id="show-photo" type="button" aria-pressed="true">Foto biasa</button>
+          <button id="show-live" type="button" aria-pressed="false">Live photo</button>
+        </div>
+        <p id="live-error" class="muted live-text" role="status" hidden>Live photo yang tidak bergerak gagal diputar di sini. Unduh saja videonya, atau ketuk Live photo sekali lagi.</p>
+        <p id="live-pending" class="muted live-text" role="status" hidden>Sebagian live photo belum sampai. Kalau menyusul, videonya muncul di sini.</p>
         <div id="photo-grid" class="photo-grid"></div>
       </div>
     </section>

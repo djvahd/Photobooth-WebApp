@@ -4,6 +4,7 @@ import { icon } from '../shared/icon.js'
 import { api } from '../shared/api.js'
 import { BRAND } from '../shared/brand.js'
 import { applyTheme, themeLogo } from '../shared/theme.js'
+import { setupLive } from './live.js'
 
 const $ = id => document.getElementById(id)
 
@@ -11,9 +12,12 @@ const TOKEN_PATTERN = /^[A-Za-z0-9_-]{22,64}$/
 const POLL_MS = 5000                 // cek ulang saat foto belum siap
 const LATE_MS = 60 * 1000            // setelah ini tamu diberi tahu halamannya boleh ditutup
 const MAX_WAIT_MS = 10 * 60 * 1000   // setelah ini tampilkan "belum tersedia"
+const LIVE_POLL_MS = 15 * 1000         // live photo menyusul setelah fotonya
+const LIVE_FRESH_MS = 24 * 60 * 60 * 1000 // sesi lebih lama dari ini tidak ditunggu lagi
 const STATES = ['loading', 'processing', 'slow', 'error', 'ready']
 
 let pollTimer = null
+let live = null
 
 function showState(name) {
   STATES.forEach(s => { $('state-' + s).hidden = s !== name })
@@ -69,7 +73,8 @@ async function load(token, startedAt) {
   if (data.theme) showTheme(data.theme)
 
   if (data.status === 'complete') {
-    render(data)
+    render(data, token)
+    waitForLive(data, token, Date.now())
     return
   }
 
@@ -84,6 +89,17 @@ async function load(token, startedAt) {
   }
 }
 
+// Fotonya sudah tampil; hanya live photo yang masih ditunggu. Kiosk bisa saja batal mengirimnya, jadi ada batasnya.
+function waitForLive(data, token, startedAt) {
+  const waiting = data.videosPending > 0 && Date.now() - Date.parse(data.createdAt) < LIVE_FRESH_MS && Date.now() - startedAt < MAX_WAIT_MS
+  live.update(data.videos || [], waiting) // backend lama tidak mengirim videos
+  if (!waiting) return
+  pollTimer = setTimeout(async () => {
+    const next = await api('getDownload', { token }, { timeoutMs: 30000 }).catch(() => null)
+    if (readToken() === token) waitForLive(next && next.status === 'complete' ? next : data, token, startedAt)
+  }, LIVE_POLL_MS)
+}
+
 // gambar dari Drive; kalau URL thumbnail gagal, coba URL cadangan sekali
 function driveImage(img, url, file, size, onFail) {
   img.src = url
@@ -93,7 +109,7 @@ function driveImage(img, url, file, size, onFail) {
   }
 }
 
-function render(data) {
+function render(data, token) {
   const finalImg = $('final-img')
   finalImg.fetchPriority = 'high'
   finalImg.hidden = false
@@ -122,7 +138,7 @@ function render(data) {
 
   const grid = $('photo-grid')
   grid.replaceChildren()
-  data.photos.forEach((file, i) => {
+  const cards = data.photos.map((file, i) => {
     const card = document.createElement('div')
     card.className = 'photo-card'
 
@@ -139,9 +155,15 @@ function render(data) {
     link.rel = 'noopener noreferrer'
     link.append(icon('download-simple'), ` Foto ${i + 1}`)
 
-    card.append(img, link)
+    const media = document.createElement('div')
+    media.className = 'photo-media'
+    media.append(img)
+    card.append(media, link)
     grid.append(card)
+    return { media, link, file }
   })
+  if (live) live.stop()
+  live = setupLive(token, cards)
   $('photos-section').hidden = data.photos.length === 0
 
   showState('ready')

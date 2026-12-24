@@ -17,6 +17,7 @@ globalThis.localStorage = { getItem: k => ls.get(k) ?? null, setItem: (k, v) => 
 globalThis.window = { addEventListener() {} }
 globalThis.setInterval = () => 0 // cek berkala tiap 60 dtk tidak dibutuhkan di sini
 
+let refuses = () => false // simpanan tertentu tidak muat
 const broken = new Set() // sessionId yang datanya rusak di disk
 const loads = { all: 0, cursor: 0 }
 const stores = { outbox: new Map(), kv: new Map() }
@@ -28,7 +29,7 @@ globalThis.indexedDB = {
         let pending = null
         const tx = {
           objectStore: name => ({
-            put: (v, k) => { stores[name].set(k ?? v.sessionId, structuredClone(v)); return {} },
+            put: (v, k) => { if (refuses(v)) { tx.error = new Error('penuh'); return {} } stores[name].set(k ?? v.sessionId, structuredClone(v)); return {} },
             get: k => {
               if (broken.has(k)) tx.error = new Error('Failed to read large IndexedDB value')
               return { result: structuredClone(stores[name].get(k)) }
@@ -315,6 +316,122 @@ await idle()
   intercept = null
   check('permintaan baru → sesi terkirim', await uploader.handleRetryRequest('t2') && await until(() => download(failed) === 'complete'))
   await idle()
+}
+
+/* ---------- live photo ---------- */
+{
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true })
+  console.warn = () => {}
+  const box = (type, size) => Buffer.concat([Buffer.from([0, 0, 0, size + 8]), Buffer.from(type), Buffer.alloc(size, 200)])
+  const clip = () => new Blob([box('ftyp', 16), box('moov', 40), box('mdat', 200)], { type: 'video/mp4' })
+  const withVideos = (id, videos = [clip(), clip()]) => Object.assign(newItem(id), { videos })
+  const stored = item => outbox.get(item.sessionId)
+  const gone = item => until(async () => !(await stored(item)))
+  const info = item => call('getDownload', { token: item.downloadToken }).data
+  const realNow = Date.now
+  let ahead = 0
+  Date.now = () => realNow() + ahead
+  const order = []
+  const base = b => { if (b.action === 'uploadFile') order.push(`${b.sessionId}:${b.kind}`) }
+
+  intercept = base
+  const a = withVideos('live-a001')
+  const b = withVideos('live-b001', [null, clip()])
+  await outbox.put(a); await outbox.put(b)
+  uploader.kick()
+  check('live photo terkirim, lalu sesi dihapus dari perangkat', await gone(a) && await gone(b) && info(a).videos.every(Boolean) && info(b).videos[0] === null && !!info(b).videos[1])
+  check('semua foto dari semua sesi lebih dulu dari live photo mana pun', order.findIndex(o => o.endsWith('video')) > order.findLastIndex(o => !o.endsWith('video')), order.join(' '))
+  await idle()
+
+  // server macet hanya untuk video
+  const slow = withVideos('live-macet')
+  let release
+  const held = new Promise(r => { release = r })
+  intercept = b => (b.kind === 'video' ? held.then(() => undefined) : undefined)
+  await outbox.put(slow)
+  uploader.kick()
+  await until(async () => ((await stored(slow)) || {}).photosDone)
+  await idle()
+  check('tinggal live photo → tidak dihitung sebagai foto yang menunggu', uploader.getUploadState().pending === 0 && uploader.getUploadState().videos === 1)
+  const urgent = withVideos('live-tamu2', [])
+  await outbox.put(urgent)
+  uploader.kick()
+  check('video yang macet tidak menahan foto tamu berikutnya', await gone(urgent) && info(urgent).status === 'complete' && info(slow).videosPending === 2)
+  release()
+  uploader.kick()
+  check('video yang macet tetap menyusul', await gone(slow) && info(slow).videosPending === 0)
+  await idle()
+
+  // backend versi 8: kind "video" tidak dikenal
+  intercept = b => (b.kind === 'video' ? 'invalid_input' : undefined)
+  const oldBackend = withVideos('live-lama1')
+  await outbox.put(oldBackend)
+  uploader.kick()
+  check('backend lama menolak video → video dilepas, sesi selesai', await gone(oldBackend) && info(oldBackend).status === 'complete' && uploader.getUploadState().failed <= 1)
+  await idle()
+
+  // gagal berulang: dilepas setelah 5 kali, dengan jeda
+  let attempts = 0
+  intercept = b => { if (b.kind === 'video') { attempts++; return 'internal' } }
+  const failing = withVideos('live-gagal', [clip()])
+  await outbox.put(failing)
+  uploader.kick()
+  await until(() => attempts === 1)
+  await until(async () => (await stored(failing)).videoTries)
+  uploader.kick(); await sleep(60); await idle()
+  check('tidak langsung diulang setelah gagal', attempts === 1, String(attempts))
+  await uploader.retryFailed()
+  check('petugas menekan Coba upload lagi → video dicoba saat itu juga', await until(() => attempts === 2))
+  await sleep(30)
+  for (let i = 3; i <= 5; i++) { ahead += 11 * 60000; uploader.kick(); await until(() => attempts === i); await sleep(30) }
+  check('gagal 5 kali → video dilepas, fotonya sudah lengkap', attempts === 5 && await gone(failing) && info(failing).status === 'complete')
+  await idle()
+
+  // offline: ditunggu tanpa menghitung kegagalan
+  intercept = b => (b.kind === 'video' ? 'putus' : undefined)
+  navigator.onLine = false
+  const offline = withVideos('live-putus', [clip()])
+  await outbox.put(offline)
+  uploader.kick()
+  await until(async () => ((await stored(offline)) || {}).photosDone); await sleep(50)
+  check('offline → video tetap disimpan, tidak dihitung gagal', !(await stored(offline)).videoTries)
+  navigator.onLine = true
+  intercept = null
+  uploader.kick()
+  check('online lagi → video terkirim', await gone(offline) && info(offline).videosPending === 0)
+  await idle()
+
+  // sesi dihapus admin selagi videonya menunggu
+  intercept = b => (b.kind === 'video' ? 'putus' : undefined)
+  const removed = withVideos('live-hapus', [clip()])
+  await outbox.put(removed)
+  uploader.kick()
+  await until(async () => ((await stored(removed)) || {}).videoTries)
+  call('deleteSession', { adminToken, sessionId: removed.sessionId })
+  intercept = null
+  ahead += 11 * 60000
+  uploader.kick()
+  check('sesi dihapus admin → video di kiosk ikut dibuang', await gone(removed))
+  await idle()
+  // video yang tidak bisa ditulis ulang (ruang habis, berkasnya hilang) tidak boleh menahan fotonya
+  const heavy = withVideos('live-penuh')
+  await outbox.put(heavy)
+  refuses = v => (v.videos || []).some(Boolean)
+  uploader.kick()
+  check('video tidak bisa ditulis ulang → fotonya tetap terkirim', await gone(heavy) && info(heavy).status === 'complete')
+  await idle()
+  refuses = () => false
+
+  // ruang habis oleh sesi yang tinggal menunggu video: dilepas demi foto tamu baru
+  await outbox.put(Object.assign(withVideos('live-tunggu'), { photosDone: true }))
+  await outbox.put(newItem('foto-tunggu'))
+  refuses = () => stores.outbox.has('live-tunggu')
+  const guest = newItem('tamu-baru1')
+  check('ruang habis → sesi yang tinggal video dilepas, foto tamu tersimpan', await outbox.save(guest).then(() => true, () => false) && stores.outbox.has(guest.sessionId) && !stores.outbox.has('live-tunggu') && stores.outbox.has('foto-tunggu'))
+  refuses = () => true
+  check('tetap tidak muat → gagal dilaporkan, antrean foto tidak disentuh', await outbox.save(newItem('tamu-baru2')).then(() => false, () => true) && stores.outbox.has('foto-tunggu'))
+  refuses = () => false
+  Date.now = realNow
 }
 
 /* ---------- hasil ---------- */

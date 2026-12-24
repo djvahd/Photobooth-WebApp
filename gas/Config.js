@@ -16,7 +16,7 @@ const SHEETS = {
   Sessions: [
     'id', 'createdAt', 'updatedAt', 'status', 'templateId', 'deviceId',
     'downloadToken', 'folderId', 'photoCount', 'photoFileIds', 'finalFileId', 'legacyFolderId',
-    'theme'
+    'theme', 'videos'
   ],
   PrintJobs: ['id', 'sessionId', 'copies', 'status', 'error', 'createdAt', 'updatedAt'],
   Devices: ['id', 'name', 'tokenHash', 'createdAt', 'revoked'],
@@ -34,6 +34,7 @@ const COLUMN_TYPES = {
   photoFileIds: 'json',
   config: 'json',
   theme: 'json',
+  videos: 'json', // { expected, ids }: live photo, satu tempat per foto; kosong = sesi tanpa live photo
   colors: 'json',
   templateIds: 'json',
   options: 'json'
@@ -48,13 +49,14 @@ const HEARTBEAT_TTL = 6 * 60 * 60
 
 const MAX_PHOTOS_PER_SESSION = 10
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+const MAX_VIDEO_BYTES = 4 * 1024 * 1024 // live photo 3 detik sekitar 400 KB
 const MAX_FRAME_BYTES = 15 * 1024 * 1024
 
 // deleting = link sudah mati, tapi file Drive-nya belum semua dibuang (admin bisa mengulang)
 const SESSION_STATUS = { UPLOADING: 'uploading', COMPLETE: 'complete', DELETING: 'deleting', DELETED: 'deleted' }
 const PRINT_STATUS = ['queued', 'printing', 'done', 'failed', 'cancelled']
 
-const DEFAULT_SETTINGS = { printerEnabled: true, autoPrint: false, autoPrintCopies: 1, kioskPin: null }
+const DEFAULT_SETTINGS = { printerEnabled: true, autoPrint: false, autoPrintCopies: 1, kioskPin: null, livePhoto: true }
 
 /* =========================
    ERROR

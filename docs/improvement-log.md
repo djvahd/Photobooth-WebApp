@@ -157,13 +157,45 @@ Kesimpulan sementara: layak dilanjutkan ke uji HP (`docs/uji-live-photo-ar.md`).
 
 Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 
+## Round 81-90 (2026-12-24)
+
+Keputusan pemilik: live photo masuk alur tamu dan menyala secara bawaan. AR belum untuk tamu.
+
+| Round | Masalah | Bukti |
+|---|---|---|
+| 81 | Backend hanya menerima JPEG dan PNG. Sekarang menerima satu MP4 per foto (maksimal 4 MB, susunan berkasnya diperiksa) tanpa mengubah status sesi atau membuat cetakan. Kolom Sheets baru `videos` di ujung | `tests/gas.test.js` |
+| 82 | Kiosk merekam 3 detik tanpa suara selama hitung mundur, setelah tamu diberi tahu di layar kamera. Saklarnya di admin > Pengaturan | `tests/draft.test.mjs`, Chrome headless |
+| 83 | Video dikirim di jalur sendiri setelah foto semua sesi. Ditolak server: langsung dilepas; 5 kali error server atau 40 kali putus: dilepas. Sesinya tetap selesai | `tests/uploader.test.mjs` |
+| 84 | Pilihan Foto biasa atau Live photo di halaman unduh. Drive menolak video yang dipasang di halaman lain (403, diuji dengan berkas publik), jadi diputar lewat action baru `getVideo`; unduhannya tetap link Drive. Video yang menyusul muncul sendiri walau jawaban lama di-cache | `tests/gas.test.js`, browser |
+| 85 | Admin: putar dan unduh live photo di detail sesi. Hapus sesi, `laporanFileYatim`, dan `laporanMigrasi` mengenal video | `tests/gas.test.js`, `tests/admin.test.mjs` |
+| 86 | Beban live photo diukur; foto dan QR tidak melambat berarti, jadi tidak ada yang diubah. Angkanya di bawah | `percobaan/live-photo/alur.mjs` |
+| 87 | Percobaan AR: data pengenal dibuat di worker, dan letak yang tidak mirip fotonya disembunyikan. Angkanya di bawah | `percobaan/ar-cetak/` |
+| 88 | Diganti karena AR belum diizinkan: operator tidak tahu masih ada live photo di kiosk. Sekarang terlihat di Perangkat dan pengaturan kiosk | `tests/admin.test.mjs` |
+| 89 | Belum ada hasil uji perangkat. Diganti uji silang: frontend baru + backend 8, dan frontend lama + backend baru, sama-sama menyelesaikan sesi 3 foto | Chrome headless |
+| 90 | Pemeriksaan bagian yang berubah: video yang tidak bisa ditulis ulang di perangkat menahan fotonya, sesi yang tinggal menunggu video menghabiskan ruang tamu berikutnya, cadangan yang dibatalkan bisa hidup lagi, dan "Coba upload lagi" tidak mengirim video. Semua diperbaiki, juga beberapa teks dan tampilan | reviewer, qa, `tests/uploader.test.mjs`, `tests/draft.test.mjs` |
+
+**Beban live photo (86).** Tiga foto, kamera tiruan 1080p, CPU 1/6, upload 4 Mbps, setelah satu sesi pemanasan, dua kali ukur:
+
+| | Tanpa | Dengan |
+|---|---|---|
+| Hitung mundur meleset | 25-53 ms | 17-50 ms |
+| Simpan sampai QR | 126-130 ms | 135-173 ms |
+| Simpan sampai foto lengkap | 4,6-4,7 detik | 4,6 detik |
+| Simpan sampai video lengkap | - | 7,8-8,6 detik |
+| Penyimpanan sebelum Simpan | 1,0 MB | 1,9-2,1 MB |
+
+**AR (87).** Laptop, foto strip. Dikerjakan di halaman, layar turun ke 10 gambar per detik dan sempat berhenti 1,15 detik. Di worker tetap 59 gambar per detik, jeda terpanjang 50 ms, selesai 4,9 detik, dan berhenti 36 ms setelah dibatalkan. Pantulan 20-45%: salah tempel 261 px dari round 78 tidak terulang dalam 56 percobaan. Batas kemiripan 0,45 meloloskan 606 dari 630 letak yang benar; dari 140 letak yang sengaja digeser, 3 lolos (foto tunggal). Pelacak sempat meleset lebih dari 40 px di 5 gambar foto tunggal, dan 3 di antaranya juga lolos. Belum diukur dengan CPU dibatasi, di kiosk asli, atau di HP.
+
+Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
+
 ## Antrean berikutnya
 1. Uji perangkat asli dengan `docs/uji-perangkat.md`.
 2. Jalankan `laporanFileYatim` dan tentukan apa yang boleh dibuang.
 3. Setelah backend dirilis: jalankan `laporanMigrasi`. Folder lama jangan dihapus sebelum semuanya sama.
 4. Setelah rilis, hapus satu sesi uji di Drive asli (izin file dan sampah hanya teruji di layanan tiruan) sebelum fitur hapus dipakai untuk tamu.
 
-5. Uji live photo dan AR di Android dan iPhone dengan `docs/uji-live-photo-ar.md`, lalu putuskan apakah masuk alur tamu. Kalau ya, backend harus bisa menerima video (`uploadFile` sekarang hanya JPEG dan PNG).
+5. Uji live photo di iPhone dan Android (`docs/uji-perangkat.md` langkah 11b).
+6. Uji AR di HP dengan `docs/uji-live-photo-ar.md`, lalu putuskan apakah masuk alur tamu.
 
 ## Keputusan
 Pemilik (2026-12-22):
@@ -191,6 +223,6 @@ Dipilih saat pengerjaan round 21-30:
 - Pemeriksaan terakhir sebelum mencetak gagal karena internet putus: tetap dicetak.
 
 ## Belum teruji
-Menu bawah admin di HP asli (sentuhan dan area aman iPhone), live photo dan AR di HP, cetakan asli dan webcam asli.
+Menu bawah admin di HP asli (sentuhan dan area aman iPhone), live photo di Safari iPhone dan Drive asli, rekaman dari webcam asli, AR di HP, cetakan asli dan webcam asli.
 
 Kamera dan printer asli, disk yang benar-benar penuh, mode offline di Safari/iPad, `laporanFileYatim`, `laporanMigrasi`, dan folder per tanggal di Drive asli, waktu nyata antrean cetak di Google Sheets asli, fitur round 21-40 di Google Apps Script dan Drive asli (termasuk logo transparan), Safari/iPhone, layar sentuh asli, kamera yang dipasang miring (tidak ada rotasi), dua laptop sebagai stasiun cetak.
