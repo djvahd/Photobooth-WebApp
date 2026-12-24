@@ -391,12 +391,19 @@ body.printer-off .print-only { display: none !important; }
   margin-top: 12px;
 }
 
-.detail-photos img {
+.detail-photos img,
+.live-tile video {
   width: 100%;
   aspect-ratio: 4 / 3;
   object-fit: cover;
   border-radius: 10px;
   border: 1px solid var(--line);
+}
+
+.live-tile {
+  display: grid;
+  gap: 8px;
+  align-content: end;
 }
 
 .day-folder,

@@ -278,6 +278,19 @@ document.activeElement = uploads
 kiosk('heartbeat', { info: { pendingUploads: 3 } })
 await refreshBar()
 check('angka berubah → fokus keyboard tetap di status yang sama', bar.children[1] !== uploads && focused === bar.children[1] && focused.textContent === 'Menunggu upload: 3' && banner.hidden, bar.textContent)
+/* ---------- live photo ---------- */
+{
+  location.hash = '#/pengaturan'
+  window.dispatchEvent(new Event('hashchange'))
+  const cardOf = () => content.all(n => n.tag === 'section' && n.textContent.startsWith('Live photo'))[0]
+  await until(() => cardOf() && !cardOf().hidden)
+  const toggle = () => cardOf().all(n => n.tag === 'input')[0]
+  const first = toggle().checked
+  toggle().checked = false
+  toggle().dispatchEvent(new Event('change'))
+  check('saklar live photo: menyala secara bawaan, bisa dimatikan', first === true && await until(() => other('getSettings').livePhoto === false))
+  other('saveSettings', { settings: { livePhoto: true } })
+}
 /* ---------- panduan "Siapkan acara" ---------- */
 const steps = () => content.all(n => n.tag === 'li').map(li => ({ text: li.textContent, href: li.all(n => n.tag === 'a')[0].attrs.href }))
 const step = title => steps().find(s => s.text.startsWith(title)) || { text: '' }
