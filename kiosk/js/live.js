@@ -1,14 +1,14 @@
 // Live photo: merekam video pendek tanpa suara selama hitung mundur.
 // Pelengkap saja: semua kegagalan berakhir sebagai null, jadi foto tidak pernah tertahan.
 import { cropToAspect } from './camera.js'
+import { mp4Type } from '../../shared/mp4.js'
 
-const MP4 = ['video/mp4;codecs=avc1.42E01F', 'video/mp4;codecs=avc1', 'video/mp4']
+export { mp4Type }
+
 const WIDTH = 540 // di lebar 720 perekam sempat kehilangan gambar
 const FPS = 30
 const BITRATE = 2_000_000
 const STOP_TIMEOUT_MS = 2000
-
-export const mp4Type = () => (globalThis.MediaRecorder ? MP4.find(t => MediaRecorder.isTypeSupported(t)) || null : null)
 
 // → { stop(): Promise<Blob|null>, cancel() }, atau null kalau tidak bisa merekam. Potongan gambarnya sama dengan foto.
 export function recordLive(video, { aspect, width = WIDTH }) {

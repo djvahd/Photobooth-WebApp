@@ -60,8 +60,14 @@
       <figure class="final card">
         <img id="final-img" alt="Foto photobooth dengan frame">
         <p id="final-error" class="muted" hidden>Foto tidak bisa ditampilkan di sini. Coba ketuk <b>Download foto</b>, atau muat ulang halaman.</p>
-        <a id="final-download" class="btn btn-primary btn-lg" href="#" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#download-simple"/></svg>Download foto</a>
+        <div class="final-actions">
+          <a id="final-download" class="btn btn-primary btn-lg" href="#" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#download-simple"/></svg>Download foto</a>
+          <button id="share-btn" class="btn btn-outline btn-lg" type="button"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#share-network"/></svg><span>Bagikan</span></button>
+        </div>
+        <p id="share-note" class="muted share-note" role="status" hidden></p>
       </figure>
+
+      <button id="story-btn" class="btn btn-outline btn-lg story-btn" type="button" hidden><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#film-strip"/></svg>Buat Story Instagram</button>
 
       <p class="tip muted">Di iPhone: tekan lama pada foto → <b>Simpan ke Foto</b>.</p>
 
@@ -79,5 +85,27 @@
 
     <footer class="foot muted">Link ini pribadi — bagikan hanya ke orang yang kamu mau.</footer>
   </main>
+
+  <!-- ===== STORY INSTAGRAM ===== -->
+  <dialog id="story-dialog" class="card story" aria-labelledby="story-title">
+    <h2 id="story-title">Story Instagram</h2>
+    <div id="story-busy">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="story-progress" class="muted" role="status"></p>
+    </div>
+    <div id="story-failed" hidden>
+      <p class="muted">Story belum bisa dibuat di HP ini. Periksa internet, lalu coba lagi.</p>
+      <button id="story-retry" class="btn btn-primary" type="button">Coba lagi</button>
+    </div>
+    <div id="story-done" hidden>
+      <div id="story-result" class="story-result"></div>
+      <p id="story-hint" class="muted" role="status"></p>
+      <div class="story-actions">
+        <button id="story-share" class="btn btn-primary" type="button"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#share-network"/></svg>Bagikan ke Story</button>
+        <a id="story-save" class="btn btn-outline"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#download-simple"/></svg>Simpan</a>
+      </div>
+    </div>
+    <button id="story-close" class="btn btn-outline" type="button">Tutup</button>
+  </dialog>
 </body>
 </html>

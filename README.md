@@ -159,6 +159,9 @@ Dibuka dari QR di kiosk. Menampilkan foto dengan frame + foto satu per satu, mas
   setiap 5 detik (maks. 10 menit), lalu terbuka sendiri begitu foto siap.
 - Token ada setelah tanda `#`, jadi tidak terkirim ke server hosting dan tidak tercatat di log.
 - Tamu bisa memilih **Foto biasa** atau **Live photo** kalau sesinya punya video.
+- **Bagikan** membuka menu bagikan HP dengan foto utama. Browser yang tidak bisa membagikan berkas menyalin link halamannya.
+- **Buat Story Instagram** menyusun foto menjadi 1080×1920 di HP tamu: MP4 3 detik dari live photo, atau JPG kalau
+  tidak ada live photo atau HP-nya tidak sanggup merekam. Tidak ada yang diunggah.
 - Memakai tema acara saat sesi itu dibuat, jadi QR acara lama tidak ikut berubah. Tanpa tema: nama dan logo dari `shared/brand.js`.
 
 ---

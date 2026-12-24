@@ -22,6 +22,8 @@ Kerjakan berurutan. Kalau hasilnya berbeda, catat nomor langkah, jam, dan pesan 
 | 10 | Scan QR dengan kamera iPhone, pakai data seluler | Halaman unduh terbuka di Safari dan foto tampil |
 | 11 | Unduh foto berframe dan satu foto satuan | Keduanya tersimpan dan bisa dibuka |
 | 11b | Ketuk **Live photo**, lalu unduh satu videonya. Ulangi di HP Android | Video bergerak di halaman, dan file unduhannya bisa diputar. Catat pesan yang muncul kalau tidak |
+| 11c | Tekan **Bagikan**, pilih WhatsApp. Ulangi di HP Android | Menu bagikan HP terbuka dan foto berframe terkirim sebagai foto, bukan link |
+| 11d | Tekan **Buat Story Instagram** di sesi yang punya live photo, lalu **Bagikan** ke Instagram atau **Simpan** | Hasilnya bergerak sekitar 3 detik, nama acara tidak tertutup tombol Instagram. Catat HP yang hanya mendapat gambar diam |
 | | **Layar sentuh** | |
 | 12 | Jalani satu sesi penuh hanya dengan jari, termasuk **Ulangi** dan **Hias foto** kalau tema mengizinkannya | Semua tombol merespons sekali ketuk; halaman tidak ikut membesar atau tergeser |
 | | **Internet diputus** | |

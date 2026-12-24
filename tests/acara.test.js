@@ -15,6 +15,20 @@ store.props.ADMIN_PASSWORD = 'tes'
 const adminToken = call('adminLogin', { password: 'tes' }).data.adminToken
 const admin = (action, body) => call(action, Object.assign({ adminToken }, body))
 const ss = store.sheets.get(store.props.SPREADSHEET_ID)
+const deviceToken = call('pairDevice', { code: admin('createPairingCode').data.code, name: 'Kiosk tes' }).data.deviceToken
+const JPG = 'data:image/jpeg;base64,' + Buffer.from('foto').toString('base64')
+
+// sesi lengkap seperti yang dikirim kiosk; event: nama acara, null = tanpa tema
+let serial = 0
+function newSession({ event = 'Wisuda', at = new Date(), photos = 2, finish = true, ...extra } = {}) {
+  const s = { deviceToken, sessionId: `sesi-tes-${String(++serial).padStart(3, '0')}`, downloadToken: tok() }
+  const theme = event && { name: event, tagline: '', logoId: '', colors: { accent: '#111111', bg: '#ffffff', ink: '' } }
+  const made = call('createSession', { ...s, photoCount: photos, createdAt: new Date(at).toISOString(), theme, ...extra })
+  if (!made.ok) throw new Error(made.error.message)
+  for (let i = 0; i < photos; i++) call('uploadFile', { ...s, kind: 'photo', index: i, data: JPG })
+  if (finish) call('uploadFile', { ...s, kind: 'final', data: JPG })
+  return s
+}
 
 async function main() {
   const { setupSteps } = await import('../admin/js/views/setup.js')
@@ -75,6 +89,17 @@ async function main() {
     check('cadangan terbaru tampil siap', step('Cadangan data').state === 'ok')
     store.props.BACKUPS = JSON.stringify([{ id: 'x', name: 'x', at: new Date(Date.now() - 3 * DAY).toISOString() }])
     check('cadangan berhenti → bermasalah', step('Cadangan data').state === 'bad')
+  }
+
+  /* ---------- isi foto untuk dibagikan ---------- */
+  {
+    const s = newSession()
+    const get = body => call('getPhoto', { token: s.downloadToken, ...body })
+    check('tamu bisa mengambil isi hasil akhir dan tiap foto', get().data.dataUrl === JPG && get({ index: 1 }).data.dataUrl === JPG, err(get()))
+    check('foto di luar jumlahnya, token asing, dan index keliru ditolak',
+      err(get({ index: 5 })) === 'not_found' && err(get({ token: tok() })) === 'not_found' && !get({ index: -1 }).ok && !get({ token: 'x' }).ok)
+    admin('deleteSession', { sessionId: s.sessionId })
+    check('sesi terhapus tidak bisa diambil lagi', err(get()) === err(call('getDownload', { token: s.downloadToken })) && !get().ok, err(get()))
   }
 
   check('tulisan Sheets selalu di-flush sebelum lock dilepas', store.unsafeReleases === 0)

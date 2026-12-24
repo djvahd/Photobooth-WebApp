@@ -28,6 +28,7 @@
   "../shared/icon.js",
   "../shared/icons.svg",
   "../shared/logo.svg",
+  "../shared/mp4.js",
   "../shared/pin.js",
   "../shared/theme.js",
   "../shared/tokens.css",

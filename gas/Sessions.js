@@ -264,13 +264,33 @@ function getDownload_(body) {
 function getVideo_(body) {
   const token = str_(body.token, 'token', { pattern: DOWNLOAD_TOKEN_PATTERN })
   const index = int_(body.index, 'index', { min: 0, max: MAX_PHOTOS_PER_SESSION - 1 })
+  const row = guestSession_(token)
+  const id = row && videoIds_(row)[index]
+  if (!id) throw new AppError('not_found', 'Live photo tidak ditemukan')
+  return { dataUrl: fileDataUrl_(id, 'video/mp4') }
+}
+
+// Isi satu foto, untuk dibagikan dari halaman unduh kalau halaman tidak bisa membacanya langsung dari Drive.
+// Tanpa index = hasil akhir.
+function getPhoto_(body) {
+  const token = str_(body.token, 'token', { pattern: DOWNLOAD_TOKEN_PATTERN })
+  const index = int_(body.index, 'index', { min: 0, max: MAX_PHOTOS_PER_SESSION - 1, def: -1 })
+  const row = guestSession_(token)
+  const id = row && (index === -1 ? row.finalFileId : (row.photoFileIds || [])[index])
+  if (!id) throw new AppError('not_found', 'Foto tidak ditemukan')
+  return { dataUrl: fileDataUrl_(id) }
+}
+
+function guestSession_(token) {
   if (CacheService.getScriptCache().get('del_' + token)) throw deletedError_()
   const row = table_('Sessions').findBy('downloadToken', token)
   if (row && isDeleted_(row.status)) throw deletedError_()
-  const id = row && videoIds_(row)[index]
-  if (!id) throw new AppError('not_found', 'Live photo tidak ditemukan')
-  const bytes = DriveApp.getFileById(id).getBlob().getBytes()
-  return { dataUrl: 'data:video/mp4;base64,' + Utilities.base64Encode(bytes) }
+  return row
+}
+
+function fileDataUrl_(fileId, mimeType) {
+  const blob = DriveApp.getFileById(fileId).getBlob()
+  return `data:${mimeType || blob.getContentType()};base64,${Utilities.base64Encode(blob.getBytes())}`
 }
 
 function videoFile_(id) {

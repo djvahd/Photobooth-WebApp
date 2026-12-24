@@ -5,6 +5,7 @@ import { api } from '../shared/api.js'
 import { BRAND } from '../shared/brand.js'
 import { applyTheme, themeLogo } from '../shared/theme.js'
 import { setupLive } from './live.js'
+import { setupShare } from './share.js'
 
 const $ = id => document.getElementById(id)
 
@@ -164,6 +165,8 @@ function render(data, token) {
   })
   if (live) live.stop()
   live = setupLive(token, cards)
+  const share = setupShare(token, data, data.theme)
+  finalImg.addEventListener('load', share.prepare, { once: true })
   $('photos-section').hidden = data.photos.length === 0
 
   showState('ready')
