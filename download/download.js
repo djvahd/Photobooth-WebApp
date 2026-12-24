@@ -125,10 +125,15 @@ async function showGif(photos, token) {
 }
 
 // gambar dari Drive; kalau URL thumbnail gagal, coba URL cadangan sekali
+// selama dimuat, wadahnya (is-waiting) menampilkan bingkai kosong, bukan ikon gambar rusak
 function driveImage(img, url, file, size, onFail) {
+  const box = img.parentElement
+  const settle = () => box.classList.remove('is-waiting')
+  box.classList.add('is-waiting')
   img.src = url
+  img.onload = settle
   img.onerror = () => {
-    img.onerror = onFail || null
+    img.onerror = () => { settle(); if (onFail) onFail() }
     img.src = `https://lh3.googleusercontent.com/d/${encodeURIComponent(file.id)}=w${size}`
   }
 }
@@ -190,7 +195,7 @@ function render(data, token) {
     link.append(icon('download-simple'), ` Foto ${i + 1}`)
 
     const media = document.createElement('div')
-    media.className = 'photo-media'
+    media.className = 'photo-media is-waiting'
     media.append(img)
     card.append(media, link)
     grid.append(card)
