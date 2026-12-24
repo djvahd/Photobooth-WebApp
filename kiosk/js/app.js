@@ -12,6 +12,7 @@ import {
   getCameraChoice, setCameraChoice, missingCamera, onCameraLost, onCamerasChanged
 } from './camera.js'
 import { composeImage } from './compose.js'
+import { recordLive, mp4Type } from './live.js'
 import { checkStorage, storageLow, markStorageLow } from './storage.js'
 import { PIN_PATTERN } from '../../shared/pin.js'
 import { storePin, pinIsSet, checkPin } from './pin.js'
@@ -39,6 +40,7 @@ let flowId = 0          // naik setiap pindah layar, untuk membatalkan alur asyn
 // data sesi yang sedang berjalan
 let session = null
 let stopPreview = () => {} // pratinjau filter di layar kamera
+let recording = null       // live photo yang sedang direkam
 
 /* =========================
    NAVIGASI
@@ -48,6 +50,7 @@ function show(name) {
   clearTimers()
   flowId++
   stopPreview()
+  cancelRecording()
   if ($('discard-dialog').open) $('discard-dialog').close()
   if ($('decor-dialog').open) $('decor-dialog').close()
   SCREENS.forEach(s => { $('screen-' + s).hidden = s !== name })
@@ -336,6 +339,7 @@ function newSession(template, frameSrc) {
     look: firstLook(template),
     frameSrc,
     photos: new Array(template.config.slots.length).fill(null),
+    videos: [], // live photo per foto; kosong kalau tidak direkam
     final: null
   }
 }
@@ -391,6 +395,29 @@ function slotAspect(index) {
   return slot.w / slot.h
 }
 
+/* live photo: hanya kalau dinyalakan admin, backend dan browsernya mendukung, dan ruangnya cukup */
+let liveOn = false // ditetapkan saat pemberitahuannya tampil, jadi tamu tidak pernah direkam tanpa tahu
+
+function announceLive() {
+  liveOn = config.livePhoto && !storageLow() && !!mp4Type()
+  $('live-note').hidden = !liveOn
+}
+
+function cancelRecording() {
+  if (recording) recording.cancel()
+  recording = null
+}
+
+// dipasang setelah fotonya aman; boleh datang belakangan atau tidak sama sekali
+async function attachLive(clip, index) {
+  const owner = session
+  const photo = owner.photos[index]
+  const blob = await clip.stop()
+  if (!blob || session !== owner || owner.queued || owner.photos[index] !== photo) return
+  owner.videos[index] = blob
+  saveDraft(owner)
+}
+
 let shownShot = 0
 
 function showShot(index) {
@@ -422,6 +449,7 @@ async function openCamera(indices) {
     return
   }
   setMode('ready')
+  announceLive()
   renderCameraLooks()
   stopPreview = startLivePreview(video, $('camera-fx'), () => ({ look: lookOf(session), aspect: slotAspect(shownShot), drawThumbs }))
   armStart()
@@ -445,6 +473,7 @@ function leaveCamera() {
 }
 
 function showCameraError(err, indices) {
+  cancelRecording()
   stopPreview()
   stopCamera(video)
   clearTimers()
@@ -485,6 +514,7 @@ async function shoot(indices, myFlow) {
     const index = indices[n]
     pendingShots = indices.slice(n)
     showShot(index)
+    recording = liveOn ? recordLive(video, { aspect: slotAspect(index) }) : null
 
     await bigCountdown(CONFIG.COUNTDOWN_SECONDS, myFlow)
     if (myFlow !== flowId) return
@@ -495,9 +525,12 @@ async function shoot(indices, myFlow) {
       // kamera terputus di tengah sesi: foto yang sudah diambil tetap disimpan
       return showCameraError(err, indices.slice(n))
     }
+    session.videos = Object.assign([], session.videos, { [index]: null }) // video foto yang diulang tidak berlaku lagi
     pendingShots = indices.slice(n + 1) // foto ini sudah aman, jangan diulang kalau kamera lepas sekarang
     saveDraft(session)
     flash()
+    if (recording) attachLive(recording, index)
+    recording = null
     await wait(CONFIG.BETWEEN_SHOTS_MS)
     if (myFlow !== flowId) return
   }
@@ -759,7 +792,7 @@ $('review-export-btn').addEventListener('click', () => {
 
 // pindahkan sesi ke antrean upload; cadangannya baru dihapus setelah itu berhasil
 async function queueSession(s, autoPrint) {
-  await outbox.put({
+  const item = {
     sessionId: s.sessionId,
     downloadToken: s.downloadToken,
     templateId: s.template.builtin ? '' : s.template.id,
@@ -767,13 +800,22 @@ async function queueSession(s, autoPrint) {
     theme: s.theme || null,
     photos: s.photos,
     final: s.final,
+    videos: s.videos || [],
     autoPrint,
     created: false,
     uploaded: s.photos.map(() => false),
     finalUploaded: false,
     failed: false,
     lastError: null
-  })
+  }
+  try {
+    await outbox.put(item)
+  } catch (err) {
+    if (!item.videos.some(Boolean)) throw err
+    console.warn('Sesi disimpan tanpa live photo:', err) // ruangnya mungkin cukup untuk fotonya saja
+    await outbox.put(Object.assign(item, { videos: [] }))
+  }
+  s.queued = true
   clearDraft()
   refreshCounts().catch(() => {})
   kick(0)
@@ -821,7 +863,7 @@ function randomToken() {
 async function renderDoneNote(state) {
   if (!session) return
   const { sessionId } = session
-  const waiting = (await outbox.list()).find(i => i.sessionId === sessionId)
+  const waiting = (await outbox.list()).find(i => i.sessionId === sessionId && !i.photosDone)
   if (!session || session.sessionId !== sessionId) return
   $('done-note').textContent = !waiting
     ? 'Fotomu sudah terkirim dan bisa langsung dibuka.'
@@ -869,7 +911,8 @@ function renderStatus(state) {
 
 // status dari admin, dibawa balasan heartbeat; backend lama tidak mengirimnya
 const AUTO_PRINT_KEY = 'pb.kiosk.autoPrint' // tetap diketahui setelah refresh saat offline
-let config = { autoPrint: localStorage.getItem(AUTO_PRINT_KEY) === '1' }
+const LIVE_KEY = 'pb.kiosk.livePhoto'
+let config = { autoPrint: localStorage.getItem(AUTO_PRINT_KEY) === '1', livePhoto: localStorage.getItem(LIVE_KEY) === '1' }
 
 async function sendHeartbeat() {
   if (!getDevice()) return
@@ -888,6 +931,7 @@ async function sendHeartbeat() {
     }, { timeoutMs: 20000 })
     config = beat.config || {}
     localStorage.setItem(AUTO_PRINT_KEY, config.autoPrint ? '1' : '0')
+    localStorage.setItem(LIVE_KEY, config.livePhoto ? '1' : '0')
     renderPrintNote()
     storePin(config.pin)
     handleRetryRequest(config.retryUploads).catch(err => console.error('Permintaan coba lagi gagal dijalankan:', err))
@@ -1015,7 +1059,7 @@ function setupSettings() {
     $('set-device').textContent = device ? device.name : '–'
     const camera = getCameraChoice()
     $('set-camera').textContent = camera ? camera.label + (cameraMissing ? ' (tidak terhubung)' : '') : 'Otomatis'
-    $('set-pending').textContent = `${state.pending} sesi`
+    $('set-pending').textContent = `${state.pending} sesi` + (state.videos ? ` · live photo dari ${state.videos} sesi menyusul` : '')
     $('set-failed').textContent = `${state.failed} sesi`
     $('set-storage').textContent = storageLow() ? 'Hampir penuh. Kosongkan ruang di perangkat ini.' : 'Cukup'
     $('set-export').hidden = !(state.pending + state.failed)

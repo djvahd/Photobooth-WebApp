@@ -5,8 +5,11 @@ import { kv } from './db.js'
 const KEY = 'draft'
 const RESUME_MS = 5 * 60 * 1000 // lebih lama dari ini, tamunya dianggap sudah pergi
 
-export function saveDraft({ sessionId, downloadToken, startedAt, template, theme, look, decor, photos }) {
-  return kv.set(KEY, { sessionId, downloadToken, startedAt, template, theme, look, decor, photos, savedAt: Date.now() })
+export function saveDraft({ sessionId, downloadToken, startedAt, template, theme, look, decor, photos, videos }) {
+  const draft = { sessionId, downloadToken, startedAt, template, theme, look, decor, photos, videos, savedAt: Date.now() }
+  return kv.set(KEY, draft)
+    // ruangnya kurang: live photo dilepas supaya fotonya tetap punya cadangan
+    .catch(err => { if (!(videos || []).some(Boolean)) throw err; return kv.set(KEY, Object.assign(draft, { videos: [] })) })
     // cadangan gagal ditulis: sesi tetap jalan seperti biasa
     .catch(err => console.warn('Cadangan sesi gagal ditulis:', err))
 }
