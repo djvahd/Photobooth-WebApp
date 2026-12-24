@@ -17,6 +17,7 @@ globalThis.localStorage = { getItem: k => ls.get(k) ?? null, setItem: (k, v) => 
 globalThis.window = { addEventListener() {} }
 globalThis.setInterval = () => 0 // cek berkala tiap 60 dtk tidak dibutuhkan di sini
 
+let refuses = () => false // simpanan tertentu tidak muat
 const broken = new Set() // sessionId yang datanya rusak di disk
 const loads = { all: 0, cursor: 0 }
 const stores = { outbox: new Map(), kv: new Map() }
@@ -28,7 +29,7 @@ globalThis.indexedDB = {
         let pending = null
         const tx = {
           objectStore: name => ({
-            put: (v, k) => { stores[name].set(k ?? v.sessionId, structuredClone(v)); return {} },
+            put: (v, k) => { if (refuses(v)) { tx.error = new Error('penuh'); return {} } stores[name].set(k ?? v.sessionId, structuredClone(v)); return {} },
             get: k => {
               if (broken.has(k)) tx.error = new Error('Failed to read large IndexedDB value')
               return { result: structuredClone(stores[name].get(k)) }
@@ -409,6 +410,24 @@ await idle()
   uploader.kick()
   check('sesi dihapus admin → video di kiosk ikut dibuang', await gone(removed))
   await idle()
+  // video yang tidak bisa ditulis ulang (ruang habis, berkasnya hilang) tidak boleh menahan fotonya
+  const heavy = withVideos('live-penuh')
+  await outbox.put(heavy)
+  refuses = v => (v.videos || []).some(Boolean)
+  uploader.kick()
+  check('video tidak bisa ditulis ulang → fotonya tetap terkirim', await gone(heavy) && info(heavy).status === 'complete')
+  await idle()
+  refuses = () => false
+
+  // ruang habis oleh sesi yang tinggal menunggu video: dilepas demi foto tamu baru
+  await outbox.put(Object.assign(withVideos('live-tunggu'), { photosDone: true }))
+  await outbox.put(newItem('foto-tunggu'))
+  refuses = () => stores.outbox.has('live-tunggu')
+  const guest = newItem('tamu-baru1')
+  check('ruang habis → sesi yang tinggal video dilepas, foto tamu tersimpan', await outbox.save(guest).then(() => true, () => false) && stores.outbox.has(guest.sessionId) && !stores.outbox.has('live-tunggu') && stores.outbox.has('foto-tunggu'))
+  refuses = () => true
+  check('tetap tidak muat → gagal dilaporkan, antrean foto tidak disentuh', await outbox.save(newItem('tamu-baru2')).then(() => false, () => true) && stores.outbox.has('foto-tunggu'))
+  refuses = () => false
   Date.now = realNow
 }
 

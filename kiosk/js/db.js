@@ -50,6 +50,25 @@ export const outbox = {
     await run('outbox', 'readwrite', s => s.put(item))
     summaries.set(item.sessionId, summarize(item))
   },
+  // Untuk sesi yang fotonya belum aman di server. Tidak bisa ditulis → live photo dikorbankan, bukan fotonya:
+  // dulu video sesi ini, lalu sesi lain yang tinggal menunggu video (fotonya sudah di server).
+  async save(item) {
+    try {
+      return await outbox.put(item)
+    } catch (err) {
+      if ((item.videos || []).some(Boolean)) {
+        console.warn('Live photo dilepas supaya fotonya tersimpan:', err)
+        item.videos = []
+        try {
+          return await outbox.put(item)
+        } catch (again) { /* masih belum muat */ }
+      }
+      const done = (await outbox.list()).filter(i => i.photosDone && i.sessionId !== item.sessionId)
+      if (!done.length) throw err
+      for (const { sessionId } of done) await outbox.remove(sessionId)
+      return outbox.put(item)
+    }
+  },
   get: id => run('outbox', 'readonly', s => s.get(id)),
   // daftar kunci selalu dibaca ulang (tab lain bisa menambah/menghapus); isi hanya untuk yang belum dikenal
   async list() {

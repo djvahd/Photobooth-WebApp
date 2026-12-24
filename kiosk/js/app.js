@@ -808,13 +808,7 @@ async function queueSession(s, autoPrint) {
     failed: false,
     lastError: null
   }
-  try {
-    await outbox.put(item)
-  } catch (err) {
-    if (!item.videos.some(Boolean)) throw err
-    console.warn('Sesi disimpan tanpa live photo:', err) // ruangnya mungkin cukup untuk fotonya saja
-    await outbox.put(Object.assign(item, { videos: [] }))
-  }
+  await outbox.save(item)
   s.queued = true
   clearDraft()
   refreshCounts().catch(() => {})

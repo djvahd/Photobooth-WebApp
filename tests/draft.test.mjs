@@ -35,6 +35,10 @@ const mode = async (canResume = true) => { const d = await readDraft({ canResume
   await saveDraft(Object.assign(session(['a']), { videos: [new Blob(['v'])] }))
   const saved = await readDraft({ canResume: true })
   check('live photo tidak muat → cadangan fotonya tetap ditulis', !!saved && saved.session.photos[0] === 'a')
+  await clearDraft()
+  const late = saveDraft(Object.assign(session(['a']), { videos: [new Blob(['v'])] }))
+  await Promise.all([late, clearDraft()])
+  check('dibatalkan selagi cadangan diulang → tidak hidup lagi', await readDraft({ canResume: true }) === null)
   refuses = () => false
   await saveDraft(Object.assign(session(['a']), { videos: [new Blob(['v'])] }))
   check('live photo ikut dipulihkan', (await readDraft({ canResume: true })).session.videos.length === 1)

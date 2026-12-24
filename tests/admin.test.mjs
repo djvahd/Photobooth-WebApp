@@ -293,6 +293,7 @@ check('angka berubah → fokus keyboard tetap di status yang sama', bar.children
   kiosk('heartbeat', { info: { pendingUploads: 0, pendingVideos: 2 } })
   location.hash = '#/perangkat'
   window.dispatchEvent(new Event('hashchange'))
+  await refreshBar()
   check('live photo yang menyusul terlihat di Perangkat', await until(() => content.textContent.includes('2 sesi · jangan tutup kiosk dulu')))
 }
 /* ---------- panduan "Siapkan acara" ---------- */

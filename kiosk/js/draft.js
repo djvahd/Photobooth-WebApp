@@ -5,16 +5,20 @@ import { kv } from './db.js'
 const KEY = 'draft'
 const RESUME_MS = 5 * 60 * 1000 // lebih lama dari ini, tamunya dianggap sudah pergi
 
+let generation = 0 // naik saat cadangan dihapus: percobaan kedua yang telat tidak boleh menghidupkannya lagi
+
 export function saveDraft({ sessionId, downloadToken, startedAt, template, theme, look, decor, photos, videos }) {
   const draft = { sessionId, downloadToken, startedAt, template, theme, look, decor, photos, videos, savedAt: Date.now() }
+  const mine = generation
   return kv.set(KEY, draft)
     // ruangnya kurang: live photo dilepas supaya fotonya tetap punya cadangan
-    .catch(err => { if (!(videos || []).some(Boolean)) throw err; return kv.set(KEY, Object.assign(draft, { videos: [] })) })
+    .catch(err => { if (mine !== generation || !(videos || []).some(Boolean)) throw err; return kv.set(KEY, Object.assign(draft, { videos: [] })) })
     // cadangan gagal ditulis: sesi tetap jalan seperti biasa
     .catch(err => console.warn('Cadangan sesi gagal ditulis:', err))
 }
 
 export function clearDraft() {
+  generation++
   return kv.remove(KEY).catch(err => console.warn('Cadangan sesi gagal dihapus:', err))
 }
 

@@ -328,7 +328,7 @@ function liveSection(s) {
   if (!videos.length && !s.videosPending) return null
   return [
     el('h3', { text: 'Live photo' }),
-    s.videosPending ? el('p', { class: 'muted small', text: `${s.videosPending} live photo belum terkirim. Fotonya tidak terpengaruh.` }) : null,
+    s.videosPending ? el('p', { class: 'muted small', text: `${s.videosPending} live photo belum diterima: masih di kiosk, atau gagal dikirim. Fotonya tidak terpengaruh.` }) : null,
     el('div', { class: 'detail-photos' }, videos.map(({ file, i }) => {
       const play = el('button', {
         class: 'btn btn-outline', type: 'button', icon: 'play', text: `Putar ${i + 1}`,

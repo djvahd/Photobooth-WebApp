@@ -85,7 +85,7 @@ export async function retryFailed() {
     if (!item) continue
     item.failed = false
     item.lastError = null
-    await outbox.put(item)
+    await outbox.save(item)
   }
   attempt = 0
   kick(0)
@@ -173,7 +173,7 @@ async function uploadItem(item) {
         theme: item.theme // tema yang dilihat tamu, bukan yang aktif saat foto terkirim
       })
       item.created = true
-      await outbox.put(item)
+      await outbox.save(item)
     }
 
     // final dulu (yang dilihat tamu), lalu foto satuan; beberapa file sekaligus
@@ -190,7 +190,7 @@ async function uploadItem(item) {
       tasks.push(async () => {
         await uploadFile({ kind: 'final', data: item.final })
         item.finalUploaded = true
-        await outbox.put(item)
+        await outbox.save(item)
       })
     }
     for (let i = 0; i < item.photos.length; i++) {
@@ -198,7 +198,7 @@ async function uploadItem(item) {
       tasks.push(async () => {
         await uploadFile({ kind: 'photo', index: i, data: item.photos[i] })
         item.uploaded[i] = true
-        await outbox.put(item)
+        await outbox.save(item)
       })
     }
     await runPool(tasks, UPLOAD_CONCURRENCY)
@@ -206,7 +206,7 @@ async function uploadItem(item) {
     // foto di perangkat baru dihapus kalau server menyatakan sesinya lengkap
     if (!complete) {
       resetProgress(item)
-      await outbox.put(item)
+      await outbox.save(item)
       throw new Error('Server belum mencatat semua foto')
     }
 
@@ -217,14 +217,14 @@ async function uploadItem(item) {
     if (PERMANENT_ERRORS.indexOf(err.code) !== -1) {
       item.failed = true
       item.lastError = err.message
-      await outbox.put(item)
+      await outbox.save(item)
       return
     }
     if (err.code === 'not_found') {
       // sesi tidak ada (lagi) di server: kirim ulang dari awal, datanya masih lengkap di sini
       item.created = false
       resetProgress(item)
-      await outbox.put(item)
+      await outbox.save(item)
     }
     tries.set(item.sessionId, (tries.get(item.sessionId) || 0) + 1)
     throw err
