@@ -37,7 +37,13 @@ function routes_() {
     uploadFile: { auth: 'kiosk', handler: uploadFile_ },
     getDownload: { auth: 'public', handler: getDownload_ },
     getVideo: { auth: 'public', handler: getVideo_ }, // dibuka dengan token download, sama seperti getDownload
+    getPhoto: { auth: 'public', handler: getPhoto_ },
+    getGallery: { auth: 'public', handler: getGallery_ }, // dibuka dengan kunci di link galeri
+    hideFromGallery: { auth: 'admin', handler: hideFromGallery_ },
     listSessions: { auth: 'admin', handler: listSessions_ },
+    testAlert: { auth: 'admin', handler: testAlert_ },
+    listExpired: { auth: 'admin', handler: listExpired_ },
+    listEvents: { auth: 'admin', handler: listEvents_ },
     getSession: { auth: 'admin', handler: getSession_ },
     deleteSession: { auth: 'admin', handler: deleteSession_ },
     getDayFolder: { auth: 'admin', handler: getDayFolder_ },

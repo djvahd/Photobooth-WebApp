@@ -15,6 +15,8 @@
   "js/look-bar.js",
   "js/looks.js",
   "js/pin.js",
+  "js/preview.js",
+  "js/sound.js",
   "js/storage.js",
   "js/styles.js",
   "js/templates.js",
@@ -23,11 +25,14 @@
   "../shared/api.js",
   "../shared/brand.js",
   "../shared/config.js",
+  "../shared/i18n.js",
   "../shared/icon.js",
   "../shared/icons.svg",
   "../shared/logo.svg",
+  "../shared/mp4.js",
   "../shared/pin.js",
   "../shared/theme.js",
   "../shared/tokens.css",
-  "../shared/vendor/qrcode.mjs"
+  "../shared/vendor/qrcode.mjs",
+  "../shared/zip.js"
 ]

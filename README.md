@@ -5,6 +5,8 @@ Photobooth berbasis browser. File disimpan di **Google Drive**, backend memakai 
 ```
 kiosk/   → halaman photobooth untuk tamu (kamera, preview, QR)
 admin/   → panel admin / Gallery (sesi, antrian print)
+download/ → halaman unduh foto untuk tamu
+galeri/  → galeri layar besar di lokasi acara
 gas/     → kode backend Google Apps Script
 ```
 
@@ -69,6 +71,19 @@ Setelah selesai, jalankan **laporanMigrasi** di file yang sama untuk membandingk
 Di editor Apps Script: buka **Orphans.gs** → pilih fungsi **laporanFileYatim** → ▶ **Run** → lihat Execution log.
 Hanya laporan, tidak ada yang dihapus. Kalau log menulis *"Belum selesai"*, klik **Run** lagi.
 
+### Cadangan harian
+
+Setiap malam sekitar jam 03.00, data sesi, tema, frame, antrean, dan pengaturan disalin ke `Photobooth/Cadangan` di Drive.
+Yang disimpan 7 salinan terakhir; salinan lebih lama yang dibuat fitur ini masuk sampah Drive. Foto tidak ikut disalin.
+
+Pasang sekali setelah backend dirilis:
+1. `npm run gas:open` → buka **Backup.gs** → pilih fungsi **pasangTrigger** → ▶ **Run** (Allow kalau diminta izin).
+2. Coba langsung: pilih fungsi **cadanganHarian** → ▶ **Run**, lalu buka folder `Photobooth/Cadangan`.
+3. Di admin → **Siapkan acara**, langkah **Cadangan data** menampilkan waktu cadangan terakhir.
+
+Memulihkan: buka salinannya, lalu salin isi sheet yang rusak ke **Photobooth Database**. Pengaturan ada di sheet **Pengaturan**;
+PIN kiosk dan alamat email peringatan tidak ikut dicadangkan dan perlu diisi ulang. Untuk berhenti, hapus `cadanganHarian` di menu **Triggers** (ikon jam).
+
 ### Tes backend
 
 ```bash
@@ -118,13 +133,14 @@ Alur tamu: **Mulai → pilih frame → foto (hitung mundur, otomatis) → review
 - **Dibuka tanpa internet:** setelah sekali dibuka saat online, `/kiosk/` tetap bisa dibuka dan dimuat ulang saat offline
   (`kiosk/sw.js`). Pakai alamat `/kiosk/`, bukan `/`. Versi baru dipakai saat halaman dibuka lagi, tidak di tengah sesi tamu.
 - **Pengaturan tersembunyi:** tekan lama 5 detik pada judul di halaman awal → status upload,
-  pilihan kamera, coba upload lagi, layar penuh. Memutus kiosk dilakukan dari admin: **Perangkat → Cabut akses**.
+  pilihan kamera, suara, coba upload lagi, layar penuh. Memutus kiosk dilakukan dari admin: **Perangkat → Cabut akses**.
 - **Ubah durasi hitung mundur, kualitas foto, dll.:** `kiosk/js/config.js`. Nama acara dan logo (`shared/logo.svg`): `shared/brand.js`.
 - Kalau belum ada template di admin, kiosk memakai frame bawaan `kiosk/assets/frame.png`.
-- Foto **tidak di-mirror**, dan pratinjau kamera sudah dipotong sesuai kotak foto di frame: yang terlihat di layar sama dengan hasil foto.
+- Pratinjau kamera tampil **seperti cermin** supaya tamu mudah bergaya; foto, live photo, dan hasil cetak **tidak dibalik**, jadi tulisan di baju tetap terbaca. Pratinjau sudah dipotong sesuai kotak foto di frame.
 - **Review:** *Simpan* menyimpan foto dan ikut cetak otomatis. Waktu habis: foto tersimpan, tidak dicetak otomatis. *Batal* membuang sesi.
 - **Live photo:** video 3 detik tanpa suara direkam selama hitung mundur, dan tamu diberi tahu sebelum mulai. Menyala secara bawaan; matikan di admin > Pengaturan. Videonya dikirim paling akhir dan boleh gagal: foto, QR, dan cetak tidak menunggunya. Butuh Chrome atau Edge yang bisa merekam MP4; kalau tidak, kiosk berjalan tanpa live photo.
 - **Refresh atau crash sebelum Simpan:** dalam 5 menit sesi dilanjutkan; lebih lama dari itu, foto yang sudah lengkap disimpan tanpa dicetak.
+- **Suara:** tik saat hitung mundur dan bunyi jepretan, menyala secara bawaan. Matikan per perangkat di pengaturan tersembunyi. Volumenya mengikuti volume perangkat.
 - **Pilih kamera:** semua kamera yang terbaca browser bisa dipakai (webcam USB, kamera HP/tablet, DSLR lewat capture card atau aplikasi webcam).
   Pilihan berlaku untuk perangkat itu saja. Kalau kameranya tidak terpasang, kiosk memakai kamera lain dan memberi tahu admin.
 
@@ -145,6 +161,9 @@ Dibuka dari QR di kiosk. Menampilkan foto dengan frame + foto satu per satu, mas
   setiap 5 detik (maks. 10 menit), lalu terbuka sendiri begitu foto siap.
 - Token ada setelah tanda `#`, jadi tidak terkirim ke server hosting dan tidak tercatat di log.
 - Tamu bisa memilih **Foto biasa** atau **Live photo** kalau sesinya punya video.
+- **Bagikan** membuka menu bagikan HP dengan foto utama. Browser yang tidak bisa membagikan berkas menyalin link halamannya.
+- **Buat Story Instagram** menyusun foto menjadi 1080×1920 di HP tamu: MP4 3 detik dari live photo, atau JPG kalau
+  tidak ada live photo atau HP-nya tidak sanggup merekam. Tidak ada yang diunggah.
 - Memakai tema acara saat sesi itu dibuat, jadi QR acara lama tidak ikut berubah. Tanpa tema: nama dan logo dari `shared/brand.js`.
 
 ---
@@ -159,15 +178,56 @@ Kalau muncul "Terlalu banyak percobaan", tunggu 5 menit atau jalankan fungsi **b
 | **Sesi foto** | Daftar & pencarian sesi, detail foto, QR/link download untuk tamu, tombol cetak |
 | **Antrean print** | Stasiun cetak, antrean, cetak ulang / batalkan / tandai selesai, riwayat |
 | **Perangkat** | Tambah kiosk (kode pairing 6 digit), status online, upload tertunda, cabut akses |
-| **Siapkan acara** | Kesiapan tema, frame, printer, PIN, dan kiosk saat ini, dengan link ke halaman yang mengaturnya |
+| **Siapkan acara** | Kesiapan tema, frame, printer, PIN, kiosk, ruang Google Drive, dan cadangan data saat ini, dengan link ke halaman yang mengaturnya |
 | **Frame** | Upload PNG frame → kotak foto terdeteksi otomatis → geser/ubah ukuran → pratinjau → simpan |
-| **Tema acara** | Nama acara, tagline, logo, warna, dan pilihan frame; satu tema aktif untuk kiosk dan halaman unduh; admin punya mode terang/gelap sendiri |
-| **Pengaturan** | Saklar "Pakai printer", cetak otomatis setiap sesi, saklar live photo, PIN kiosk, notifikasi browser, keluar |
+| **Acara** | Rekap per acara (sesi, foto, lembar dicetak, jam tersibuk), daftar sesinya, dan **Unduh semua foto** jadi ZIP per 300 MB langsung dari browser. Acara = nama tema saat tamu berfoto |
+| **Tema acara** | Nama acara, tagline, logo, warna, dan pilihan frame; satu tema aktif untuk kiosk dan halaman unduh; admin punya mode terang/gelap sendiri. **Coba di layar kiosk** membuka tema di tab baru sebelum diaktifkan, tanpa menyentuh kiosk tamu; **Salin** memakai tema lama sebagai awal tema baru |
+| **Pengaturan** | Saklar "Pakai printer", cetak otomatis setiap sesi, saklar live photo, PIN kiosk, pilihan bahasa Inggris, galeri layar besar, batas simpan foto, notifikasi browser, email peringatan, keluar |
 
 Bar status di atas selalu menampilkan kiosk online, upload tertunda, antrean print, dan status printer.
 Masalah (kiosk offline, upload/print gagal, printer dijeda/offline) muncul sebagai **banner merah**,
 bunyi, dan notifikasi browser (aktifkan di Pengaturan). Status dan peringatan bisa ditekan untuk membuka halaman terkait.
 Di HP, menunya pindah ke bawah layar; Frame, Tema acara, dan Pengaturan ada di **Lainnya**.
+
+### Email peringatan (mati secara bawaan)
+
+Satu email saat kiosk terputus lebih dari 10 menit, cetakan gagal, atau foto menunggu dicetak padahal laptop printer mati.
+Paling cepat 1 jam sekali dan paling banyak 6 sehari. Alamatnya hanya tersimpan di Script Properties.
+
+Fitur ini butuh izin Google baru (mengirim email atas nama akunmu). **Urutannya penting:**
+
+1. Setelah kode backend masuk dan **sebelum** deploy versi baru: di editor Apps Script buka `Alerts.gs`, pilih fungsi
+   `izinkanEmail`, tekan **Run**, lalu setujui izinnya. Kalau dilewati, backend versi baru bisa menolak semua permintaan.
+2. Setelah deploy: buka `Backup.gs`, jalankan `pasangTrigger` (aman diulang).
+3. Isi alamatnya di **Pengaturan → Email peringatan**, simpan, lalu tekan **Kirim email percobaan**.
+
+### Pilihan bahasa Inggris (mati secara bawaan)
+
+Nyalakan di **Pengaturan → Bahasa Inggris**. Tombol **English** muncul di layar awal kiosk dan di halaman unduh. Tamu yang
+memakai bahasa Inggris di kiosk mendapat QR yang membuka halaman unduh berbahasa Inggris juga. Tamu berikutnya kembali
+mulai dari bahasa Indonesia. Nama acara, tagline, nama frame, halaman admin, dan pengaturan kiosk tidak diterjemahkan.
+
+Menambah atau mengubah teks tamu di kode: tambahkan terjemahannya di `shared/i18n.js`; `npm test` menandai yang terlewat.
+
+### Galeri layar besar (mati secara bawaan)
+
+Menampilkan foto acara yang sedang aktif di TV atau proyektor. Nyalakan di **Pengaturan → Galeri layar besar**, lalu
+buka link-nya (`/galeri/#k=…`) di laptop yang tersambung ke layar. Klik sekali untuk layar penuh.
+
+- Hanya foto tamu yang mencentang **Tampilkan di layar besar** dan menekan **Simpan** di kiosk, dari 24 jam terakhir.
+- Mengeluarkan satu foto: **Sesi foto** → buka sesinya → **Keluarkan dari galeri**. Fotonya tidak terhapus.
+- Siapa pun yang punya link bisa melihat isinya. Mematikan galeri mematikan link itu; menyalakannya lagi membuat link baru.
+
+### Batas simpan foto (mati secara bawaan)
+
+Dinyalakan di **Pengaturan → Batas simpan foto**. Tidak ada foto yang terhapus sendiri:
+
+1. Halaman unduh menampilkan tanggal batasnya, dan layar QR kiosk menyebut jumlah harinya.
+2. Batas dihitung sejak foto diambil, tapi tidak lebih awal dari hari aturannya dipasang atau diubah.
+3. **Lihat foto yang lewat batas** menampilkan daftarnya. Foto baru dibuang setelah kamu menekan **Buang**:
+   berkasnya masuk sampah Google Drive (30 hari), dan link tamunya langsung mati.
+
+Sesi yang belum lengkap tidak pernah masuk daftar itu.
 
 ### Stasiun cetak (laptop yang tersambung ke printer)
 
@@ -188,7 +248,7 @@ Di HP, menunya pindah ke bawah layar; Frame, Tema acara, dan Pengaturan ada di *
 
 ## Deploy website (Cloudflare Pages)
 
-`npm run build` menyalin `kiosk/`, `admin/`, `download/`, dan `shared/` ke `dist/`; hanya isi folder itu yang terbit.
+`npm run build` menyalin `kiosk/`, `admin/`, `download/`, `galeri/`, dan `shared/` ke `dist/`; hanya isi folder itu yang terbit.
 Setiap merge ke `main` terbit otomatis. Redirect dan header ada di `cloudflare/`.
 
 Pengaturan projek di dashboard Cloudflare (**Workers & Pages** → `photobooth-webapp`):

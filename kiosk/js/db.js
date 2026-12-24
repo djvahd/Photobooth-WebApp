@@ -1,7 +1,9 @@
 // IndexedDB kecil untuk kiosk:
 //   outbox → sesi yang menunggu/ sedang di-upload (tahan refresh & internet putus)
 //   kv     → cache daftar template & gambar frame (supaya bisa jalan offline)
-const DB_NAME = 'photobooth-kiosk'
+import { PREVIEW } from './preview.js'
+
+const DB_NAME = PREVIEW ? 'photobooth-pratinjau' : 'photobooth-kiosk'
 const DB_VERSION = 1
 
 let dbPromise = null

@@ -138,7 +138,9 @@ function readSettings_() {
 }
 
 function getSettings_() {
-  return publicSettings_(readSettings_())
+  // kosong = pemeriksa peringatan belum pernah jalan dalam 1 jam terakhir (trigger belum dipasang)
+  const alertCheckedAt = CacheService.getScriptCache().get('alert_check') || ''
+  return publicSettings_(Object.assign({ alertCheckedAt }, readSettings_()))
 }
 
 // admin hanya perlu tahu apakah PIN kiosk sudah diatur, bukan isinya
@@ -162,14 +164,17 @@ function saveSettings_(body) {
   return withLock_(() => {
     // field yang tidak dikirim (admin versi lama) tetap memakai nilai tersimpan
     const old = readSettings_()
-    const settings = {
+    const settings = Object.assign({
       printerEnabled: input.printerEnabled === undefined ? old.printerEnabled : !!input.printerEnabled,
       autoPrint: input.autoPrint === undefined ? old.autoPrint : !!input.autoPrint,
       autoPrintCopies: int_(input.autoPrintCopies, 'Jumlah cetak otomatis', { min: 1, max: 10, def: old.autoPrintCopies }),
       kioskPin: input.kioskPin === undefined ? old.kioskPin : kioskPin_(input.kioskPin),
-      livePhoto: input.livePhoto === undefined ? old.livePhoto : !!input.livePhoto
-    }
+      livePhoto: input.livePhoto === undefined ? old.livePhoto : !!input.livePhoto,
+      english: input.english === undefined ? old.english : !!input.english,
+      alertEmail: input.alertEmail === undefined ? old.alertEmail : str_(input.alertEmail, 'Alamat email', { optional: true, max: 120, pattern: EMAIL_PATTERN })
+    }, retention_(input, old), gallerySettings_(input, old))
     setProp_('SETTINGS', JSON.stringify(settings))
+    if (settings.galleryKey !== old.galleryKey) CacheService.getScriptCache().remove('gallery')
 
     let cancelledJobs = 0
     if (settings.printerEnabled !== old.printerEnabled) cancelledJobs = clearPrintQueue_()
@@ -198,5 +203,5 @@ function clearPrintQueue_() {
 // yang perlu diketahui kiosk; getSettings tetap khusus admin
 function kioskConfig_() {
   const settings = readSettings_()
-  return { autoPrint: settings.printerEnabled && settings.autoPrint, theme: activeTheme_(), pin: settings.kioskPin, livePhoto: settings.livePhoto }
+  return { autoPrint: settings.printerEnabled && settings.autoPrint, theme: activeTheme_(), pin: settings.kioskPin, livePhoto: settings.livePhoto, retentionDays: settings.retentionDays, gallery: settings.gallery, english: settings.english }
 }

@@ -13,6 +13,7 @@ import {
 } from './camera.js'
 import { composeImage } from './compose.js'
 import { recordLive, mp4Type } from './live.js'
+import { soundOn, setSound, unlockSound, tick, shutter } from './sound.js'
 import { checkStorage, storageLow, markStorageLow } from './storage.js'
 import { PIN_PATTERN } from '../../shared/pin.js'
 import { storePin, pinIsSet, checkPin } from './pin.js'
@@ -23,6 +24,8 @@ import { renderFilterBar, startLivePreview } from './look-bar.js'
 import { editDecor } from './decor.js'
 import { NO_THEME, cachedTheme, updateTheme, storeTheme, sameTheme } from './theme.js'
 import { applyTheme, themeLogo } from '../../shared/theme.js'
+import { setLang, getLang, savedLang } from '../../shared/i18n.js'
+import { PREVIEW, previewTheme, previewApi } from './preview.js'
 import qrcode from '../../shared/vendor/qrcode.mjs'
 
 const $ = id => document.getElementById(id)
@@ -90,7 +93,9 @@ document.addEventListener('click', e => {
 ========================= */
 
 function showPair(message) {
+  if (PREVIEW) return previewFailed()
   stopCamera(video)
+  setLang('id')
   show('pair')
   const err = $('pair-error')
   err.hidden = !message
@@ -210,6 +215,7 @@ function warmTemplates() {
 }
 
 function goHome() {
+  setLang('id') // tamu berikutnya mulai dari bahasa Indonesia
   if (!getDevice()) return showPair()
   stopCamera(video)
   if (session) clearDraft() // tanpa sesi: cadangan yang gagal dipulihkan tidak ikut terhapus
@@ -217,6 +223,7 @@ function goHome() {
   if (revoked) return handleUnauthorized()
   showTheme()
   show('home')
+  renderLangButton()
 
   // siapkan template di belakang layar supaya layar berikutnya cepat
   warmTemplates()
@@ -232,8 +239,22 @@ async function watchStorage() {
   sendHeartbeat()
 }
 
+function renderLangButton() {
+  $('lang-btn').hidden = !config.english
+  $('lang-btn').querySelector('span').textContent = getLang() === 'en' ? 'Bahasa Indonesia' : 'English'
+}
+
+$('lang-btn').addEventListener('click', () => {
+  setLang(getLang() === 'en' ? 'id' : 'en')
+  renderLangButton()
+  // ditinggal tanpa memulai: jangan biarkan tamu berikutnya mendapat bahasa Inggris
+  clearTimers()
+  if (getLang() === 'en') after(CONFIG.IDLE_TIMEOUT_SECONDS * 1000, goHome)
+})
+
 $('start-btn').addEventListener('click', () => {
   enterFullscreen()
+  unlockSound()
   openFrames()
 })
 
@@ -288,6 +309,7 @@ async function openFrames() {
 
     const name = document.createElement('span')
     name.className = 'frame-name'
+    name.translate = false
     name.textContent = template.name
 
     const count = document.createElement('span')
@@ -464,7 +486,7 @@ function begin() {
   if (mode === 'ready') shoot(pendingShots, flowId)
 }
 
-$('shoot-btn').addEventListener('click', begin)
+$('shoot-btn').addEventListener('click', () => { unlockSound(); begin() }) // sesi yang dipulihkan tidak lewat tombol Mulai
 
 // ulangi foto: foto lain sudah ada, jadi kembali ke review; selain itu ke awal
 function leaveCamera() {
@@ -525,9 +547,11 @@ async function shoot(indices, myFlow) {
       // kamera terputus di tengah sesi: foto yang sudah diambil tetap disimpan
       return showCameraError(err, indices.slice(n))
     }
+    session.gallery = false // orang di foto baru bisa berbeda: persetujuannya ditanya lagi
     session.videos = Object.assign([], session.videos, { [index]: null }) // video foto yang diulang tidak berlaku lagi
     pendingShots = indices.slice(n + 1) // foto ini sudah aman, jangan diulang kalau kamera lepas sekarang
     saveDraft(session)
+    shutter()
     flash()
     if (recording) attachLive(recording, index)
     recording = null
@@ -546,6 +570,7 @@ async function bigCountdown(seconds, myFlow) {
     const num = document.createElement('span')
     num.textContent = s
     el.replaceChildren(num)
+    tick()
     await wait(1000)
   }
   el.hidden = true
@@ -593,11 +618,20 @@ async function openReview() {
   })
 
   $('review-final').removeAttribute('src')
+  $('review-gallery').hidden = !config.gallery
+  $('gallery-ok').checked = !!session.gallery
   showSaveFailed(false)
   $('decor-btn').hidden = !(session.theme && session.theme.options && session.theme.options.stickers)
   renderReviewLooks(myFlow)
   renderFinal(myFlow)
 }
+
+// tidak tercentang sampai tamu sendiri yang mencentangnya
+$('gallery-ok').addEventListener('change', () => {
+  if (!session) return
+  session.gallery = $('gallery-ok').checked
+  saveDraft(session)
+})
 
 function renderReviewLooks(myFlow) {
   const first = new Image()
@@ -747,9 +781,9 @@ async function finishSession(saved) {
   $('decor-btn').disabled = true
 
   try {
-    await queueSession(session, session.wantsPrint)
+    if (!PREVIEW) await queueSession(session, session.wantsPrint)
     stopCamera(video)
-    showDone(CONFIG.DOWNLOAD_PAGE + '#t=' + session.downloadToken)
+    showDone(CONFIG.DOWNLOAD_PAGE + '#t=' + session.downloadToken + (getLang() === 'en' ? '&l=en' : ''))
   } catch (err) {
     // penyimpanan perangkat penuh/bermasalah: jangan tampilkan QR untuk foto yang belum tersimpan
     console.error('Sesi gagal disimpan:', err)
@@ -801,6 +835,7 @@ async function queueSession(s, autoPrint) {
     photos: s.photos,
     final: s.final,
     videos: s.videos || [],
+    gallery: !!(autoPrint && s.gallery), // persetujuan hanya berlaku kalau tamu sendiri yang menekan Simpan
     autoPrint,
     created: false,
     uploaded: s.photos.map(() => false),
@@ -828,8 +863,11 @@ function showDone(url) {
   const qr = qrcode(0, 'M')
   qr.addData(url)
   qr.make()
+  $('done-limit').hidden = !config.retentionDays
+  $('done-limit-days').textContent = config.retentionDays || ''
   // SVG dibuat dari URL milik sendiri (bukan input pengguna)
   $('qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 0, scalable: true })
+  if (PREVIEW) $('done-note').textContent = 'Ini pratinjau: foto tidak disimpan, jadi QR ini tidak membuka apa pun.'
   countdownText($('done-timer'), CONFIG.DONE_TIMEOUT_SECONDS, goHome)
 }
 
@@ -855,7 +893,7 @@ function randomToken() {
 
 // layar QR: menurut sesi tamu ini sendiri, karena error bisa berasal dari sesi lain di antrean
 async function renderDoneNote(state) {
-  if (!session) return
+  if (!session || PREVIEW) return
   const { sessionId } = session
   const waiting = (await outbox.list()).find(i => i.sessionId === sessionId && !i.photosDone)
   if (!session || session.sessionId !== sessionId) return
@@ -906,10 +944,19 @@ function renderStatus(state) {
 // status dari admin, dibawa balasan heartbeat; backend lama tidak mengirimnya
 const AUTO_PRINT_KEY = 'pb.kiosk.autoPrint' // tetap diketahui setelah refresh saat offline
 const LIVE_KEY = 'pb.kiosk.livePhoto'
-let config = { autoPrint: localStorage.getItem(AUTO_PRINT_KEY) === '1', livePhoto: localStorage.getItem(LIVE_KEY) === '1' }
+const EXTRAS_KEY = 'pb.kiosk.extras' // pengaturan lain: { retentionDays, gallery, english }
+let config = { ...readExtras(), autoPrint: localStorage.getItem(AUTO_PRINT_KEY) === '1', livePhoto: localStorage.getItem(LIVE_KEY) === '1' }
+
+function readExtras() {
+  try {
+    return JSON.parse(localStorage.getItem(EXTRAS_KEY)) || {}
+  } catch (err) {
+    return {}
+  }
+}
 
 async function sendHeartbeat() {
-  if (!getDevice()) return
+  if (!getDevice() || PREVIEW) return
   const state = getUploadState()
   try {
     const beat = await kioskApi('heartbeat', {
@@ -927,7 +974,9 @@ async function sendHeartbeat() {
     config = beat.config || {}
     localStorage.setItem(AUTO_PRINT_KEY, config.autoPrint ? '1' : '0')
     localStorage.setItem(LIVE_KEY, config.livePhoto ? '1' : '0')
+    localStorage.setItem(EXTRAS_KEY, JSON.stringify({ retentionDays: config.retentionDays, gallery: config.gallery, english: config.english }))
     renderPrintNote()
+    renderLangButton()
     storePin(config.pin)
     handleRetryRequest(config.retryUploads).catch(err => console.error('Permintaan coba lagi gagal dijalankan:', err))
     await receiveTheme(config.theme || null)
@@ -1041,7 +1090,7 @@ function setupSettings() {
   const dialog = $('settings')
   let pressTimer = null
 
-  const start = () => { pressTimer = setTimeout(async () => { if (await askPin() && currentScreen === 'home') openSettings() }, 5000) }
+  const start = () => { if (PREVIEW) return; pressTimer = setTimeout(async () => { if (await askPin() && currentScreen === 'home') openSettings() }, 5000) }
   const cancel = () => clearTimeout(pressTimer)
   const brand = $('home-brand')
   brand.addEventListener('pointerdown', start)
@@ -1107,6 +1156,15 @@ function setupSettings() {
     $('camera-picker').hidden = true
     $('set-choose-camera').hidden = false
   })
+
+  const renderSound = () => { $('set-sound').textContent = soundOn() ? 'Matikan suara' : 'Nyalakan suara' }
+  $('set-sound').addEventListener('click', () => {
+    setSound(!soundOn())
+    unlockSound()
+    tick() // contoh; sunyi kalau baru dimatikan
+    renderSound()
+  })
+  renderSound()
 
   $('set-export').addEventListener('click', () => copyWaitingPhotos($('set-export'), $('set-export-info')))
   $('set-close').addEventListener('click', () => dialog.close())
@@ -1187,10 +1245,33 @@ async function restoreSession() {
   return true
 }
 
+// tema yang belum diaktifkan, dibuka dari admin
+function previewFailed(text = 'Pratinjau perlu login admin di browser ini. Masuk ke halaman admin, lalu buka pratinjaunya lagi.') {
+  show('none')
+  $('preview-note').textContent = text
+}
+
+async function startPreview() {
+  $('preview-note').hidden = false
+  clearDraft()
+  try {
+    const [found, settings] = await Promise.all([previewTheme(), previewApi('getSettings', {})])
+    if (!found) return previewFailed('Tema ini sudah dihapus.')
+    latestTheme = found
+    config = { retentionDays: settings.retentionDays, gallery: settings.gallery, english: settings.english, livePhoto: settings.livePhoto, autoPrint: settings.printerEnabled !== false && settings.autoPrint }
+  } catch (err) {
+    return previewFailed(err.code === 'unauthorized' ? undefined : 'Pratinjau belum bisa dimuat. Periksa internet, lalu muat ulang halaman ini.')
+  }
+  renderPrintNote()
+  goHome()
+}
+
 async function start() {
+  if (PREVIEW) return startPreview()
   latestTheme = await cachedTheme()
   showTheme()
   let restored = false
+  setLang(savedLang()) // halaman dimuat ulang di tengah sesi tamu; goHome mengembalikannya
   try {
     restored = await restoreSession()
   } catch (err) {

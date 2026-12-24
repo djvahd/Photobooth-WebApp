@@ -171,7 +171,8 @@ async function uploadItem(item) {
         photoCount: item.photos.length,
         videoCount: (item.videos || []).filter(Boolean).length,
         createdAt: item.createdAt,
-        theme: item.theme // tema yang dilihat tamu, bukan yang aktif saat foto terkirim
+        theme: item.theme, // tema yang dilihat tamu, bukan yang aktif saat foto terkirim
+        gallery: !!item.gallery
       })
       item.created = true
       await outbox.save(item)

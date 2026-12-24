@@ -1,7 +1,10 @@
 // views/setup.js — panduan "Siapkan acara": keadaan tiap langkah saat ini, dan link ke halaman yang mengaturnya.
 import { adminApi } from '../auth.js'
 import { onStatus, summarize } from '../status.js'
-import { el, badge, emptyState, errorState } from '../ui.js'
+import { el, badge, emptyState, errorState, fmtDate } from '../ui.js'
+
+const BACKUP_LATE_MS = 2 * 24 * 60 * 60 * 1000
+const README_BACKUP = 'https://github.com/djvahd/photobooth-webapp#cadangan-harian'
 
 const BADGE = { ok: ['Siap', 'ok'], todo: ['Perlu diatur', 'warn'], bad: ['Bermasalah', 'bad'], off: ['Tidak dipakai', 'neutral'] }
 
@@ -62,6 +65,25 @@ export function setupSteps({ settings, templates, themes, status }) {
           : offline.length ? { state: 'todo', text: `Offline: ${offline.join(', ')}. Buka halaman kiosk di perangkat itu, atau cabut aksesnya kalau tidak dipakai.` }
           : { state: 'ok', text: `${s.kiosksOnline} kiosk online. Coba satu sesi foto sampai QR-nya terbuka di HP.` })
   })
+
+  if (s.drive) {
+    const advice = ' Kosongkan sampah Drive, Gmail, atau Google Foto di akun itu, atau hapus sesi lama.'
+    steps.push({
+      title: 'Ruang Google Drive', href: 'https://drive.google.com/drive/quota', action: 'Buka Google Drive',
+      state: { ok: 'ok', low: 'todo', bad: 'bad' }[s.drive.level],
+      text: s.drive.text + (s.drive.level === 'ok' ? '' : advice)
+    })
+  }
+
+  if (status.lastBackup !== undefined) { // backend lama belum membuat cadangan
+    const late = Date.now() - new Date(status.lastBackup).getTime() > BACKUP_LATE_MS
+    steps.push({
+      title: 'Cadangan data', href: README_BACKUP, action: 'Lihat caranya',
+      ...(!status.lastBackup ? { state: 'todo', text: 'Belum ada cadangan otomatis. Jalankan fungsi pasangTrigger sekali di editor Apps Script.' }
+        : late ? { state: 'bad', text: `Cadangan terakhir ${fmtDate(status.lastBackup)}. Seharusnya dibuat setiap hari; periksa trigger di editor Apps Script.` }
+          : { state: 'ok', text: `Data sesi, tema, dan pengaturan dicadangkan setiap hari. Terakhir ${fmtDate(status.lastBackup)}.` })
+    })
+  }
   return steps
 }
 
@@ -92,7 +114,10 @@ export function mount(root) {
     if (sign !== shown) { // status dimuat tiap 15 detik; yang tidak berubah jangan diganti
       shown = sign
       const focused = links.indexOf(document.activeElement)
-      links = steps.map(s => el('a', { class: 'btn btn-sm btn-outline', href: s.href, text: s.action }))
+      links = steps.map(s => el('a', {
+        class: 'btn btn-sm btn-outline', href: s.href, text: s.action,
+        target: s.href.startsWith('#') ? null : '_blank', rel: s.href.startsWith('#') ? null : 'noopener'
+      }))
       list.replaceChildren(...steps.map((s, i) => el('li', { class: 'card setup-step' },
         el('div', {}, el('h2', { text: s.title }), el('p', { class: 'muted', text: s.text })),
         badge(...BADGE[s.state]),

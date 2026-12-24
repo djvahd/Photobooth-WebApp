@@ -13,6 +13,7 @@
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
+  <p id="preview-note" class="preview-note" role="status" hidden>Pratinjau tema · foto tidak disimpan. Tutup tab ini kalau sudah selesai.</p>
   <main class="kiosk">
 
     <!-- ===== PAIRING (sekali, saat kiosk pertama dipasang) ===== -->
@@ -44,11 +45,12 @@
     <!-- ===== HALAMAN AWAL ===== -->
     <section id="screen-home" class="screen home" hidden>
       <div class="home-deco" aria-hidden="true"></div>
+      <button id="lang-btn" class="btn btn-outline lang-btn" type="button" translate="no" hidden><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#translate"/></svg><span>English</span></button>
 
       <div id="home-brand" class="home-brand">
         <div id="brand-logo" class="brand-logo" hidden><img id="brand-logo-img" alt=""></div>
-        <h1 id="event-name" class="home-title">Photobooth</h1>
-        <p id="event-tagline" class="home-tagline"></p>
+        <h1 id="event-name" class="home-title" translate="no">Photobooth</h1>
+        <p id="event-tagline" class="home-tagline" translate="no"></p>
       </div>
 
       <button id="start-btn" class="btn btn-primary btn-xl start-btn" type="button">Mulai</button>
@@ -138,6 +140,10 @@
         <p id="review-export-info" class="muted small center" role="status" hidden></p>
       </div>
       <div class="review-actions">
+        <label id="review-gallery" class="review-gallery" hidden>
+          <input id="gallery-ok" type="checkbox">
+          <span><b>Tampilkan di layar besar</b> Centang kalau semua yang ada di foto setuju.</span>
+        </label>
         <div class="review-buttons">
           <button id="discard-btn" class="btn btn-outline btn-xl" type="button"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#x"/></svg>Batal</button>
           <button id="confirm-btn" class="btn btn-primary btn-xl" type="button"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#check"/></svg>Simpan</button>
@@ -156,6 +162,7 @@
         <h1>Scan untuk ambil fotomu</h1>
         <div id="qr" class="qr" role="img" aria-label="QR code untuk mengunduh foto"></div>
         <p id="done-note" class="muted">Foto sedang diunggah. Kalau belum muncul, buka lagi link-nya beberapa saat kemudian.</p>
+        <p id="done-limit" class="center" hidden>Unduh fotomu dalam <b id="done-limit-days"></b> hari. Setelah itu bisa dihapus.</p>
         <button class="btn btn-primary btn-lg" type="button" data-action="home">Selesai</button>
         <p class="muted small">Kembali otomatis dalam <b id="done-timer">45</b> detik</p>
       </div>
@@ -235,6 +242,7 @@
       <button id="set-choose-camera" class="btn btn-outline" type="button">Pilih kamera</button>
       <button id="set-retry" class="btn btn-outline" type="button">Coba upload lagi</button>
       <button id="set-export" class="btn btn-outline" type="button">Salin foto belum terkirim</button>
+      <button id="set-sound" class="btn btn-outline" type="button">Matikan suara</button>
       <button id="set-fullscreen" class="btn btn-outline" type="button">Layar penuh</button>
       <button id="set-close" class="btn btn-primary" type="button">Tutup</button>
     </div>

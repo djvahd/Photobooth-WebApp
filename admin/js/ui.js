@@ -64,7 +64,7 @@ const suspended = [] // editor berisi perubahan yang disembunyikan selama login 
 
 // openModal({ title, body: Node, actions: [Node], wide }) → { dialog, close }
 // isDirty: ada perubahan yang belum disimpan → ditanya sebelum ditutup, dan bertahan saat sesi admin berakhir
-export function openModal({ title, body, actions = [], wide = false, onClose, isDirty, discardText }) {
+export function openModal({ title, body, actions = [], wide = false, onClose, isDirty, discardText, discardOk = 'Tutup tanpa menyimpan' }) {
   const dialog = el('dialog', { class: `modal${wide ? ' modal-wide' : ''}` },
     el('div', { class: 'modal-head' },
       el('h2', { text: title }),
@@ -86,7 +86,7 @@ export function openModal({ title, body, actions = [], wide = false, onClose, is
 
   // tombol tutup & Esc
   async function tryClose() {
-    if (!isDirty || !isDirty() || await confirmDialog(discardText, { okText: 'Tutup tanpa menyimpan', danger: true })) close()
+    if (!isDirty || !isDirty() || await confirmDialog(discardText, { okText: discardOk, danger: true })) close()
   }
   dialog.isDirty = isDirty
 

@@ -7,6 +7,7 @@ JavaScript ES modules tanpa framework dan tanpa dependensi npm. `npm run build` 
 - `kiosk/`: halaman tamu. Offline-first: sesi disimpan ke IndexedDB (`db.js`), lalu dikirim `uploader.js`. Berkas baru yang dipakai kiosk harus masuk `files.json` (salinan offline, `sw.js`).
 - `admin/`: SPA operator (sesi, antrean cetak, perangkat, frame). `printer.js` = stasiun cetak.
 - `download/`: halaman unduh tamu; token ada di hash URL.
+- `galeri/`: layar besar di acara, hanya foto yang disetujui tamu; kunci ada di hash URL.
 - `gas/`: backend Google Apps Script. Semua action dan level aksesnya ada di `Router.js`.
 - `shared/`: klien API, konfigurasi, token desain. `docs/legacy-gas/`: arsip, jangan diubah.
 

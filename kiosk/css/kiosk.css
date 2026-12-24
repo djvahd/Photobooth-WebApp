@@ -202,6 +202,13 @@ body {
   to { opacity: 0; transform: scale(1.15); }
 }
 
+.lang-btn {
+  position: absolute;
+  top: clamp(16px, 3vh, 32px);
+  right: clamp(16px, 3vw, 32px);
+  z-index: 1;
+}
+
 .home-hint {
   margin: 14px 0 0;
   color: var(--muted);
@@ -352,7 +359,12 @@ body {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   background: var(--surface-2);
-  /* sengaja TIDAK di-mirror: tampilan = hasil foto */
+}
+
+/* pratinjau seperti cermin; foto dan live photo tidak dibalik. Kanvas filter dibalik saat digambar (look-bar.js),
+   supaya cap tanggalnya tetap terbaca */
+#video {
+  transform: scaleX(-1);
 }
 
 /* pratinjau filter: menumpuk persis di atas video, di bawah hitung mundur */
@@ -438,6 +450,22 @@ canvas.camera-view {
   align-items: center;
   gap: 10px;
 }
+
+/* persetujuan galeri layar besar */
+.review-gallery {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 8px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.review-gallery[hidden] { display: none; }
+.review-gallery input { flex: none; width: 28px; height: 28px; accent-color: var(--accent); }
+.review-gallery b { display: block; }
 
 /* "Foto x dari 3": label kecil di kiri atas, hanya selama memotret */
 .camera .screen-head {
@@ -926,6 +954,11 @@ canvas.camera-view {
 }
 
 @media (max-width: 600px) {
+  /* kotak persetujuan memakan tempat: tombol Ulangi tetap terlihat tanpa menggulir */
+  #screen-review:has(.review-gallery:not([hidden])) .review-final {
+    height: 34dvh;
+  }
+
   .review-buttons .btn-xl {
     height: 64px;
     padding: 0 1.8rem;
@@ -1000,4 +1033,24 @@ canvas.camera-view {
     top: auto;
     bottom: 12px;
   }
+}
+
+/* ===== pratinjau tema (preview.js) ===== */
+.preview-note {
+  position: fixed;
+  z-index: 5;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 18px;
+  border-radius: 0 0 14px 14px;
+  background: var(--warn-fill);
+  color: #1a1a1a;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
 }

@@ -1,5 +1,5 @@
 // Kamera: pilihan operator, tampilan live & pengambilan foto.
-// Foto TIDAK di-mirror (tidak dibalik kiri-kanan): tampilan live = hasil foto.
+// Foto TIDAK di-mirror (tidak dibalik kiri-kanan). Hanya pratinjaunya yang seperti cermin (kiosk.css, look-bar.js).
 import { canvasToUrl } from './compose.js'
 
 const CHOICE_KEY = 'pb.kiosk.camera' // { deviceId, label }, per perangkat

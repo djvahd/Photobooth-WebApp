@@ -62,7 +62,8 @@ function createSession_(body, ctx) {
       finalFileId: '',
       legacyFolderId: '',
       theme: sessionTheme_(body.theme),
-      videos: videoCount ? { expected: videoCount, ids: new Array(photoCount).fill('') } : null
+      videos: videoCount ? { expected: videoCount, ids: new Array(photoCount).fill('') } : null,
+      gallery: body.gallery === true
     })
     return sessionSummary_(row)
   })
@@ -225,7 +226,7 @@ function getDownload_(body) {
   const cached = cache.get('dl_' + token)
   if (cached) {
     const saved = JSON.parse(cached)
-    if ((saved.videos || []).filter(Boolean).length >= Number(cache.get('vid_' + token) || 0)) return saved
+    if ((saved.videos || []).filter(Boolean).length >= Number(cache.get('vid_' + token) || 0)) return withSettings_(saved)
   }
 
   const row = table_('Sessions').findBy('downloadToken', token)
@@ -256,7 +257,13 @@ function getDownload_(body) {
     theme
   }
   cache.put('dl_' + token, JSON.stringify(result), DOWNLOAD_CACHE_TTL)
-  return result
+  return withSettings_(result)
+}
+
+// tidak ikut di-cache: pengaturannya bisa baru saja diubah admin
+function withSettings_(result) {
+  const settings = readSettings_()
+  return Object.assign({ expiresAt: expiresAt_(result.createdAt, settings), english: settings.english }, result)
 }
 
 // Isi satu live photo. Drive menolak video yang dipasang di halaman lain (403), jadi pemutarannya lewat sini;
@@ -264,13 +271,33 @@ function getDownload_(body) {
 function getVideo_(body) {
   const token = str_(body.token, 'token', { pattern: DOWNLOAD_TOKEN_PATTERN })
   const index = int_(body.index, 'index', { min: 0, max: MAX_PHOTOS_PER_SESSION - 1 })
+  const row = guestSession_(token)
+  const id = row && videoIds_(row)[index]
+  if (!id) throw new AppError('not_found', 'Live photo tidak ditemukan')
+  return { dataUrl: fileDataUrl_(id, 'video/mp4') }
+}
+
+// Isi satu foto, untuk dibagikan dari halaman unduh kalau halaman tidak bisa membacanya langsung dari Drive.
+// Tanpa index = hasil akhir.
+function getPhoto_(body) {
+  const token = str_(body.token, 'token', { pattern: DOWNLOAD_TOKEN_PATTERN })
+  const index = int_(body.index, 'index', { min: 0, max: MAX_PHOTOS_PER_SESSION - 1, def: -1 })
+  const row = guestSession_(token)
+  const id = row && (index === -1 ? row.finalFileId : (row.photoFileIds || [])[index])
+  if (!id) throw new AppError('not_found', 'Foto tidak ditemukan')
+  return { dataUrl: fileDataUrl_(id) }
+}
+
+function guestSession_(token) {
   if (CacheService.getScriptCache().get('del_' + token)) throw deletedError_()
   const row = table_('Sessions').findBy('downloadToken', token)
   if (row && isDeleted_(row.status)) throw deletedError_()
-  const id = row && videoIds_(row)[index]
-  if (!id) throw new AppError('not_found', 'Live photo tidak ditemukan')
-  const bytes = DriveApp.getFileById(id).getBlob().getBytes()
-  return { dataUrl: 'data:video/mp4;base64,' + Utilities.base64Encode(bytes) }
+  return row
+}
+
+function fileDataUrl_(fileId, mimeType) {
+  const blob = DriveApp.getFileById(fileId).getBlob()
+  return `data:${mimeType || blob.getContentType()};base64,${Utilities.base64Encode(blob.getBytes())}`
 }
 
 function videoFile_(id) {
@@ -297,6 +324,10 @@ function listSessions_(body) {
   let rows = sessions.columns('id', 'status').filter(r => r.status !== SESSION_STATUS.DELETED)
   if (status) rows = rows.filter(r => r.status === status)
   if (query) rows = rows.filter(r => r.id.toLowerCase().indexOf(query) !== -1)
+  if (typeof body.event === 'string') { // '' = sesi tanpa tema
+    const wanted = new Set(sessions.columns('theme', 'theme').filter(r => eventOf_(r) === body.event).map(r => r._row))
+    rows = rows.filter(r => wanted.has(r._row))
+  }
   rows.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
 
   const page = rows.slice(offset, offset + limit)
@@ -342,6 +373,7 @@ function deleteSession_(body) {
   const cache = CacheService.getScriptCache()
   cache.put('del_' + row.downloadToken, '1', DOWNLOAD_CACHE_TTL)
   cache.remove('dl_' + row.downloadToken)
+  cache.remove('gallery')
 
   try {
     const folder = DriveApp.getFolderById(row.folderId)
@@ -412,6 +444,8 @@ function sessionSummary_(row, jobs) {
     thumb: fileUrls_(row.finalFileId || photoIds[0]),
     previews: photoIds.map(id => fileUrls_(id).small), // untuk thumbnail bergantian (slideshow) di admin
     legacy: !!row.legacyFolderId,
+    event: eventOf_(row),
+    gallery: !!row.gallery,
     prints: {
       queued: list.filter(j => j.status === 'queued' || j.status === 'printing').length,
       done: list.filter(j => j.status === 'done').length,

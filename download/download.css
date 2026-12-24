@@ -1,5 +1,6 @@
 /* download.css — halaman tamu untuk mengambil foto (dibuka dari HP lewat QR) */
 
+html,
 body {
   background: var(--surface);
 }
@@ -122,12 +123,95 @@ body {
   min-height: 160px;
 }
 
-.final .btn {
+.final-actions {
   width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
   /* tetap terlihat di bawah layar saat foto strip yang tinggi di-scroll */
   position: sticky;
   bottom: 16px;
+}
+
+.final-actions .btn {
+  flex: 1 1 auto;
+  padding: 0 0.9rem;
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.final-actions .btn-primary {
   box-shadow: 0 10px 24px -8px rgba(var(--accent-rgb), 0.8);
+}
+
+.share-note {
+  margin: 0;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.story-btn {
+  width: 100%;
+  font-size: 1.05rem;
+}
+
+.story {
+  width: min(420px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  text-align: center;
+  overflow: auto;
+}
+
+.story[open],
+.story > div:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.story > div {
+  width: 100%;
+}
+
+.story p {
+  margin: 0;
+}
+
+.story::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.story-result > * {
+  display: block;
+  height: min(52dvh, 520px);
+  aspect-ratio: 9 / 16;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.story-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.expires {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.lang-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 0.9rem var(--font-body);
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .tip {

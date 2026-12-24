@@ -32,6 +32,23 @@ function retryUploads_(body) {
   return { id: deviceId, requestedAt }
 }
 
+// Ruang Drive akun ini: { used, limit } dalam byte, atau null kalau tidak diketahui (tanpa batas, atau Drive sedang
+// bermasalah). Disimpan sebentar di cache karena getStatus dipanggil tiap 15 detik.
+function driveStorage_() {
+  const cache = CacheService.getScriptCache()
+  const cached = cache.get('storage')
+  if (cached) return JSON.parse(cached)
+  let storage = null
+  try {
+    const limit = Number(DriveApp.getStorageLimit())
+    if (limit > 0) storage = { used: Number(DriveApp.getStorageUsed()), limit }
+  } catch (err) {
+    console.error('Ruang Drive tidak terbaca:', err && err.message)
+  }
+  cache.put('storage', JSON.stringify(storage), STORAGE_CACHE_TTL)
+  return storage
+}
+
 function getStatus_() {
   const cache = CacheService.getScriptCache()
   // dipanggil tiap 15 detik oleh setiap admin yang terbuka: cukup kolom status, bukan seluruh tabel
@@ -44,6 +61,8 @@ function getStatus_() {
     printerEnabled: readSettings_().printerEnabled,
     theme,
     themeFramesMissing: themeFramesMissing_(theme),
+    storage: driveStorage_(),
+    lastBackup: lastBackup_(),
     admin: JSON.parse(cache.get('hb_admin') || 'null'),
     devices: listDevices_().filter(d => !d.revoked),
     printQueue: {

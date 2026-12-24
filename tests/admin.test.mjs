@@ -200,9 +200,23 @@ await sleep(5)
 other('saveTheme', { id: theme.id, name: 'Tema admin lain', colors })
 const themeName = () => other('listThemes').items[0].name
 await press(top(), 'Simpan')
+check('ganti nama tema → diberi tahu sesi lama tetap di acara lama', await until(() => dialogs().length === 2) && top().textContent.includes('tetap di acara "Wisuda"'))
+await press(top(), 'Ganti nama')
 check('tema sudah diubah admin lain → ditanya, belum tertimpa', await until(() => dialogs().length === 2) && themeName() === 'Tema admin lain')
 await press(top(), 'Timpa')
 check('tema ditimpa setelah setuju', await until(() => themeName() === 'Tema saya') && await until(() => !top()))
+{
+  const themes = () => other('listThemes').items
+  const source = themes().find(t => t.id === theme.id)
+  const count = themes().length
+  await until(() => card(source.name))
+  await press(card(source.name), 'Salin')
+  check('salin tema → editor terisi, belum ada yang tersimpan', await until(() => !!top()) && nameInput('Nama acara').value === `${source.name} (salinan)` && themes().length === count)
+  await press(top(), 'Simpan')
+  await until(() => !top())
+  const copy = themes().find(t => t.id !== source.id && t.name.endsWith('(salinan)'))
+  check('salinan jadi tema baru yang sama isinya, tema aktif tidak berganti', !!copy && JSON.stringify([copy.colors, copy.options]) === JSON.stringify([source.colors, source.options]) && themes().length === count + 1 && other('listThemes').activeId === theme.id && themes().find(t => t.id === source.id).version === source.version)
+}
 check('HP: halaman Tema ada di menu Lainnya, tombolnya ditandai', $('nav-more-btn').classList.contains('is-active'))
 $('nav-more-btn').click()
 check('HP: tombol Lainnya membuka dan menutup menunya', $('nav-more').classList.contains('is-open') && $('nav-more-btn').attrs['aria-expanded'] === 'true' && ($('nav-more-btn').click(), !$('nav-more').classList.contains('is-open')))
@@ -302,7 +316,7 @@ const step = title => steps().find(s => s.text.startsWith(title)) || { text: '' 
 other('saveSettings', { settings: { printerEnabled: false } })
 location.hash = '#/siapkan'
 window.dispatchEvent(new Event('hashchange'))
-await until(() => steps().length === 5)
+await until(() => steps().length === 7)
 check('panduan: tema aktif disebut', step('Tema acara').text.includes('"Tema saya" sedang aktif') && step('Tema acara').text.includes('Siap'), JSON.stringify(steps()))
 check('panduan: printer dimatikan bukan pekerjaan yang tersisa', step('Printer').text.includes('Tidak dipakai') && step('Printer').href === '#/pengaturan', step('Printer').text)
 check('panduan: PIN belum dipasang → diarahkan ke Pengaturan', step('PIN kiosk').text.includes('Perlu diatur') && step('PIN kiosk').href === '#/pengaturan')
@@ -324,12 +338,12 @@ check('panduan kiosk: satu dari dua offline → belum siap dan namanya disebut',
 check('panduan jalan dengan backend lama dan akun kosong', setupSteps(old).map(s => s.title).join() === 'Tema acara,Frame,Printer,Kiosk' && setupSteps(old).every(s => s.state === 'todo'))
 statusDown = true
 await refreshBar()
-check('server putus → panduan memberi tahu keadaannya mungkin usang', content.textContent.includes('mungkin sudah berubah') && steps().length === 5)
+check('server putus → panduan memberi tahu keadaannya mungkin usang', content.textContent.includes('mungkin sudah berubah') && steps().length === 7)
 window.dispatchEvent(new Event('hashchange'))
 check('getStatus gagal saat membuka panduan → bisa dicoba lagi', await until(() => button(content, 'Coba lagi')))
 statusDown = false
 await press(content, 'Coba lagi')
-check('coba lagi → panduan tampil', await until(() => steps().length === 5))
+check('coba lagi → panduan tampil', await until(() => steps().length === 7))
 location.hash = '#/sesi'
 window.dispatchEvent(new Event('hashchange'))
 await until(() => sessionCards().length)

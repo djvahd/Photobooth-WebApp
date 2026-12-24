@@ -518,6 +518,20 @@ body.printer-off .print-only { display: none !important; }
   border: 1px solid var(--line);
 }
 
+/* ===== foto lewat batas ===== */
+.expired-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 45dvh;
+  overflow: auto;
+  display: grid;
+  gap: 8px;
+}
+
+.expired-list li { display: flex; align-items: center; gap: 12px; }
+.expired-list img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; }
+
 /* ===== perangkat ===== */
 .device-list {
   display: grid;
@@ -1095,7 +1109,8 @@ body.printer-off .print-only { display: none !important; }
   .session-head .input { grid-column: 1 / 3; padding: 0 14px; font-size: 1rem; } /* di bawah 16px iPhone memperbesar halaman */
   .session-head .view-tools > :last-child { grid-area: 1 / 3; }
   .session-head .view-tools > :last-child span { display: none; }
-  .session-head .view-tools > :nth-child(3) { grid-column: 2 / 4; }
+  .session-head select.input { grid-column: 1 / -1; }
+  .session-head .view-tools > :nth-child(4) { grid-column: 2 / 4; }
 }
 
 /* antrean cetak di HP: satu job = satu kartu, tidak perlu digeser ke samping */

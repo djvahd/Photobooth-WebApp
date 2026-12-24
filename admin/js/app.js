@@ -5,6 +5,7 @@ import { station, startStation, stopStation, setPrinterOff, onStationChange } fr
 import { suspendModals, resumeModals } from './ui.js'
 import { startMode } from './theme.js'
 import * as sessionsView from './views/sessions.js'
+import * as eventsView from './views/events.js'
 import * as printView from './views/print.js'
 import * as devicesView from './views/devices.js'
 import * as framesView from './views/frames.js'
@@ -17,12 +18,13 @@ const ROUTES = {
   print: printView,
   perangkat: devicesView,
   siapkan: setupView,
+  acara: eventsView,
   frame: framesView,
   tema: themesView,
   pengaturan: settingsView
 }
 
-const MORE_ROUTES = ['siapkan', 'frame', 'tema', 'pengaturan'] // di HP ada di dalam menu Lainnya
+const MORE_ROUTES = ['siapkan', 'acara', 'frame', 'tema', 'pengaturan'] // di HP ada di dalam menu Lainnya
 
 const $ = id => document.getElementById(id)
 let currentView = null
