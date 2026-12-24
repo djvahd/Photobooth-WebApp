@@ -188,6 +188,26 @@ Keputusan pemilik: live photo masuk alur tamu dan menyala secara bawaan. AR belu
 
 Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 
+## Round 91-100 (2026-12-24)
+
+Pemeriksaan penutup atas kode yang baru live, tanpa fitur baru.
+
+| Round | Masalah | Bukti |
+|---|---|---|
+| 91 | Pemeriksaan kode backend, kiosk, admin, unduh, dan galeri. Temuannya di round 92-96 | - |
+| 92 | Galeri di layar besar kosong setiap kali server membalas error sesaat. Sekarang foto tetap tampil; hanya link yang tidak aktif yang mengosongkannya | browser dengan gangguan tiruan |
+| 93 | Penghapusan sesi tidak pernah tuntas kalau sampah Drive dikosongkan lebih dulu. Dianggap tuntas hanya kalau folder dan semua filenya dua kali tidak ditemukan sementara Drive terbukti jalan | `tests/gas.test.js` |
+| 94 | ZIP selesai selagi konfirmasi tutup terbuka: pertanyaannya masih "Unduhan masih berjalan", dan menjawabnya menutup tombol unduh | `tests/admin.test.mjs`, browser |
+| 95 | Login admin berakhir di tengah membuang foto lama: dialognya macet di "Membuang..." | `tests/admin.test.mjs` |
+| 96 | Penyimpanan kiosk penuh: frame acara yang sudah diterima tidak terpakai | `tests/templates.test.mjs` |
+| 97 | Alur penuh di browser: sesi 3 foto berbahasa Inggris, live photo, Story, galeri, ZIP, dan semua halaman admin. Tanpa temuan baru | browser |
+| 98 | Pemeriksaan stasiun cetak, kamera, tema, frame, dan penyusun foto. Tanpa temuan | - |
+| 99 | Reviewer: pemeriksaan round 93 bisa keliru kalau Drive pulih di tengahnya, jadi semuanya kini diperiksa dua kali | `tests/gas.test.js` |
+| 100 | Penutup: semua tes lolos | `npm test` |
+
+Round 93 mengubah `gas/`, jadi perlu rilis backend. Kontrak API tidak berubah: frontend boleh terbit lebih dulu.
+Belum tercapai 3 pemeriksaan penuh tanpa temuan; berhenti karena batas round 100. Perangkat asli tetap belum teruji.
+
 ## Antrean berikutnya
 1. Uji perangkat asli dengan `docs/uji-perangkat.md`.
 2. Jalankan `laporanFileYatim` dan tentukan apa yang boleh dibuang.
@@ -214,7 +234,7 @@ Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 Keputusan:
 - Batas simpan dihitung dari saat batasnya dinyalakan untuk foto lama, jadi menyalakannya tidak langsung menandai foto acara lalu. Tidak ada yang terbuang tanpa ditekan admin.
 - Foto yang tersimpan sendiri karena waktu review habis tidak masuk galeri, walau kotaknya tercentang.
-- Reviewer (lolos, 3 temuan kecil) dan qa (7 temuan) dijalankan sekali; semua diperbaiki kecuali satu: kalau unduhan ZIP selesai selagi konfirmasi tutup terbuka, tulisannya masih "Unduhan masih berjalan".
+- Reviewer (lolos, 3 temuan kecil) dan qa (7 temuan) dijalankan sekali; semua diperbaiki; yang terakhir (konfirmasi tutup saat ZIP selesai) di round 94.
 - Mengganti nama tema memulai acara baru di rekap, ZIP, dan galeri. Admin diberi tahu sebelum menyimpan.
 - Mengulang foto mengosongkan persetujuan galeri, karena orang di foto baru bisa berbeda.
 - Galeri dinyalakan ulang = link baru, supaya link acara lama tidak bisa dipakai lagi.
