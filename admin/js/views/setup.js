@@ -1,7 +1,7 @@
 // views/setup.js — panduan "Siapkan acara": keadaan tiap langkah saat ini, dan link ke halaman yang mengaturnya.
 import { adminApi } from '../auth.js'
 import { onStatus, summarize } from '../status.js'
-import { el, badge, emptyState, errorState, fmtDate } from '../ui.js'
+import { el, badge, emptyState, errorState, fmtDate, skeletons } from '../ui.js'
 
 const BACKUP_LATE_MS = 2 * 24 * 60 * 60 * 1000
 const README_BACKUP = 'https://github.com/djvahd/photobooth-webapp#cadangan-harian'
@@ -93,7 +93,7 @@ const changeKey = status => JSON.stringify([status.theme, status.themeFramesMiss
 export function mount(root) {
   const summary = el('p', { class: 'muted', 'aria-live': 'polite', text: 'Memeriksa…' })
   const list = el('ol', { class: 'setup-list' })
-  const box = el('div', {}, emptyState('Memuat…'))
+  const box = el('div', { class: 'fade-swap' }, skeletons(6, { lines: 1 }))
   const again = el('button', { class: 'btn btn-outline', type: 'button', icon: 'arrow-clockwise', text: 'Periksa lagi', onclick: () => load() })
   let data = null
   let status = null
@@ -131,7 +131,7 @@ export function mount(root) {
   async function load() {
     const mine = ++request
     again.disabled = true
-    if (!data) box.replaceChildren(emptyState('Memuat…'))
+    if (!data) box.replaceChildren(...skeletons(6, { lines: 1 }))
     try {
       const [settings, templates, themes, now] = await Promise.all(['getSettings', 'listTemplates', 'listThemes', 'getStatus'].map(a => adminApi(a)))
       if (mine !== request) return

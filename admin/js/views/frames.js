@@ -1,7 +1,7 @@
 // views/frames.js — daftar template frame: pratinjau, aktif/nonaktif, edit, hapus.
 import { adminApi } from '../auth.js'
 import { composeImage } from '../../../kiosk/js/compose.js'
-import { el, toast, badge, emptyState, errorState, confirmDialog } from '../ui.js'
+import { el, toast, badge, emptyState, errorState, confirmDialog, skeletons } from '../ui.js'
 import { openEditor } from './frame-editor.js'
 
 const frameCache = new Map() // "id@version" → data URL
@@ -17,7 +17,7 @@ export async function loadFrameSrc(template) {
 }
 
 export function mount(root) {
-  const grid = el('div', { class: 'frame-grid' }, emptyState('Memuat…'))
+  const grid = el('div', { class: 'frame-grid fade-swap' }, skeletons(4, { media: 260 }))
 
   root.append(
     el('header', { class: 'view-head' },
@@ -60,12 +60,13 @@ export function mount(root) {
 
   function card(t) {
     const img = el('img', { alt: '' })
-    const thumb = el('div', { class: 'frame-thumb' }, img)
+    const thumb = el('div', { class: 'frame-thumb is-waiting' }, img)
 
     loadFrameSrc(t)
       .then(src => composeImage(t, [], src, { width: 260, placeholders: true, type: 'image/png' }))
       .then(dataUrl => { img.src = dataUrl })
       .catch(() => thumb.replaceChildren(el('span', { class: 'muted small', text: 'Pratinjau gagal dimuat' })))
+      .finally(() => thumb.classList.remove('is-waiting'))
 
     return el('article', { class: `card frame-card${t.active ? '' : ' is-inactive'}` },
       thumb,

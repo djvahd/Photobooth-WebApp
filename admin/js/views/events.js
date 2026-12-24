@@ -1,6 +1,6 @@
 // views/events.js — rekap per acara dan unduhan semua fotonya. Acara = nama tema saat sesi dibuat.
 import { adminApi } from '../auth.js'
-import { el, fill, openModal, badge, fmtDate, emptyState, errorState } from '../ui.js'
+import { el, fill, openModal, badge, fmtDate, emptyState, errorState, skeletons } from '../ui.js'
 import { eventSessions, filesOf, zipFiles } from '../event-zip.js'
 
 export const eventLabel = name => name || 'Tanpa tema'
@@ -15,7 +15,7 @@ function busiestText({ at, sessions }) {
 }
 
 export function mount(root) {
-  const list = el('div', { class: 'device-list' }, el('p', { class: 'muted', text: 'Memuat…' }))
+  const list = el('div', { class: 'device-list fade-swap' }, skeletons(3, { lines: 4 }))
   root.append(
     el('header', { class: 'view-head' },
       el('div', {},

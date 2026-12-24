@@ -247,6 +247,37 @@ body.printer-off .print-only { display: none !important; }
 .badge-neutral { background: var(--surface-2); color: var(--muted); }
 
 /* ===== kosong / error ===== */
+/* halaman yang baru dibuka; isi yang disegarkan di dalamnya tidak ikut bergerak */
+.content > * {
+  animation: enter-up 0.3s ease;
+}
+
+.session-grid { transition: opacity 0.2s; }
+.session-grid[aria-busy]:not(:has(.skeleton)) { opacity: 0.5; }
+
+.skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.skeleton-card + .skeleton-card .skeleton-line:last-child { width: 45%; }
+
+/* wadah biasa (bukan kisi): beri jarak sendiri */
+.table-wrap > .skeleton-card + .skeleton-card,
+.content > .fade-swap:not(.session-grid, .device-list, .frame-grid) > .skeleton-card + .skeleton-card {
+  margin-top: 12px;
+}
+
+.frame-thumb img,
+.session-thumb img {
+  transition: opacity 0.3s;
+}
+
 .empty {
   padding: 40px 16px;
   border: 1px dashed var(--line);

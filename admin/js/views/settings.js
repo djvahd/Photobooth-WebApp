@@ -1,13 +1,13 @@
 // views/settings.js — auto-print, notifikasi browser, akun.
 import { adminApi, logout } from '../auth.js'
 import { setPrinterOff } from '../printer.js'
-import { el, fill, toast, errorState, confirmDialog } from '../ui.js'
+import { el, fill, toast, errorState, confirmDialog, skeletons } from '../ui.js'
 import { api } from '../../../shared/api.js'
 import { retentionCard } from './expired.js'
 import { PIN_PATTERN, makePin } from '../../../shared/pin.js'
 
 export function mount(root) {
-  const printCard = el('section', { class: 'card' }, el('p', { class: 'muted', text: 'Memuat…' }))
+  const printCard = el('section', { class: 'card fade-swap' }, skeletons(1, { lines: 4 }))
   const liveCard = el('section', { class: 'card', hidden: true })
   const pinCard = el('section', { class: 'card', hidden: true })
   const retentionBox = el('section', { class: 'card', hidden: true })

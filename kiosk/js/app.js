@@ -1,5 +1,6 @@
 // app.js — alur kiosk:
 //   (pairing) → Awal → Pilih frame → Kamera → Review/Ulangi → QR → Awal
+import { hidePreloader } from '../../shared/preloader.js'
 import { CONFIG } from './config.js'
 import { icon } from '../../shared/icon.js'
 import { api } from '../../shared/api.js'
@@ -56,8 +57,10 @@ function show(name) {
   cancelRecording()
   if ($('discard-dialog').open) $('discard-dialog').close()
   if ($('decor-dialog').open) $('decor-dialog').close()
+  if (name !== currentScreen) document.body.dataset.dir = SCREENS.indexOf(name) < SCREENS.indexOf(currentScreen) ? 'back' : 'next' // arah geser di CSS
   SCREENS.forEach(s => { $('screen-' + s).hidden = s !== name })
   currentScreen = name
+  hidePreloader()
   document.body.dataset.screen = name
 }
 
@@ -296,13 +299,14 @@ async function openFrames() {
   // hanya satu frame → langsung ke kamera
   if (list.length === 1) return selectTemplate(list[0])
 
+  const slid = new Promise(resolve => setTimeout(resolve, 450)) // menyusun pratinjau membuat animasi layar tersendat
   for (const template of list) {
     const card = document.createElement('button')
     card.type = 'button'
     card.className = 'frame-card'
 
     const thumb = document.createElement('div')
-    thumb.className = 'frame-thumb'
+    thumb.className = 'frame-thumb is-waiting'
     const img = document.createElement('img')
     img.alt = ''
     thumb.append(img)
@@ -322,9 +326,11 @@ async function openFrames() {
 
     // pratinjau dengan kotak bernomor
     getFrameSrc(template)
+      .then(src => slid.then(() => src))
       .then(src => composeImage(template, [], src, { width: 320, placeholders: true, type: 'image/png' }))
       .then(dataUrl => { img.src = dataUrl })
       .catch(() => { thumb.textContent = 'Pratinjau tidak tersedia' })
+      .finally(() => thumb.classList.remove('is-waiting'))
   }
 }
 

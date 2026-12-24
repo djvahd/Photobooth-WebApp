@@ -1,6 +1,6 @@
 // views/sessions.js — daftar sesi foto, detail, QR/link download, dan cetak.
 import { adminApi } from '../auth.js'
-import { el, fill, toast, openModal, confirmDialog, badge, fmtDate, timeAgo, emptyState, errorState } from '../ui.js'
+import { el, fill, toast, openModal, confirmDialog, badge, fmtDate, timeAgo, emptyState, errorState, skeletons, shimmer } from '../ui.js'
 import { onStatus } from '../status.js'
 import { STATUS_LABEL as PRINT_STATUS } from './print.js'
 import { eventLabel } from './events.js'
@@ -53,7 +53,7 @@ export function mount(root) {
 
   const search = el('input', { class: 'input', type: 'search', placeholder: 'Cari ID sesi…', 'aria-label': 'Cari sesi' })
   const count = el('span', { class: 'muted' })
-  const grid = el('div', { class: 'session-grid' })
+  const grid = el('div', { class: 'session-grid fade-swap' }, skeletons(8, { media: 200 }))
   const more = el('button', { class: 'btn btn-outline', type: 'button', text: 'Muat lebih banyak', hidden: true })
 
   const stuckBtn = el('button', {
@@ -113,6 +113,7 @@ export function mount(root) {
     if (!reset && loading) return // daftar baru sedang ditunggu; halaman berikutnya menyusul setelah itu
     const mine = ++request
     loading = true
+    if (reset) grid.setAttribute('aria-busy', 'true') // daftar lama diredupkan sampai yang baru datang
     // nama kiosk hanya pelengkap: menyusul belakangan, dan kalau gagal ID-nya yang tampil
     if (reset) loadDeviceNames().then(() => { if (stuckOnly && !loading) render() }).catch(() => {})
     try {
@@ -135,7 +136,10 @@ export function mount(root) {
       if (err.code === 'unauthorized' || mine !== request) return
       grid.replaceChildren(errorState(err, () => load(true)))
     } finally {
-      if (mine === request) loading = false
+      if (mine === request) {
+        loading = false
+        grid.removeAttribute('aria-busy')
+      }
     }
   }
 
@@ -159,9 +163,9 @@ export function mount(root) {
   function card(s) {
     const [label, kind] = statusBadge(s)
     return el('button', { class: 'session-card', type: 'button', onclick: () => openDetail(s.id, () => load(true)) },
-      el('div', { class: 'session-thumb' },
-        thumbnail(s)
-      ),
+      s.thumb || (s.previews && s.previews.length)
+        ? shimmer(el('div', { class: 'session-thumb' }, thumbnail(s)))
+        : el('div', { class: 'session-thumb' }, thumbnail(s)),
       el('div', { class: 'session-meta' },
         el('strong', { class: 'mono', text: s.id }),
         el('span', { class: 'muted small', text: timeAgo(s.createdAt) }),
@@ -239,7 +243,7 @@ function openDayFolder(latest) {
 ========================= */
 
 async function openDetail(sessionId, onDeleted) {
-  const body = el('div', { class: 'detail' }, el('p', { class: 'muted', text: 'Memuat…' }))
+  const body = el('div', { class: 'detail fade-swap' }, skeletons(1, { media: 320, lines: 3 }))
   const modal = openModal({ title: `Sesi ${sessionId}`, body, wide: true })
 
   let s

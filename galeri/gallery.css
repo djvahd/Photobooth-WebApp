@@ -40,6 +40,12 @@ body {
   box-shadow: var(--shadow);
 }
 
+.wall .skeleton {
+  height: 78%;
+  aspect-ratio: 2 / 3;
+  border-radius: 1.2vh;
+}
+
 .message {
   position: fixed;
   inset: 50% 0 auto;

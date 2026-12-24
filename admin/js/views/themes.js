@@ -7,7 +7,7 @@ import { FILTERS, NO_FILTER } from '../../../kiosk/js/looks.js'
 import { STYLES, styleTemplate, drawStyleFrame } from '../../../kiosk/js/styles.js'
 import { loadFrameSrc } from './frames.js'
 import { openEditor as openFrameEditor } from './frame-editor.js'
-import { el, fill, toast, badge, openModal, emptyState, errorState, confirmDialog, saveUnlessChanged } from '../ui.js'
+import { el, fill, toast, badge, openModal, emptyState, errorState, confirmDialog, saveUnlessChanged, skeletons } from '../ui.js'
 
 const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 const LOGO_MAX_CHARS = 640 * 1024 // base64 dari ±480KB; batas backend 500KB
@@ -39,7 +39,7 @@ const PRESETS = [
 const DEFAULT_COLORS = { accent: '#2b2b2b', bg: '#ffffff', ink: '' }
 
 export function mount(root) {
-  const grid = el('div', { class: 'frame-grid' }, emptyState('Memuat…'))
+  const grid = el('div', { class: 'frame-grid fade-swap' }, skeletons(3, { media: 180 }))
   root.append(
     el('header', { class: 'view-head' },
       el('div', {},
@@ -228,7 +228,7 @@ function openThemeEditor(theme, onSaved, from = theme) {
   const inkInput = color('ink', 'Warna teks')
   const inkAuto = el('input', { type: 'checkbox', onchange: e => { state.colors.ink = e.target.checked ? '' : autoInk(state.colors.bg); render() } })
   const inkWarning = el('div', { class: 'theme-warning', role: 'status' })
-  const frameBox = el('div', { class: 'theme-frames' }, el('p', { class: 'muted small', text: 'Memuat frame…' }))
+  const frameBox = el('div', { class: 'theme-frames fade-swap' }, skeletons(2, { lines: 1 }))
   const removeLogoBtn = el('button', {
     class: 'btn btn-sm btn-ghost', type: 'button', icon: 'trash', text: 'Hapus logo',
     onclick: () => { state.newLogo = null; state.removeLogo = true; logo = null; render() }

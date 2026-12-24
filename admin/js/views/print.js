@@ -1,7 +1,7 @@
 // views/print.js — antrean print & pengaturan stasiun cetak di laptop ini.
 import { adminApi } from '../auth.js'
 import { station, setStationEnabled, setPaused, onStationChange } from '../printer.js'
-import { el, fill, toast, badge, fmtDate, timeAgo, emptyState, errorState, confirmDialog } from '../ui.js'
+import { el, fill, toast, badge, fmtDate, timeAgo, emptyState, errorState, confirmDialog, skeletons } from '../ui.js'
 
 const REFRESH_MS = 5000
 export const STATUS_LABEL = {
@@ -14,8 +14,8 @@ export const STATUS_LABEL = {
 
 export function mount(root) {
   const stationBox = el('section', { class: 'card station' })
-  const queueBox = el('div', { class: 'table-wrap' })
-  const historyBox = el('div', { class: 'table-wrap' })
+  const queueBox = el('div', { class: 'table-wrap fade-swap' }, skeletons(3, { lines: 1 }))
+  const historyBox = el('div', { class: 'table-wrap fade-swap' }, skeletons(3, { lines: 1 }))
 
   root.append(
     el('header', { class: 'view-head' }, el('h1', { text: 'Antrean print' })),
@@ -68,7 +68,9 @@ export function mount(root) {
       const recent = history.slice(-30).reverse()
       historyBox.replaceChildren(recent.length ? table(recent, false) : emptyState('Belum ada riwayat cetak.'))
     } catch (err) {
-      if (err.code !== 'unauthorized') queueBox.replaceChildren(errorState(err, load))
+      if (err.code === 'unauthorized') return
+      queueBox.replaceChildren(errorState(err, load))
+      historyBox.querySelectorAll('.skeleton-card').forEach(s => s.remove()) // riwayatnya ikut gagal
     }
   }
 

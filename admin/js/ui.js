@@ -196,6 +196,25 @@ export function badge(text, kind = 'neutral') {
   return el('span', { class: `badge badge-${kind}`, text })
 }
 
+// Bentuk kosong selama data dimuat; wadahnya diberi kelas fade-swap supaya isinya muncul halus.
+export function skeletons(count, { media = 0, lines = 2 } = {}) {
+  return [
+    el('p', { class: 'sr-only', role: 'status', text: 'Memuat…' }),
+    ...Array.from({ length: count }, () => el('div', { class: 'skeleton-card', 'aria-hidden': 'true' },
+      media ? el('div', { class: 'skeleton', style: { height: media + 'px' } }) : null,
+      Array.from({ length: lines }, () => el('div', { class: 'skeleton skeleton-line' }))))
+  ]
+}
+
+// Gambar dari Drive: wadahnya bentuk kosong sampai gambar pertama termuat atau gagal
+export function shimmer(box) {
+  box.classList.add('is-waiting')
+  const done = () => box.classList.remove('is-waiting')
+  box.addEventListener('load', done, true)
+  box.addEventListener('error', done, true)
+  return box
+}
+
 export function emptyState(text) {
   return el('div', { class: 'empty', text })
 }

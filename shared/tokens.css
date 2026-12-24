@@ -221,6 +221,117 @@ h3 {
   background: var(--danger-tint);
 }
 
+/* ===== memuat dan transisi (dipakai semua halaman) ===== */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* layar pembuka; menghilang sendiri setelah 6 detik kalau skripnya gagal jalan */
+.preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  background: var(--bg);
+  animation: preloader-out 0.35s ease 6s forwards;
+}
+
+.preloader.is-done {
+  pointer-events: none;
+  animation-delay: 0s;
+}
+
+.preloader img {
+  width: 88px;
+  height: 88px;
+}
+
+.preloader span {
+  position: relative;
+  width: 120px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--accent-tint);
+}
+
+.preloader span::after {
+  content: '';
+  position: absolute;
+  inset: 0 60% 0 0;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+/* bentuk kosong selama isinya dimuat: .skeleton berdiri sendiri, .is-waiting pada wadah gambar */
+:root .skeleton,
+:root .is-waiting { /* :root: menang atas latar bawaan wadahnya */
+  background: linear-gradient(100deg, var(--surface-2) 40%, var(--bg) 50%, var(--surface-2) 60%) 100% 0 / 300% 100%;
+}
+
+.skeleton {
+  display: block;
+  border-radius: var(--radius-sm);
+}
+
+.skeleton-line {
+  width: 70%;
+  height: 1em;
+  border-radius: 6px;
+}
+
+.is-waiting img {
+  opacity: 0;
+}
+
+/* hanya tanpa "kurangi gerakan": animasi tanpa akhir akan berkedip kalau durasinya dipersingkat */
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton,
+  .is-waiting {
+    animation: shimmer 1.6s linear infinite;
+  }
+
+  .preloader img {
+    animation: breathe 1.4s ease-in-out infinite;
+  }
+
+  .preloader span::after {
+    animation: preloader-bar 1.1s ease-in-out infinite;
+  }
+}
+
+/* wadah yang isinya berganti dari skeleton ke data: animasinya jalan sekali, saat skeletonnya hilang */
+.fade-swap:not(:has(.skeleton)) {
+  animation: enter-fade 0.3s ease;
+}
+
+dialog[open] {
+  animation: enter-up 0.25s ease;
+}
+
+dialog[open]::backdrop {
+  animation: enter-fade 0.25s ease;
+}
+
+@keyframes shimmer { to { background-position: 0 0; } }
+@keyframes breathe { 50% { transform: scale(1.06); opacity: 0.8; } }
+@keyframes preloader-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes preloader-out { to { opacity: 0; visibility: hidden; } }
+@keyframes enter-fade { from { opacity: 0; } }
+@keyframes enter-up { from { opacity: 0; transform: translateY(12px); } }
+@keyframes enter-next { from { opacity: 0; transform: translateX(40px); } }
+@keyframes enter-back { from { opacity: 0; transform: translateX(-40px); } }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

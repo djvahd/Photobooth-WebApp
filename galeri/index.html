@@ -13,11 +13,14 @@
   <script type="module" src="gallery.js"></script>
 </head>
 <body>
+  <div id="preloader" class="preloader" aria-hidden="true"><img src="../shared/logo.svg" alt=""><span></span></div>
   <header class="head">
     <img id="logo" class="logo" src="../shared/logo.svg" alt="">
     <h1 id="event-name">Photobooth</h1>
   </header>
-  <main id="wall" class="wall" aria-live="off"></main>
-  <p id="message" class="message" role="status">Memuat foto…</p>
+  <main id="wall" class="wall" aria-live="off">
+    <span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span>
+  </main>
+  <p id="message" class="message" role="status"></p>
 </body>
 </html>

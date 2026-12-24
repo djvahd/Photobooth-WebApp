@@ -1,7 +1,7 @@
 // views/expired.js — batas simpan foto: pilihannya di Pengaturan, dan daftar sesi yang sudah lewat batas.
 // Foto hanya dibuang dari sini, setelah admin melihat daftarnya.
 import { adminApi } from '../auth.js'
-import { el, fill, toast, openModal, confirmDialog, fmtDate, errorState } from '../ui.js'
+import { el, fill, toast, openModal, confirmDialog, fmtDate, errorState, skeletons } from '../ui.js'
 import { eventLabel } from './events.js'
 
 const CHOICES = [30, 60, 90, 180, 365]
@@ -41,7 +41,7 @@ export function retentionCard(settings, onSaved) {
 function openExpired() {
   let open = true
   let running = false
-  const body = el('div', { class: 'day-folder' }, el('p', { class: 'muted', text: 'Memuat…' }))
+  const body = el('div', { class: 'day-folder fade-swap' }, skeletons(3, { lines: 1 }))
   const modal = openModal({
     title: 'Foto yang lewat batas',
     body,
