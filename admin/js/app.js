@@ -1,5 +1,4 @@
 // app.js — halaman admin: login, menu, routing (#/sesi, #/print, …), status.
-import { hidePreloader } from '../../shared/preloader.js'
 import { getToken, login, onUnauthorized } from './auth.js'
 import { startStatus, stopStatus, onStatus, summarize } from './status.js'
 import { station, startStation, stopStation, setPrinterOff, onStationChange } from './printer.js'
@@ -159,4 +158,3 @@ document.addEventListener('keydown', e => {
 startMode()
 renderPrinterSwitch()
 route()
-hidePreloader()

@@ -8,7 +8,6 @@ import { setLang, getLang, locale } from '../shared/i18n.js'
 import { setupLive } from './live.js'
 import { setupShare } from './share.js'
 import { needsGif, photosToGif } from './gif.js'
-import { hidePreloader } from '../shared/preloader.js'
 
 const $ = id => document.getElementById(id)
 
@@ -275,4 +274,3 @@ window.addEventListener('hashchange', start)
 
 setupBranding()
 start()
-hidePreloader()
