@@ -276,6 +276,19 @@ async function main() {
     vm.runInContext('Date = __R', ctx); adminLogin()
   }
 
+  /* ---------- pilihan bahasa Inggris ---------- */
+  {
+    const beat = () => call('heartbeat', { deviceToken }).data.config
+    const s = newSession({ event: 'Bahasa' })
+    const down = () => call('getDownload', { token: s.downloadToken }).data
+    check('bawaan mati di admin, kiosk, dan halaman unduh', admin('getSettings').data.english === false && beat().english === false && down().english === false)
+    admin('saveSettings', { settings: { english: true } })
+    check('menyala tanpa menunggu cache sesi', beat().english === true && down().english === true)
+    admin('saveSettings', { settings: { autoPrint: true } })
+    check('admin lama menyimpan pengaturan lain → tidak berubah', admin('getSettings').data.english === true)
+    admin('saveSettings', { settings: { english: false } })
+  }
+
   /* ---------- galeri layar besar ---------- */
   {
     const theme = name => admin('saveTheme', { name, tagline: '', colors: { accent: '#111111', bg: '#ffffff', ink: '' } }).data.id

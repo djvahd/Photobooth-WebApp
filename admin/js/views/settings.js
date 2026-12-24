@@ -12,13 +12,14 @@ export function mount(root) {
   const pinCard = el('section', { class: 'card', hidden: true })
   const retentionBox = el('section', { class: 'card', hidden: true })
   const emailCard = el('section', { class: 'card', hidden: true })
+  const englishCard = el('section', { class: 'card', hidden: true })
   const galleryCard = el('section', { class: 'card', hidden: true })
   const notifCard = el('section', { class: 'card' })
   const accountCard = el('section', { class: 'card' })
 
   root.append(
     el('header', { class: 'view-head' }, el('h1', { text: 'Pengaturan' })),
-    el('div', { class: 'settings-grid' }, printCard, liveCard, pinCard, galleryCard, retentionBox, notifCard, emailCard, accountCard)
+    el('div', { class: 'settings-grid' }, printCard, liveCard, pinCard, englishCard, galleryCard, retentionBox, notifCard, emailCard, accountCard)
   )
 
   async function loadPrint() {
@@ -32,6 +33,7 @@ export function mount(root) {
 
     renderPin(settings.kioskPinSet)
     renderLive(settings.livePhoto)
+    renderEnglish(settings.english)
     renderGallery(settings)
     renderRetention(settings)
     renderEmail(settings)
@@ -116,6 +118,28 @@ export function mount(root) {
       el('h2', { text: 'Live photo' }),
       el('label', { class: 'switch' }, toggle, el('span', { text: 'Rekam live photo' })),
       el('p', { class: 'muted', text: 'Kiosk merekam video pendek tanpa suara selama hitung mundur, dan memberi tahu tamu sebelum mulai. Video dikirim paling akhir, jadi foto dan cetak tidak menunggunya.' }))
+  }
+
+  function renderEnglish(on) {
+    englishCard.hidden = on === undefined // backend lama
+    const toggle = el('input', {
+      type: 'checkbox', checked: on,
+      onchange: async () => {
+        const wanted = toggle.checked
+        toggle.disabled = true
+        try {
+          renderEnglish((await adminApi('saveSettings', { settings: { english: wanted } })).english)
+          toast(`Pilihan bahasa Inggris ${wanted ? 'ditampilkan' : 'disembunyikan'}. Kiosk mengikutinya dalam sekitar 1 menit.`, 'ok')
+        } catch (err) {
+          toast(err.message, 'bad')
+          renderEnglish(on)
+        }
+      }
+    })
+    fill(englishCard,
+      el('h2', { text: 'Bahasa Inggris' }),
+      el('label', { class: 'switch' }, toggle, el('span', { text: 'Tampilkan pilihan bahasa Inggris' })),
+      el('p', { class: 'muted', text: 'Tamu bisa mengganti bahasa di layar awal kiosk dan di halaman unduh. Kiosk kembali ke bahasa Indonesia untuk tamu berikutnya.' }))
   }
 
   function renderGallery({ gallery, galleryKey }) {

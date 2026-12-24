@@ -1,6 +1,7 @@
 // Tombol Bagikan (menu bagikan HP) dan Story Instagram di halaman unduh.
 import { photoBlob, driveImageBlob } from '../shared/photo-data.js'
 import { BRAND } from '../shared/brand.js'
+import { locale } from '../shared/i18n.js'
 import { themeLogo } from '../shared/theme.js'
 import { makeStory } from './story.js'
 
@@ -140,7 +141,7 @@ function setupStory(token, data, theme) {
           name: theme ? theme.name : BRAND.EVENT_NAME,
           colors: theme && theme.colors,
           logo,
-          dateText: new Date(data.createdAt).toLocaleDateString('id-ID', { dateStyle: 'long' })
+          dateText: new Date(data.createdAt).toLocaleDateString(locale(), { dateStyle: 'long' })
         },
         onProgress: step => { if (alive()) showStep('busy', PROGRESS[step]) }
       })

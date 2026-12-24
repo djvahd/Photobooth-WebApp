@@ -202,6 +202,17 @@ body {
   font-weight: 600;
 }
 
+.lang-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 0.9rem var(--font-body);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .tip {
   text-align: center;
   font-size: 0.9rem;

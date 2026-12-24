@@ -182,7 +182,7 @@ Kalau muncul "Terlalu banyak percobaan", tunggu 5 menit atau jalankan fungsi **b
 | **Frame** | Upload PNG frame → kotak foto terdeteksi otomatis → geser/ubah ukuran → pratinjau → simpan |
 | **Acara** | Rekap per acara (sesi, foto, lembar dicetak, jam tersibuk), daftar sesinya, dan **Unduh semua foto** jadi ZIP per 300 MB langsung dari browser. Acara = nama tema saat tamu berfoto |
 | **Tema acara** | Nama acara, tagline, logo, warna, dan pilihan frame; satu tema aktif untuk kiosk dan halaman unduh; admin punya mode terang/gelap sendiri. **Coba di layar kiosk** membuka tema di tab baru sebelum diaktifkan, tanpa menyentuh kiosk tamu; **Salin** memakai tema lama sebagai awal tema baru |
-| **Pengaturan** | Saklar "Pakai printer", cetak otomatis setiap sesi, saklar live photo, PIN kiosk, galeri layar besar, batas simpan foto, notifikasi browser, email peringatan, keluar |
+| **Pengaturan** | Saklar "Pakai printer", cetak otomatis setiap sesi, saklar live photo, PIN kiosk, pilihan bahasa Inggris, galeri layar besar, batas simpan foto, notifikasi browser, email peringatan, keluar |
 
 Bar status di atas selalu menampilkan kiosk online, upload tertunda, antrean print, dan status printer.
 Masalah (kiosk offline, upload/print gagal, printer dijeda/offline) muncul sebagai **banner merah**,
@@ -200,6 +200,14 @@ Fitur ini butuh izin Google baru (mengirim email atas nama akunmu). **Urutannya 
    `izinkanEmail`, tekan **Run**, lalu setujui izinnya. Kalau dilewati, backend versi baru bisa menolak semua permintaan.
 2. Setelah deploy: buka `Backup.gs`, jalankan `pasangTrigger` (aman diulang).
 3. Isi alamatnya di **Pengaturan → Email peringatan**, simpan, lalu tekan **Kirim email percobaan**.
+
+### Pilihan bahasa Inggris (mati secara bawaan)
+
+Nyalakan di **Pengaturan → Bahasa Inggris**. Tombol **English** muncul di layar awal kiosk dan di halaman unduh. Tamu yang
+memakai bahasa Inggris di kiosk mendapat QR yang membuka halaman unduh berbahasa Inggris juga. Tamu berikutnya kembali
+mulai dari bahasa Indonesia. Nama acara, tagline, nama frame, halaman admin, dan pengaturan kiosk tidak diterjemahkan.
+
+Menambah atau mengubah teks tamu di kode: tambahkan terjemahannya di `shared/i18n.js`; `npm test` menandai yang terlewat.
 
 ### Galeri layar besar (mati secara bawaan)
 

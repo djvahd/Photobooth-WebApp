@@ -25,6 +25,7 @@
   "../shared/api.js",
   "../shared/brand.js",
   "../shared/config.js",
+  "../shared/i18n.js",
   "../shared/icon.js",
   "../shared/icons.svg",
   "../shared/logo.svg",

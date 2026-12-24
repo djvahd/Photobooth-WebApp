@@ -170,6 +170,7 @@ function saveSettings_(body) {
       autoPrintCopies: int_(input.autoPrintCopies, 'Jumlah cetak otomatis', { min: 1, max: 10, def: old.autoPrintCopies }),
       kioskPin: input.kioskPin === undefined ? old.kioskPin : kioskPin_(input.kioskPin),
       livePhoto: input.livePhoto === undefined ? old.livePhoto : !!input.livePhoto,
+      english: input.english === undefined ? old.english : !!input.english,
       alertEmail: input.alertEmail === undefined ? old.alertEmail : str_(input.alertEmail, 'Alamat email', { optional: true, max: 120, pattern: EMAIL_PATTERN })
     }, retention_(input, old), gallerySettings_(input, old))
     setProp_('SETTINGS', JSON.stringify(settings))
@@ -202,5 +203,5 @@ function clearPrintQueue_() {
 // yang perlu diketahui kiosk; getSettings tetap khusus admin
 function kioskConfig_() {
   const settings = readSettings_()
-  return { autoPrint: settings.printerEnabled && settings.autoPrint, theme: activeTheme_(), pin: settings.kioskPin, livePhoto: settings.livePhoto, retentionDays: settings.retentionDays, gallery: settings.gallery }
+  return { autoPrint: settings.printerEnabled && settings.autoPrint, theme: activeTheme_(), pin: settings.kioskPin, livePhoto: settings.livePhoto, retentionDays: settings.retentionDays, gallery: settings.gallery, english: settings.english }
 }

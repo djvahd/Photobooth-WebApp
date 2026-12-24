@@ -197,6 +197,27 @@ Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 5. Uji live photo di iPhone dan Android (`docs/uji-perangkat.md` langkah 11b).
 6. Uji AR di HP dengan `docs/uji-live-photo-ar.md`, lalu putuskan apakah masuk alur tamu.
 
+## Ide yang disetujui pemilik (2026-12-24, tanpa round)
+
+| Ide | Bukti |
+|---|---|
+| Peringatan ruang Google Drive; cadangan harian spreadsheet | `tests/acara.test.js` |
+| Suara kiosk; pratinjau kamera seperti cermin | `tests/sound.test.mjs`, browser |
+| Salin tema; pratinjau tema di layar kiosk | `tests/preview.test.mjs`, browser |
+| Tombol Bagikan; Story Instagram yang bergerak | `tests/story.test.mjs`, browser |
+| Sesi per acara, rekap acara, unduh semua foto satu acara | `tests/acara.test.js`, browser |
+| Batas simpan foto (mati) | `tests/acara.test.js`, browser |
+| Email peringatan (mati) | `tests/acara.test.js` |
+| Galeri layar besar dengan persetujuan tamu (mati) | `tests/acara.test.js`, browser |
+| Pilihan bahasa Inggris (mati) | `tests/i18n.test.mjs`, browser |
+
+Keputusan:
+- Batas simpan dihitung dari saat batasnya dinyalakan untuk foto lama, jadi menyalakannya tidak langsung menandai foto acara lalu. Tidak ada yang terbuang tanpa ditekan admin.
+- Foto yang tersimpan sendiri karena waktu review habis tidak masuk galeri, walau kotaknya tercentang.
+- Galeri dinyalakan ulang = link baru, supaya link acara lama tidak bisa dipakai lagi.
+- Unduh semua foto kini lewat ZIP di browser (dipecah per 300 MB). Ini menggantikan keputusan round lama yang mengandalkan folder Drive: fotonya kini diambil lewat backend, jadi tidak terhalang izin gambar Drive.
+- Teks bahasa Inggris dipasang dengan mengganti teks yang tampil, bukan menulis ulang tiap layar. Teks tanpa terjemahan tetap tampil dalam bahasa Indonesia.
+
 ## Keputusan
 Pemilik (2026-12-22):
 - Simpan: foto disimpan dan ikut cetak otomatis. Waktu review habis: disimpan tanpa cetak otomatis. Batal: sesi dibuang.
@@ -223,6 +244,8 @@ Dipilih saat pengerjaan round 21-30:
 - Pemeriksaan terakhir sebelum mencetak gagal karena internet putus: tetap dicetak.
 
 ## Belum teruji
+Fitur 2026-12-24 di perangkat dan akun Google asli: suara, Bagikan dan Story di HP, ZIP acara besar, email dan trigger, galeri di TV.
+
 Menu bawah admin di HP asli (sentuhan dan area aman iPhone), live photo di Safari iPhone dan Drive asli, rekaman dari webcam asli, AR di HP, cetakan asli dan webcam asli.
 
 Kamera dan printer asli, disk yang benar-benar penuh, mode offline di Safari/iPad, `laporanFileYatim`, `laporanMigrasi`, dan folder per tanggal di Drive asli, waktu nyata antrean cetak di Google Sheets asli, fitur round 21-40 di Google Apps Script dan Drive asli (termasuk logo transparan), Safari/iPhone, layar sentuh asli, kamera yang dipasang miring (tidak ada rotasi), dua laptop sebagai stasiun cetak.

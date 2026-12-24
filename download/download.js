@@ -4,6 +4,7 @@ import { icon } from '../shared/icon.js'
 import { api } from '../shared/api.js'
 import { BRAND } from '../shared/brand.js'
 import { applyTheme, themeLogo } from '../shared/theme.js'
+import { setLang, getLang, locale } from '../shared/i18n.js'
 import { setupLive } from './live.js'
 import { setupShare } from './share.js'
 
@@ -123,12 +124,13 @@ function render(data, token) {
 
   if (data.createdAt) {
     const date = new Date(data.createdAt)
-    $('taken-at').textContent = 'Diambil ' + date.toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' })
+    $('taken-at').textContent = 'Diambil ' + date.toLocaleString(locale(), { dateStyle: 'long', timeStyle: 'short' })
   }
 
+  if (data.english) $('lang-btn').hidden = false
   // backend lama tidak mengirimnya; kosong = tidak dibatasi
   $('expires-at').hidden = !data.expiresAt
-  if (data.expiresAt) $('expires-at').textContent = `Unduh sebelum ${new Date(data.expiresAt).toLocaleDateString('id-ID', { dateStyle: 'long' })}. Setelah itu fotonya bisa dihapus penyelenggara.`
+  if (data.expiresAt) $('expires-at').textContent = `Unduh sebelum ${new Date(data.expiresAt).toLocaleDateString(locale(), { dateStyle: 'long' })}. Setelah itu fotonya bisa dihapus penyelenggara.`
 
   // foto satuan baru dimuat setelah foto final tampil, supaya tidak berebut koneksi
   const startPhotos = []
@@ -204,7 +206,23 @@ function showTheme(theme) {
   if (theme.logo) driveImage($('brand-logo-img'), theme.logo.small, theme.logo, 400)
 }
 
+// l=en di link: tamu memakai bahasa Inggris di kiosk
+function showLang() {
+  const english = new URLSearchParams(location.hash.slice(1)).get('l') === 'en'
+  setLang(english ? 'en' : 'id')
+  $('lang-btn').textContent = english ? 'Bahasa Indonesia' : 'English'
+  if (english) $('lang-btn').hidden = false
+}
+
+$('lang-btn').addEventListener('click', () => {
+  const params = new URLSearchParams(location.hash.slice(1))
+  if (getLang() === 'en') params.delete('l')
+  else params.set('l', 'en')
+  location.replace('#' + params) // hashchange memuat ulang isinya, termasuk tanggal
+})
+
 function start() {
+  showLang()
   const token = readToken()
   if (!token) {
     showError('Link tidak lengkap', 'Pindai ulang QR di layar photobooth, atau buka link lengkapnya tanpa ada bagian yang terpotong.', false)
