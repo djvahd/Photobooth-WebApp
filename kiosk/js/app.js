@@ -547,6 +547,7 @@ async function shoot(indices, myFlow) {
       // kamera terputus di tengah sesi: foto yang sudah diambil tetap disimpan
       return showCameraError(err, indices.slice(n))
     }
+    session.gallery = false // orang di foto baru bisa berbeda: persetujuannya ditanya lagi
     session.videos = Object.assign([], session.videos, { [index]: null }) // video foto yang diulang tidak berlaku lagi
     pendingShots = indices.slice(n + 1) // foto ini sudah aman, jangan diulang kalau kamera lepas sekarang
     saveDraft(session)

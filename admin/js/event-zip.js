@@ -47,10 +47,12 @@ async function fetchFile({ token, index }, retryMs, alive) {
 
 /**
  * onProgress(selesai, jumlah), onPart(blob, nomor) dipanggil setiap satu ZIP penuh.
- * → berkas yang gagal, untuk dicoba lagi dengan memanggil fungsi ini sekali lagi
+ * → berkas yang gagal, untuk dicoba lagi dengan memanggil fungsi ini sekali lagi. Yang belum sempat dicoba di depan,
+ *   supaya beberapa berkas yang rusak di Drive tidak terus menghalangi sisanya
  */
 export async function zipFiles(files, { onProgress = () => {}, onPart, alive = () => true, firstPart = 1, partBytes = PART_BYTES, retryMs = RETRY_MS }) {
   const failed = []
+  const untried = []
   let next = 0
   let done = 0
   let part = firstPart
@@ -65,7 +67,7 @@ export async function zipFiles(files, { onProgress = () => {}, onPart, alive = (
   await Promise.all(Array.from({ length: PARALLEL }, async () => {
     while (next < files.length && alive()) {
       const file = files[next++]
-      if (failuresInRow >= GIVE_UP_AFTER) { failed.push(file); continue }
+      if (failuresInRow >= GIVE_UP_AFTER) { untried.push(file); continue }
       try {
         const blob = await fetchFile(file, retryMs, alive)
         failuresInRow = 0
@@ -82,5 +84,5 @@ export async function zipFiles(files, { onProgress = () => {}, onPart, alive = (
     }
   }))
   if (alive()) flush()
-  return failed
+  return [...untried, ...failed]
 }

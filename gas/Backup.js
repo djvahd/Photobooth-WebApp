@@ -34,7 +34,14 @@ function cadanganHarian() {
   const now = nowIso_()
   const name = BACKUP_PREFIX + dayOf_(now)
   const kept = backups_()
-  if (kept.some(b => b.name === name && backupFile_(b))) return console.log('Cadangan hari ini sudah ada.')
+  const today = kept.find(b => b.name === name && backupFile_(b))
+  if (today && today.settings) return console.log('Cadangan hari ini sudah ada.')
+  if (today) { // tadi berhenti sebelum pengaturannya tersalin
+    backupSettings_(today.id)
+    today.settings = true
+    setProp_('BACKUPS', JSON.stringify(kept))
+    return console.log('Cadangan hari ini dilengkapi.')
+  }
 
   SpreadsheetApp.flush()
   const folder = childFolder_(DriveApp.getFolderById(requireProp_('ROOT_FOLDER_ID')), BACKUP_FOLDER)
@@ -43,6 +50,7 @@ function cadanganHarian() {
   const list = kept.concat({ id: file.getId(), name, at: now })
   setProp_('BACKUPS', JSON.stringify(list))
   backupSettings_(file.getId())
+  list[list.length - 1].settings = true
 
   const old = list.slice(0, -BACKUP_KEEP)
   const failed = old.filter(b => {
@@ -87,11 +95,12 @@ function backupSettings_(spreadsheetId) {
   delete settings.alertEmail
   delete settings.galleryKey
   const rows = Object.keys(settings).map(k => [k, JSON.stringify(settings[k])]).concat([['ACTIVE_THEME', prop_('ACTIVE_THEME') || '']])
-  SpreadsheetApp.openById(spreadsheetId).insertSheet('Pengaturan')
-    .getRange(1, 1, rows.length, 2).setNumberFormat('@').setValues(rows)
+  const copy = SpreadsheetApp.openById(spreadsheetId)
+  const sheet = copy.getSheetByName('Pengaturan') || copy.insertSheet('Pengaturan')
+  sheet.getRange(1, 1, rows.length, 2).setNumberFormat('@').setValues(rows)
 }
 
-// waktu cadangan terakhir, atau '' kalau belum pernah
+// waktu cadangan lengkap terakhir, atau '' kalau belum pernah
 function lastBackup_() {
-  return backups_().map(b => b.at).pop() || ''
+  return backups_().filter(b => b.settings).map(b => b.at).pop() || ''
 }

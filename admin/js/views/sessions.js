@@ -170,6 +170,7 @@ export function mount(root) {
         stuckOnly && s.updatedAt ? el('span', { class: 'muted small', text: `Berkas terakhir masuk ${timeAgo(lastFileAt(s))}` }) : null,
         el('div', { class: 'badges' },
           badge(label, kind),
+          s.gallery ? badge('Setuju galeri', 'neutral') : null,
           s.legacy ? badge('Akun lama', 'neutral') : null,
           el('span', { class: 'badges print-only' },
             s.prints.done ? badge(`Dicetak ${s.prints.done}×`, 'ok') : null,
@@ -295,6 +296,7 @@ async function openDetail(sessionId, onDeleted) {
       try {
         await adminApi('hideFromGallery', { sessionId: s.id })
         hideBtn.remove()
+        onDeleted() // tanda di daftar ikut hilang
         toast('Foto dikeluarkan dari galeri dalam sekitar 1 menit', 'ok')
       } catch (err) {
         toast(err.message, 'bad')

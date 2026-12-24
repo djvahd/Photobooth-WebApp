@@ -373,6 +373,10 @@ function openThemeEditor(theme, onSaved, from = theme) {
 
   async function save(activate) {
     if (!state.name.trim()) return toast('Nama acara wajib diisi', 'bad')
+    // acara dikenali dari nama temanya (gas/Events.js)
+    if (theme && state.name.trim() !== theme.name && !await confirmDialog(
+      `Ganti nama "${theme.name}" jadi "${state.name.trim()}"? Sesi yang sudah ada tetap di acara "${theme.name}": rekap dan ZIP-nya terpisah, dan fotonya tidak lagi tampil di galeri layar besar.`,
+      { okText: 'Ganti nama' })) return
     const buttons = [saveBtn, saveActiveBtn]
     const enable = () => buttons.forEach(b => { b.disabled = false })
     buttons.forEach(b => { b.disabled = true })

@@ -74,6 +74,15 @@ async function main() {
     check('PIN dan password tidak ikut', !settings.includes('kioskPin') && !JSON.stringify(copy.sheets.map(s => s.data)).includes('bbbb'))
     check('spreadsheet utama tidak berubah', !ss.getSheetByName('Pengaturan'))
 
+    // berhenti sebelum pengaturannya tersalin → dijalankan lagi melengkapi salinan yang sama
+    const half = JSON.parse(store.props.BACKUPS)
+    delete half[0].settings
+    store.props.BACKUPS = JSON.stringify(half)
+    copy.sheets.splice(copy.sheets.findIndex(s => s.name === 'Pengaturan'), 1)
+    check('salinan tanpa pengaturan tidak dianggap siap', step('Cadangan data').state !== 'ok')
+    gas.cadanganHarian()
+    check('dijalankan lagi → dilengkapi, bukan disalin dua kali', live().length === 1 && !!copy.getSheetByName('Pengaturan') && step('Cadangan data').state === 'ok')
+
     // file lain di folder yang sama, milik pemilik
     const mine = store.files.get(store.props.SPREADSHEET_ID).makeCopy('Cadangan otomatis 2020-01-01', folder())
     const at = days => { ctx.__day = days; require('vm').runInContext('globalThis.__D = globalThis.__D || Date; Date = class extends __D { constructor(...a) { super(...(a.length ? a : [__D.now() + __day * 864e5])) } }', ctx) }
@@ -89,7 +98,7 @@ async function main() {
     check('catatan keliru tidak membuang spreadsheet utama', !store.files.get(store.props.SPREADSHEET_ID).trashed && !mine.trashed)
 
     check('cadangan terbaru tampil siap', step('Cadangan data').state === 'ok')
-    store.props.BACKUPS = JSON.stringify([{ id: 'x', name: 'x', at: new Date(Date.now() - 3 * DAY).toISOString() }])
+    store.props.BACKUPS = JSON.stringify([{ id: 'x', name: 'x', settings: true, at: new Date(Date.now() - 3 * DAY).toISOString() }])
     check('cadangan berhenti → bermasalah', step('Cadangan data').state === 'bad')
   }
 
@@ -164,6 +173,11 @@ async function main() {
     check('server putus → berhenti mencoba dan semuanya bisa diambil ulang', dead.failed.length === files.length && !dead.parts.length && calls < files.length * 2, calls)
     down = () => false
     check('ambil yang gagal → lengkap', (await run(dead.failed)).names.length === files.length)
+    // berkas rusak permanen di awal daftar tidak menghalangi sisanya
+    const broken = Array.from({ length: 10 }, (_, i) => ({ token: files[0].token, index: 'rusak', path: `rusak-${i}` }))
+    const first = await run([...broken, ...files], { retryMs: [] })
+    const again = await run(first.failed, { retryMs: [] })
+    check('beberapa berkas rusak → sisanya tetap didapat', again.names.length === files.length && again.failed.length === broken.length, [again.names.length, again.failed.length])
     admin('deleteSession', { sessionId: a[0].sessionId })
     const after = await run(files)
     check('sesi yang dihapus di tengah jalan dilewati, bukan gagal', !after.failed.length && after.names.length === files.length - 3)

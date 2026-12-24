@@ -200,6 +200,8 @@ await sleep(5)
 other('saveTheme', { id: theme.id, name: 'Tema admin lain', colors })
 const themeName = () => other('listThemes').items[0].name
 await press(top(), 'Simpan')
+check('ganti nama tema → diberi tahu sesi lama tetap di acara lama', await until(() => dialogs().length === 2) && top().textContent.includes('tetap di acara "Wisuda"'))
+await press(top(), 'Ganti nama')
 check('tema sudah diubah admin lain → ditanya, belum tertimpa', await until(() => dialogs().length === 2) && themeName() === 'Tema admin lain')
 await press(top(), 'Timpa')
 check('tema ditimpa setelah setuju', await until(() => themeName() === 'Tema saya') && await until(() => !top()))

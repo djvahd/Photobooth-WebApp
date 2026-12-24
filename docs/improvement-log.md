@@ -214,6 +214,9 @@ Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 Keputusan:
 - Batas simpan dihitung dari saat batasnya dinyalakan untuk foto lama, jadi menyalakannya tidak langsung menandai foto acara lalu. Tidak ada yang terbuang tanpa ditekan admin.
 - Foto yang tersimpan sendiri karena waktu review habis tidak masuk galeri, walau kotaknya tercentang.
+- Reviewer (lolos, 3 temuan kecil) dan qa (7 temuan) dijalankan sekali; semua diperbaiki kecuali satu: kalau unduhan ZIP selesai selagi konfirmasi tutup terbuka, tulisannya masih "Unduhan masih berjalan".
+- Mengganti nama tema memulai acara baru di rekap, ZIP, dan galeri. Admin diberi tahu sebelum menyimpan.
+- Mengulang foto mengosongkan persetujuan galeri, karena orang di foto baru bisa berbeda.
 - Galeri dinyalakan ulang = link baru, supaya link acara lama tidak bisa dipakai lagi.
 - Unduh semua foto kini lewat ZIP di browser (dipecah per 300 MB). Ini menggantikan keputusan round lama yang mengandalkan folder Drive: fotonya kini diambil lewat backend, jadi tidak terhalang izin gambar Drive.
 - Teks bahasa Inggris dipasang dengan mengganti teks yang tampil, bukan menulis ulang tiap layar. Teks tanpa terjemahan tetap tampil dalam bahasa Indonesia.

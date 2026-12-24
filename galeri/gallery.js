@@ -7,6 +7,7 @@ import { pickPage } from './pages.js'
 const REFRESH_MS = 30 * 1000
 const PAGE_MS = 8 * 1000
 const FADE_MS = 500
+const IMAGE_TIMEOUT_MS = 15 * 1000 // gambar yang menggantung tidak boleh menahan pembaruan daftar
 
 const $ = id => document.getElementById(id)
 const wall = $('wall')
@@ -27,6 +28,7 @@ function readKey() {
 function loadImage({ id, url }) {
   return new Promise(resolve => {
     const img = new Image()
+    setTimeout(() => resolve(null), IMAGE_TIMEOUT_MS) // dicoba lagi di pembaruan berikutnya
     img.alt = ''
     img.referrerPolicy = 'no-referrer'
     img.onload = () => resolve(img)
@@ -68,19 +70,20 @@ async function refresh() {
     const data = await api('getGallery', { key }, { timeoutMs: 20000 })
     if (key !== readKey()) return
     showTheme(data.theme)
+    setPhotos(data.photos) // yang dikeluarkan hilang dulu, baru yang baru dimuat
     // satu per satu, supaya koneksi acara tidak dihabiskan galeri
     for (const photo of data.photos) {
       if (loaded.has(photo.id)) continue
       const img = await loadImage(photo)
-      if (img) loaded.set(photo.id, img)
-      if (!page.length && img) { setPhotos(data.photos); showPage() }
+      if (!img) continue
+      loaded.set(photo.id, img)
+      if (!page.length) { say(''); showPage() }
     }
-    setPhotos(data.photos)
     say(loaded.size ? '' : 'Belum ada foto. Setelah berfoto, centang “Tampilkan di layar besar” di photobooth.')
   } catch (err) {
     if (err.network) return // foto yang ada tetap tampil; dicoba lagi sebentar lagi
     setPhotos([])
-    say(err.code === 'not_found' ? 'Galeri ini sedang tidak aktif.' : 'Galeri belum bisa dibuka. Halaman ini mencoba lagi sendiri.')
+    say(err.code === 'not_found' ? 'Link galeri ini tidak aktif. Buka link terbaru dari halaman admin, menu Pengaturan.' : 'Galeri belum bisa dibuka. Halaman ini mencoba lagi sendiri.')
   }
 }
 

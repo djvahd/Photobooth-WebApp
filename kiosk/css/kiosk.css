@@ -954,6 +954,11 @@ canvas.camera-view {
 }
 
 @media (max-width: 600px) {
+  /* kotak persetujuan memakan tempat: tombol Ulangi tetap terlihat tanpa menggulir */
+  #screen-review:has(.review-gallery:not([hidden])) .review-final {
+    height: 34dvh;
+  }
+
   .review-buttons .btn-xl {
     height: 64px;
     padding: 0 1.8rem;

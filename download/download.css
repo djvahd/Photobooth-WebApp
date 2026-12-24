@@ -1,5 +1,6 @@
 /* download.css — halaman tamu untuk mengambil foto (dibuka dari HP lewat QR) */
 
+html,
 body {
   background: var(--surface);
 }

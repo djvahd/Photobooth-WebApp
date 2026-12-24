@@ -83,6 +83,7 @@ function openDownload(event) {
       start, status, partList),
     isDirty: () => running,
     discardText: 'Unduhan masih berjalan. Kalau ditutup, foto yang belum masuk file ZIP harus diunduh ulang.',
+    discardOk: 'Hentikan unduhan',
     onClose: () => {
       open = false
       window.removeEventListener('beforeunload', guard)
