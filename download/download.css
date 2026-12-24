@@ -155,7 +155,51 @@ body {
   background: var(--bg);
 }
 
-.photo-card img {
+.live-bar {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.live-bar[hidden] {
+  display: none;
+}
+
+.live-bar button {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.live-bar button[aria-pressed="true"] {
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.live-text {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+}
+
+.photo-media.is-loading {
+  opacity: 0.5;
+}
+
+.photo-media [hidden] {
+  display: none;
+}
+
+.photo-card img,
+.photo-card video {
   display: block;
   width: 100%;
   aspect-ratio: 4 / 3;
