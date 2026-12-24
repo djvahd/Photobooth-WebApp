@@ -148,6 +148,10 @@ const WORDS = {
   'Live photo': 'Live photo',
   'Live photo yang tidak bergerak gagal diputar di sini. Unduh saja videonya, atau ketuk Live photo sekali lagi.': 'A live photo that isn’t moving couldn’t be played here. Download the video, or tap Live photo again.',
   'Sebagian live photo belum sampai. Kalau menyusul, videonya muncul di sini.': 'Some live photos haven’t arrived yet. They’ll show up here if they do.',
+  'Foto-foto sesi ini bergantian': 'The photos from this session, one after another',
+  'GIF': 'GIF',
+  'Download GIF': 'Download GIF',
+  'Kalau tombolnya tidak bekerja, tekan lama pada GIF-nya untuk menyimpan.': 'If the button doesn’t work, press and hold the GIF to save it.',
   'Link ini pribadi — bagikan hanya ke orang yang kamu mau.': 'This link is private — share it only with people you choose.',
   // halaman unduh: story
   'Story Instagram': 'Instagram Story',
