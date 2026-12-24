@@ -4,6 +4,9 @@
 // langkah: createSession → foto 1..n → final. Progres dicatat per langkah, jadi
 // kalau internet putus / halaman di-refresh, upload melanjutkan dari langkah
 // terakhir. Data sesi dihapus dari perangkat setelah semuanya terkirim.
+//
+// Live photo dikirim paling akhir, di jalur sendiri (runVideos), setelah server menyatakan sesinya
+// lengkap (photosDone). Apa pun yang terjadi di jalur itu tidak menahan foto sesi mana pun.
 import { outbox } from './db.js'
 import { kioskApi, getDevice } from './device.js'
 
@@ -12,6 +15,11 @@ const RETRY_SECONDS = [5, 15, 30, 60, 120]
 const PERMANENT_ERRORS = ['invalid_input', 'forbidden', 'conflict', 'too_large']
 
 const UPLOAD_CONCURRENCY = 3
+
+// video dilepas setelah gagal terus: 5 kali ditolak server, atau 40 kali putus (sekitar 6 jam menyala)
+const VIDEO_GIVE_UP = 40
+const VIDEO_SERVER_ERROR = 8
+const VIDEO_MAX_WAIT_MIN = 10
 
 // jalankan tugas dengan batas paralel; semua tugas dituntaskan dulu, error pertama baru dilempar
 async function runPool(tasks, limit) {
@@ -31,7 +39,7 @@ async function runPool(tasks, limit) {
 }
 
 const listeners = new Set()
-let state = { pending: 0, failed: 0, uploading: false, lastError: null, unauthorized: false }
+let state = { pending: 0, failed: 0, videos: 0, uploading: false, lastError: null, unauthorized: false }
 let running = false
 let timer = null
 let attempt = 0
@@ -56,8 +64,9 @@ function emit(patch) {
 export async function refreshCounts() {
   const items = await outbox.list()
   emit({
-    pending: items.filter(i => !i.failed).length,
-    failed: items.filter(i => i.failed).length
+    pending: items.filter(i => !i.failed && !i.photosDone).length,
+    failed: items.filter(i => i.failed).length,
+    videos: items.filter(i => i.photosDone).length // tinggal live photo; fotonya sudah di server
   })
 }
 
@@ -105,7 +114,7 @@ async function run() {
 
   try {
     const items = (await outbox.list())
-      .filter(i => !i.failed)
+      .filter(i => !i.failed && !i.photosDone)
       // sesi yang pernah gagal di belakang, supaya satu sesi bermasalah tidak menahan yang lain
       .sort((a, b) => (tries.get(a.sessionId) || 0) - (tries.get(b.sessionId) || 0) || (a.createdAt < b.createdAt ? -1 : 1))
 
@@ -127,6 +136,7 @@ async function run() {
     attempt = 0
     emit({ lastError: null, unauthorized: false })
     if (rerun) kick(0)
+    else setTimeout(runVideos) // setelah running = false
   } catch (err) {
     if (err.code === 'unauthorized') {
       // kiosk dicabut aksesnya: berhenti, data tetap aman di perangkat
@@ -158,6 +168,7 @@ async function uploadItem(item) {
         downloadToken: item.downloadToken,
         templateId: item.templateId,
         photoCount: item.photos.length,
+        videoCount: (item.videos || []).filter(Boolean).length,
         createdAt: item.createdAt,
         theme: item.theme // tema yang dilihat tamu, bukan yang aktif saat foto terkirim
       })
@@ -199,8 +210,9 @@ async function uploadItem(item) {
       throw new Error('Server belum mencatat semua foto')
     }
 
-    await outbox.remove(item.sessionId)
     tries.delete(item.sessionId)
+    item.photosDone = true
+    await saveVideos(item)
   } catch (err) {
     if (PERMANENT_ERRORS.indexOf(err.code) !== -1) {
       item.failed = true
@@ -217,6 +229,75 @@ async function uploadItem(item) {
     tries.set(item.sessionId, (tries.get(item.sessionId) || 0) + 1)
     throw err
   }
+}
+
+/* ---------- live photo ---------- */
+
+let sendingVideos = false
+const videoWait = new Map() // sessionId → jangan dicoba sebelum waktu ini
+
+// masih ada video → tetap di perangkat; habis, atau tidak bisa disimpan → sesinya selesai
+async function saveVideos(item) {
+  if ((item.videos || []).some(Boolean)) {
+    try {
+      return await outbox.put(item)
+    } catch (err) {
+      console.warn('Live photo dilepas, penyimpanan bermasalah:', err)
+    }
+  }
+  await outbox.remove(item.sessionId)
+  videoWait.delete(item.sessionId)
+}
+
+async function runVideos() {
+  if (sendingVideos || running || !getDevice()) return
+  sendingVideos = true
+  try {
+    for (const { sessionId } of (await outbox.list()).filter(i => i.photosDone)) {
+      if ((videoWait.get(sessionId) || 0) > Date.now()) continue
+      const item = await outbox.get(sessionId)
+      if (item && !await sendVideos(item)) break
+    }
+  } catch (err) {
+    console.warn('Live photo belum terkirim:', err)
+  } finally {
+    sendingVideos = false
+    await refreshCounts().catch(() => {})
+  }
+}
+
+// → false kalau jalur ini harus berhenti dulu: ada foto yang harus didahulukan, atau server tidak terjangkau
+async function sendVideos(item) {
+  for (let index = 0; index < item.videos.length; index++) {
+    if (!item.videos[index]) continue
+    if (running) return false // dilanjutkan setelah antrean foto selesai
+    try {
+      const data = await toDataUrl(item.videos[index])
+      await kioskApi('uploadFile', { sessionId: item.sessionId, downloadToken: item.downloadToken, kind: 'video', index, data }, { timeoutMs: 60000 })
+      item.videos[index] = null
+    } catch (err) {
+      if (err.code === 'unauthorized' || err.code === 'stale_token' || (err.network && !navigator.onLine)) return false
+      if (err.code === 'not_found') item.videos = [] // sesinya tidak ada lagi di server
+      // rusak, terlalu besar, atau backend lama yang belum menerima video
+      else if (PERMANENT_ERRORS.includes(err.code) || err.name === 'NotReadableError' || err.name === 'NotFoundError') item.videos[index] = null
+      else {
+        item.videoTries = (item.videoTries || 0) + (err.network ? 1 : VIDEO_SERVER_ERROR)
+        if (item.videoTries >= VIDEO_GIVE_UP) item.videos = []
+        else videoWait.set(item.sessionId, Date.now() + Math.min(item.videoTries, VIDEO_MAX_WAIT_MIN) * 60000)
+        await saveVideos(item)
+        return !err.network
+      }
+    }
+    await saveVideos(item)
+  }
+  return true
+}
+
+async function toDataUrl(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  let text = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return 'data:video/mp4;base64,' + btoa(text)
 }
 
 window.addEventListener('online', () => kick(0))

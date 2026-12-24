@@ -40,9 +40,9 @@ async function run(storeName, mode, fn) {
 }
 
 // Ringkasan antrean (tanpa foto) supaya menghitung/mengurutkan tidak memuat semua foto ke memori.
-const summaries = new Map() // sessionId → { sessionId, createdAt, failed }
+const summaries = new Map() // sessionId → { sessionId, createdAt, failed, photosDone }
 
-const summarize = ({ sessionId, createdAt, failed }) => ({ sessionId, createdAt, failed: !!failed })
+const summarize = ({ sessionId, createdAt, failed, photosDone }) => ({ sessionId, createdAt, failed: !!failed, photosDone: !!photosDone })
 
 export const outbox = {
   // sengaja tidak bergantung pada data lama: foto baru harus tetap tersimpan walau ada yang rusak
