@@ -123,6 +123,56 @@ body {
   min-height: 160px;
 }
 
+.final-media {
+  max-width: 100%;
+}
+
+/* ukurannya kira-kira sebesar fotonya, supaya tombol di bawahnya tidak melompat jauh */
+.final-media.is-waiting {
+  display: grid;
+  place-items: center;
+  width: min(100%, 46vh);
+  aspect-ratio: 2 / 3;
+  border-radius: 8px;
+}
+
+.final-wait {
+  display: none;
+}
+
+.final-media.is-waiting .final-wait {
+  display: block;
+  margin: 0;
+}
+
+.final-media.is-waiting img {
+  position: absolute; /* belum ikut menentukan ukuran bingkai */
+}
+
+/* bingkai kosong selama foto dimuat */
+.is-waiting {
+  background: linear-gradient(100deg, var(--surface-2) 40%, var(--bg) 50%, var(--surface-2) 60%) 100% 0 / 300% 100%;
+}
+
+.is-waiting img {
+  opacity: 0;
+}
+
+.final-media img,
+.photo-media img {
+  transition: opacity 0.3s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-waiting {
+    animation: shimmer 1.6s linear infinite;
+  }
+}
+
+@keyframes shimmer {
+  to { background-position: 0 0; }
+}
+
 .final-actions {
   width: 100%;
   display: flex;
