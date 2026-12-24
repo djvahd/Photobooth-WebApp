@@ -64,6 +64,7 @@ async function load(token, startedAt) {
   try {
     data = await api('getDownload', { token }, { timeoutMs: 30000 })
   } catch (err) {
+    if (readToken() !== token) return
     if (err.network) {
       // koneksi HP bermasalah: coba lagi diam-diam
       showProcessing('offline', 'Mencoba lagi…')
@@ -76,6 +77,7 @@ async function load(token, startedAt) {
     return
   }
 
+  if (readToken() !== token) return // link sudah berganti selama menunggu jawaban
   if (data.theme) showTheme(data.theme)
 
   if (data.status === 'complete') {
@@ -99,7 +101,7 @@ async function load(token, startedAt) {
 function waitForLive(data, token, startedAt) {
   const waiting = data.videosPending > 0 && Date.now() - Date.parse(data.createdAt) < LIVE_FRESH_MS && Date.now() - startedAt < MAX_WAIT_MS
   live.update(data.videos || [], waiting) // backend lama tidak mengirim videos
-  if (needsGif(data.photos, data.videos || [], waiting)) showGif(data.photos, token)
+  if (needsGif(data.photos, data.videos || [], waiting)) showGif(data.photos)
   if (!waiting) return
   pollTimer = setTimeout(async () => {
     const next = await api('getDownload', { token }, { timeoutMs: 30000 }).catch(() => null)
@@ -108,12 +110,13 @@ function waitForLive(data, token, startedAt) {
 }
 
 // Pengganti live photo. Dirakit di HP tamu; kalau gagal, bagiannya tidak muncul dan foto lain tidak terpengaruh.
-async function showGif(photos, token) {
+async function showGif(photos) {
   const job = ++gifJob
+  const alive = () => job === gifJob // false begitu link berganti
   try {
     await finalShown // jangan berebut koneksi dengan foto final
-    const blob = await photosToGif(token, photos)
-    if (job !== gifJob) return // link sudah berganti selama merakit
+    const blob = await photosToGif(photos, alive)
+    if (!alive()) return
     if (gifUrl) URL.revokeObjectURL(gifUrl)
     gifUrl = URL.createObjectURL(blob)
     $('gif-img').src = gifUrl
@@ -249,6 +252,7 @@ $('lang-btn').addEventListener('click', () => {
 })
 
 function start() {
+  gifJob++ // GIF dari link sebelumnya berhenti dirakit
   showLang()
   const token = readToken()
   if (!token) {

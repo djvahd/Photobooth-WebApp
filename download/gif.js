@@ -1,6 +1,6 @@
 // Perakit GIF (GIF89a) tanpa dependensi: foto-foto satu sesi menjadi satu gambar bergerak.
 // Dikerjakan di HP tamu, jadi kiosk dan server tidak terbebani.
-import { photoBlob } from '../shared/photo-data.js'
+import { driveImageBlob } from '../shared/photo-data.js'
 
 const COLORS = 256
 const key15 = (r, g, b) => (r >> 3) << 10 | (g >> 3) << 5 | b >> 3
@@ -155,23 +155,32 @@ const FRAME_MS = 600
 /** GIF hanya pengganti: tidak dibuat kalau ada live photo, atau live photo-nya masih ditunggu. */
 export const needsGif = (photos, videos, waiting) => photos.length > 1 && !waiting && !videos.some(Boolean)
 
-/** photos: berkas dari getDownload → Blob GIF. Semua foto mengikuti ukuran foto pertama. */
-export async function photosToGif(token, photos) {
-  const images = await Promise.all(photos.map(async (file, i) => createImageBitmap(await photoBlob(token, file, i, MAX_WIDTH))))
-
-  const scale = Math.min(1, MAX_WIDTH / images[0].width)
-  const width = Math.round(images[0].width * scale)
-  const height = Math.round(images[0].height * scale)
-  const canvas = Object.assign(document.createElement('canvas'), { width, height })
+/**
+ * photos: berkas dari getDownload → Blob GIF, atau null kalau alive() sudah false. Semua foto mengikuti ukuran foto pertama.
+ * Satu per satu supaya memori HP lama cukup. Kalau Drive menolak, tidak meminta ke backend: GIF tidak boleh
+ * membebani backend yang sedang menerima upload kiosk.
+ */
+export async function photosToGif(photos, alive) {
+  const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
-
-  const frames = images.map(img => {
+  const frames = []
+  let width = 0
+  let height = 0
+  for (const file of photos) {
+    if (!alive()) return null
+    const img = await createImageBitmap(await driveImageBlob(file.id, MAX_WIDTH))
+    if (!frames.length) {
+      const scale = Math.min(1, MAX_WIDTH / img.width)
+      width = canvas.width = Math.round(img.width * scale)
+      height = canvas.height = Math.round(img.height * scale)
+    }
     const cover = Math.max(width / img.width, height / img.height)
     const w = img.width * cover
     const h = img.height * cover
     ctx.drawImage(img, (width - w) / 2, (height - h) / 2, w, h)
     img.close()
-    return ctx.getImageData(0, 0, width, height)
-  })
+    frames.push(ctx.getImageData(0, 0, width, height))
+  }
+  if (!alive()) return null
   return new Blob([await encodeGif(frames, width, height, FRAME_MS)], { type: 'image/gif' })
 }
