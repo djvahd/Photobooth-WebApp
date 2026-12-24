@@ -27,10 +27,13 @@ export const BUILTIN_TEMPLATE = {
   }
 }
 
+// salinan untuk saat offline; penyimpanan penuh tidak boleh menghalangi frame yang sudah diterima
+const keep = (key, value) => kv.set(key, value).catch(err => console.warn('Frame tidak tersimpan untuk offline:', err))
+
 // semua frame aktif, langsung dari server
 export async function fetchTemplates(opts) {
   const list = await kioskApi('listTemplates', { allActive: true }, opts)
-  await kv.set('templates', list)
+  await keep('templates', list)
   return list.length ? list : [BUILTIN_TEMPLATE]
 }
 
@@ -64,12 +67,12 @@ export async function getFrameSrc(template) {
   if (!template.hasFrame) return null
 
   const key = 'frame:' + template.id
-  const cached = await kv.get(key)
+  const cached = await kv.get(key).catch(() => null)
   if (cached && cached.version === template.version) return cached.dataUrl
 
   try {
     const frame = await kioskApi('getFrame', { templateId: template.id }, { timeoutMs: 120000 })
-    await kv.set(key, { version: frame.version, dataUrl: frame.dataUrl })
+    await keep(key, { version: frame.version, dataUrl: frame.dataUrl })
     return frame.dataUrl
   } catch (err) {
     // offline: pakai versi lama kalau ada

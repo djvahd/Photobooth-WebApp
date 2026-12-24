@@ -62,7 +62,7 @@ export function toast(message, type = 'info') {
 
 const suspended = [] // editor berisi perubahan yang disembunyikan selama login ulang
 
-// openModal({ title, body: Node, actions: [Node], wide }) → { dialog, close }
+// openModal({ title, body: Node, actions: [Node], wide }) → { dialog, close, tryClose, settled }
 // isDirty: ada perubahan yang belum disimpan → ditanya sebelum ditutup, dan bertahan saat sesi admin berakhir
 export function openModal({ title, body, actions = [], wide = false, onClose, isDirty, discardText, discardOk = 'Tutup tanpa menyimpan' }) {
   const dialog = el('dialog', { class: `modal${wide ? ' modal-wide' : ''}` },
@@ -85,9 +85,13 @@ export function openModal({ title, body, actions = [], wide = false, onClose, is
   }
 
   // tombol tutup & Esc
+  let asking = null
   async function tryClose() {
-    if (!isDirty || !isDirty() || await confirmDialog(discardText, { okText: discardOk, danger: true })) close()
+    asking = new AbortController()
+    if (!isDirty || !isDirty() || await confirmDialog(discardText, { okText: discardOk, danger: true, signal: asking.signal })) close()
   }
+  // pekerjaannya selesai selagi ditanya: pertanyaannya tidak berlaku lagi, hasilnya tetap terlihat
+  const settled = () => { if (asking) asking.abort() }
   dialog.isDirty = isDirty
 
   // Chrome hanya mengizinkan "cancel" ditahan sekali per interaksi, jadi Esc ditangkap lebih awal
@@ -113,7 +117,7 @@ export function openModal({ title, body, actions = [], wide = false, onClose, is
   dialog.addEventListener('close', () => { if (!dialog.open && !suspended.includes(dialog)) finish() })
   document.body.append(dialog)
   dialog.showModal()
-  return { dialog, close, tryClose }
+  return { dialog, close, tryClose, settled }
 }
 
 // Sesi admin berakhir: dialog ditutup supaya form login bisa dipakai. Editor yang berisi perubahan,
@@ -135,7 +139,7 @@ export function resumeModals(onDone) {
   window.dispatchEvent(new Event('resize')) // ukuran jendela bisa berubah selagi editor disembunyikan
 }
 
-export function confirmDialog(message, { okText = 'Ya', danger = false } = {}) {
+export function confirmDialog(message, { okText = 'Ya', danger = false, signal } = {}) {
   return new Promise(resolve => {
     let answered = false
     const finish = value => {
@@ -152,6 +156,7 @@ export function confirmDialog(message, { okText = 'Ya', danger = false } = {}) {
       ],
       onClose: () => { if (!answered) resolve(false) }
     })
+    if (signal) signal.addEventListener('abort', () => modal.close())
   })
 }
 

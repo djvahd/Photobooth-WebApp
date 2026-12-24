@@ -42,7 +42,7 @@ function openExpired() {
   let open = true
   let running = false
   const body = el('div', { class: 'day-folder' }, el('p', { class: 'muted', text: 'Memuat…' }))
-  openModal({
+  const modal = openModal({
     title: 'Foto yang lewat batas',
     body,
     wide: true,
@@ -56,7 +56,7 @@ function openExpired() {
       const list = await adminApi('listExpired')
       if (open) render(list, message)
     } catch (err) {
-      if (open && err.code !== 'unauthorized') body.replaceChildren(errorState(err, () => load(message)))
+      if (open) body.replaceChildren(errorState(err, () => load(message)))
     }
   }
 
@@ -88,7 +88,7 @@ function openExpired() {
         try {
           await adminApi('deleteSession', { sessionId: s.id }, { timeoutMs: 120000 })
         } catch (err) {
-          if (err.code === 'unauthorized') return
+          if (err.code === 'unauthorized') return body.replaceChildren(errorState(new Error('Sesi admin berakhir sebelum semuanya dibuang. Muat lagi daftarnya untuk melanjutkan.'), () => load()))
           failed++
         }
       }
@@ -97,6 +97,7 @@ function openExpired() {
       return load('Daftarnya tidak bisa diperiksa, jadi belum ada yang dibuang.')
     } finally {
       running = false
+      modal.settled()
     }
     load(failed ? `${failed} sesi gagal dibuang. Coba lagi dari daftar ini, atau dari Sesi foto kalau tertulis "Belum tuntas dihapus".` : '')
   }

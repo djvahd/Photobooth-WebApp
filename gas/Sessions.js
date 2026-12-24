@@ -381,11 +381,30 @@ function deleteSession_(body) {
     listFiles_(folder).forEach(f => f.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.VIEW))
     folder.setTrashed(true)
   } catch (err) {
-    console.error(`File sesi ${id} gagal dibuang:`, err && err.stack ? err.stack : err)
-    throw new AppError('drive_failed', 'Link tamu sudah dimatikan, tapi file di Drive belum semuanya dibuang. Tekan Hapus sekali lagi.')
+    if (!filesGone_(row)) {
+      console.error(`File sesi ${id} gagal dibuang:`, err && err.stack ? err.stack : err)
+      throw new AppError('drive_failed', 'Link tamu sudah dimatikan, tapi file di Drive belum semuanya dibuang. Tekan Hapus sekali lagi.')
+    }
   }
   withLock_(() => table_('Sessions').update(table_('Sessions').findBy('id', id), { status: SESSION_STATUS.DELETED }))
   return { id, deleted: true }
+}
+
+// true = folder dan semua file sesi ini sudah dihapus permanen, mis. sampah Drive dikosongkan sebelum
+// penghapusannya tuntas. Gangguan Drive juga membuat
+// semuanya gagal dibuka, jadi setelah Drive terbukti jalan, semuanya diperiksa sekali lagi.
+function filesGone_(row) {
+  const missing = open => {
+    try {
+      open()
+      return false
+    } catch (err) {
+      return true
+    }
+  }
+  const allMissing = () => missing(() => DriveApp.getFolderById(row.folderId)) &&
+    sessionFileIds_(row).every(fileId => missing(() => DriveApp.getFileById(fileId)))
+  return allMissing() && !missing(() => DriveApp.getFolderById(requireProp_('SESSIONS_FOLDER_ID'))) && allMissing()
 }
 
 // Folder Drive berisi semua foto satu tanggal, untuk diunduh sekaligus dari Drive.

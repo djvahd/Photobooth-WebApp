@@ -74,7 +74,7 @@ function openDownload(event) {
   const guard = e => { if (running) e.preventDefault() }
   window.addEventListener('beforeunload', guard)
 
-  openModal({
+  const modal = openModal({
     title: `Unduh foto ${eventLabel(event.name)}`,
     body: el('div', { class: 'day-folder' },
       el('p', { text: `${number(event.sessions)} sesi. Semua foto asli dan hasil berframe dikumpulkan jadi file ZIP, satu folder per sesi. Live photo tidak ikut.` }),
@@ -124,6 +124,7 @@ function openDownload(event) {
       if (open) status.replaceChildren(errorState(err, () => run(retryFiles)))
     } finally {
       running = false
+      modal.settled()
     }
   }
 }
