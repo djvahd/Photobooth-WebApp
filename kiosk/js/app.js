@@ -24,6 +24,7 @@ import { renderFilterBar, startLivePreview } from './look-bar.js'
 import { editDecor } from './decor.js'
 import { NO_THEME, cachedTheme, updateTheme, storeTheme, sameTheme } from './theme.js'
 import { applyTheme, themeLogo } from '../../shared/theme.js'
+import { PREVIEW, previewTheme, previewApi } from './preview.js'
 import qrcode from '../../shared/vendor/qrcode.mjs'
 
 const $ = id => document.getElementById(id)
@@ -91,6 +92,7 @@ document.addEventListener('click', e => {
 ========================= */
 
 function showPair(message) {
+  if (PREVIEW) return previewFailed()
   stopCamera(video)
   show('pair')
   const err = $('pair-error')
@@ -751,7 +753,7 @@ async function finishSession(saved) {
   $('decor-btn').disabled = true
 
   try {
-    await queueSession(session, session.wantsPrint)
+    if (!PREVIEW) await queueSession(session, session.wantsPrint)
     stopCamera(video)
     showDone(CONFIG.DOWNLOAD_PAGE + '#t=' + session.downloadToken)
   } catch (err) {
@@ -834,6 +836,7 @@ function showDone(url) {
   qr.make()
   // SVG dibuat dari URL milik sendiri (bukan input pengguna)
   $('qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 0, scalable: true })
+  if (PREVIEW) $('done-note').textContent = 'Ini pratinjau: foto tidak disimpan, jadi QR ini tidak membuka apa pun.'
   countdownText($('done-timer'), CONFIG.DONE_TIMEOUT_SECONDS, goHome)
 }
 
@@ -859,7 +862,7 @@ function randomToken() {
 
 // layar QR: menurut sesi tamu ini sendiri, karena error bisa berasal dari sesi lain di antrean
 async function renderDoneNote(state) {
-  if (!session) return
+  if (!session || PREVIEW) return
   const { sessionId } = session
   const waiting = (await outbox.list()).find(i => i.sessionId === sessionId && !i.photosDone)
   if (!session || session.sessionId !== sessionId) return
@@ -913,7 +916,7 @@ const LIVE_KEY = 'pb.kiosk.livePhoto'
 let config = { autoPrint: localStorage.getItem(AUTO_PRINT_KEY) === '1', livePhoto: localStorage.getItem(LIVE_KEY) === '1' }
 
 async function sendHeartbeat() {
-  if (!getDevice()) return
+  if (!getDevice() || PREVIEW) return
   const state = getUploadState()
   try {
     const beat = await kioskApi('heartbeat', {
@@ -1045,7 +1048,7 @@ function setupSettings() {
   const dialog = $('settings')
   let pressTimer = null
 
-  const start = () => { pressTimer = setTimeout(async () => { if (await askPin() && currentScreen === 'home') openSettings() }, 5000) }
+  const start = () => { if (PREVIEW) return; pressTimer = setTimeout(async () => { if (await askPin() && currentScreen === 'home') openSettings() }, 5000) }
   const cancel = () => clearTimeout(pressTimer)
   const brand = $('home-brand')
   brand.addEventListener('pointerdown', start)
@@ -1200,7 +1203,29 @@ async function restoreSession() {
   return true
 }
 
+// tema yang belum diaktifkan, dibuka dari admin
+function previewFailed(text = 'Pratinjau perlu login admin di browser ini. Masuk ke halaman admin, lalu buka pratinjaunya lagi.') {
+  show('none')
+  $('preview-note').textContent = text
+}
+
+async function startPreview() {
+  $('preview-note').hidden = false
+  clearDraft()
+  try {
+    const [found, settings] = await Promise.all([previewTheme(), previewApi('getSettings', {})])
+    if (!found) return previewFailed('Tema ini sudah dihapus.')
+    latestTheme = found
+    config = { livePhoto: settings.livePhoto, autoPrint: settings.printerEnabled !== false && settings.autoPrint }
+  } catch (err) {
+    return previewFailed(err.code === 'unauthorized' ? undefined : 'Pratinjau belum bisa dimuat. Periksa internet, lalu muat ulang halaman ini.')
+  }
+  renderPrintNote()
+  goHome()
+}
+
 async function start() {
+  if (PREVIEW) return startPreview()
   latestTheme = await cachedTheme()
   showTheme()
   let restored = false

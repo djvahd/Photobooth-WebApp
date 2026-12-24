@@ -175,7 +175,7 @@ Kalau muncul "Terlalu banyak percobaan", tunggu 5 menit atau jalankan fungsi **b
 | **Perangkat** | Tambah kiosk (kode pairing 6 digit), status online, upload tertunda, cabut akses |
 | **Siapkan acara** | Kesiapan tema, frame, printer, PIN, kiosk, ruang Google Drive, dan cadangan data saat ini, dengan link ke halaman yang mengaturnya |
 | **Frame** | Upload PNG frame → kotak foto terdeteksi otomatis → geser/ubah ukuran → pratinjau → simpan |
-| **Tema acara** | Nama acara, tagline, logo, warna, dan pilihan frame; satu tema aktif untuk kiosk dan halaman unduh; admin punya mode terang/gelap sendiri |
+| **Tema acara** | Nama acara, tagline, logo, warna, dan pilihan frame; satu tema aktif untuk kiosk dan halaman unduh; admin punya mode terang/gelap sendiri. **Coba di layar kiosk** membuka tema di tab baru sebelum diaktifkan, tanpa menyentuh kiosk tamu; **Salin** memakai tema lama sebagai awal tema baru |
 | **Pengaturan** | Saklar "Pakai printer", cetak otomatis setiap sesi, saklar live photo, PIN kiosk, notifikasi browser, keluar |
 
 Bar status di atas selalu menampilkan kiosk online, upload tertunda, antrean print, dan status printer.

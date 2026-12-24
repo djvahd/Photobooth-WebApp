@@ -1006,3 +1006,23 @@ canvas.camera-view {
     bottom: 12px;
   }
 }
+
+/* ===== pratinjau tema (preview.js) ===== */
+.preview-note {
+  position: fixed;
+  z-index: 5;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 18px;
+  border-radius: 0 0 14px 14px;
+  background: var(--warn-fill);
+  color: #1a1a1a;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+}

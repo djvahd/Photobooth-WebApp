@@ -1,5 +1,6 @@
 // Identitas kiosk hasil pairing (disimpan di perangkat ini saja).
 import { api, ApiError } from '../../shared/api.js'
+import { PREVIEW, previewApi } from './preview.js'
 
 const TOKEN_KEY = 'pb.kiosk.deviceToken'
 const NAME_KEY = 'pb.kiosk.deviceName'
@@ -13,22 +14,26 @@ function read(key) {
 }
 
 export function getDevice() {
+  if (PREVIEW) return { token: '', name: 'Pratinjau' }
   const token = read(TOKEN_KEY)
   return token ? { token, name: read(NAME_KEY) || 'Kiosk' } : null
 }
 
 export function setDevice(token, name) {
+  if (PREVIEW) return
   localStorage.setItem(TOKEN_KEY, token)
   localStorage.setItem(NAME_KEY, name)
 }
 
 export function clearDevice() {
+  if (PREVIEW) return
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(NAME_KEY)
 }
 
 // panggil API sebagai kiosk ini
 export async function kioskApi(action, body = {}, opts) {
+  if (PREVIEW) return previewApi(action, body, opts)
   const token = read(TOKEN_KEY) || ''
   try {
     return await api(action, Object.assign({}, body, { deviceToken: token }), opts)

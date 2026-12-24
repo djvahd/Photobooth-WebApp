@@ -81,6 +81,8 @@ export function mount(root) {
       el('div', { class: 'row' },
         el('button', { class: `btn btn-sm ${active ? 'btn-outline' : 'btn-primary'}`, type: 'button', text: active ? 'Nonaktifkan' : 'Aktifkan', onclick: () => activate(active ? '' : theme.id) }),
         el('button', { class: 'btn btn-sm btn-outline', type: 'button', icon: 'pencil-simple', text: 'Edit', onclick: () => openThemeEditor(theme, load) }),
+        el('a', { class: 'btn btn-sm btn-outline', href: `../kiosk/?pratinjau=${encodeURIComponent(theme.id)}`, target: '_blank', rel: 'noopener', icon: 'eye', text: 'Coba di layar kiosk' }),
+        el('button', { class: 'btn btn-sm btn-outline', type: 'button', icon: 'copy', text: 'Salin', onclick: e => copy(theme, e.currentTarget) }),
         el('button', { class: 'btn btn-sm btn-ghost', type: 'button', icon: 'trash', text: 'Hapus', onclick: () => remove(theme, active) })
       )
     )
@@ -99,6 +101,19 @@ export function mount(root) {
     ].filter(Boolean)
     if (!templateIds.length && !styles) parts.unshift('Semua frame')
     return parts.join(' · ')
+  }
+
+  // salinannya baru tersimpan setelah admin menekan Simpan di editor
+  async function copy(theme, button) {
+    button.disabled = true
+    try {
+      const logo = await loadLogo(theme)
+      openThemeEditor(null, load, { ...structuredClone(theme), id: undefined, logoId: '', name: `${theme.name.slice(0, 50)} (salinan)`, logo })
+    } catch (err) {
+      if (err.code !== 'unauthorized') toast(`Logo tema ini belum bisa disalin: ${err.message}`, 'bad')
+    } finally {
+      button.disabled = false
+    }
   }
 
   async function activate(themeId) {
@@ -182,17 +197,18 @@ async function readLogo(file) {
    EDITOR
 ========================= */
 
-function openThemeEditor(theme, onSaved) {
+// theme: tema yang diedit, atau null = tema baru; from: isi awal tema baru (Salin), { …tema, logo }
+function openThemeEditor(theme, onSaved, from = theme) {
   const state = {
-    name: theme ? theme.name : '',
-    tagline: theme ? theme.tagline : '',
-    colors: theme ? { ...theme.colors } : { ...DEFAULT_COLORS },
-    templateIds: theme ? theme.templateIds.slice() : [],
-    options: Object.assign({ filters: [], styles: [], fisheye: false, stickers: false }, theme && structuredClone(theme.options)),
-    newLogo: null,
+    name: from ? from.name : '',
+    tagline: from ? from.tagline : '',
+    colors: from ? { ...from.colors } : { ...DEFAULT_COLORS },
+    templateIds: from ? from.templateIds.slice() : [],
+    options: Object.assign({ filters: [], styles: [], fisheye: false, stickers: false }, from && structuredClone(from.options)),
+    newLogo: (from && from.logo) || null, // logo salinan disimpan sebagai file sendiri
     removeLogo: false
   }
-  let logo = null // yang sedang tampil di pratinjau
+  let logo = state.newLogo // yang sedang tampil di pratinjau
   let templates = null
 
   const snapshot = () => JSON.stringify([state.name, state.tagline, state.colors, state.templateIds, state.options, state.newLogo && state.newLogo.length, state.removeLogo])
@@ -301,7 +317,7 @@ function openThemeEditor(theme, onSaved) {
   )
 
   const modal = openModal({
-    title: theme ? `Edit tema: ${theme.name}` : 'Buat tema',
+    title: theme ? `Edit tema: ${theme.name}` : from ? 'Salin tema' : 'Buat tema',
     wide: true,
     body: el('div', { class: 'editor' }, el('div', { class: 'editor-left theme-stage' }, preview.node), form),
     actions: [el('button', { class: 'btn btn-outline', type: 'button', text: 'Batal', onclick: () => modal.tryClose() }), saveBtn, saveActiveBtn],

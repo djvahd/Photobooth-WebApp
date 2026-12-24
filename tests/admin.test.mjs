@@ -203,6 +203,18 @@ await press(top(), 'Simpan')
 check('tema sudah diubah admin lain → ditanya, belum tertimpa', await until(() => dialogs().length === 2) && themeName() === 'Tema admin lain')
 await press(top(), 'Timpa')
 check('tema ditimpa setelah setuju', await until(() => themeName() === 'Tema saya') && await until(() => !top()))
+{
+  const themes = () => other('listThemes').items
+  const source = themes().find(t => t.id === theme.id)
+  const count = themes().length
+  await until(() => card(source.name))
+  await press(card(source.name), 'Salin')
+  check('salin tema → editor terisi, belum ada yang tersimpan', await until(() => !!top()) && nameInput('Nama acara').value === `${source.name} (salinan)` && themes().length === count)
+  await press(top(), 'Simpan')
+  await until(() => !top())
+  const copy = themes().find(t => t.id !== source.id && t.name.endsWith('(salinan)'))
+  check('salinan jadi tema baru yang sama isinya, tema aktif tidak berganti', !!copy && JSON.stringify([copy.colors, copy.options]) === JSON.stringify([source.colors, source.options]) && themes().length === count + 1 && other('listThemes').activeId === theme.id && themes().find(t => t.id === source.id).version === source.version)
+}
 check('HP: halaman Tema ada di menu Lainnya, tombolnya ditandai', $('nav-more-btn').classList.contains('is-active'))
 $('nav-more-btn').click()
 check('HP: tombol Lainnya membuka dan menutup menunya', $('nav-more').classList.contains('is-open') && $('nav-more-btn').attrs['aria-expanded'] === 'true' && ($('nav-more-btn').click(), !$('nav-more').classList.contains('is-open')))
