@@ -7,8 +7,8 @@ const RESUME_MS = 5 * 60 * 1000 // lebih lama dari ini, tamunya dianggap sudah p
 
 let generation = 0 // naik saat cadangan dihapus: percobaan kedua yang telat tidak boleh menghidupkannya lagi
 
-export function saveDraft({ sessionId, downloadToken, startedAt, template, theme, look, decor, photos, videos }) {
-  const draft = { sessionId, downloadToken, startedAt, template, theme, look, decor, photos, videos, savedAt: Date.now() }
+export function saveDraft({ sessionId, downloadToken, startedAt, template, theme, look, decor, photos, videos, gallery }) {
+  const draft = { sessionId, downloadToken, startedAt, template, theme, look, decor, photos, videos, gallery, savedAt: Date.now() }
   const mine = generation
   return kv.set(KEY, draft)
     // ruangnya kurang: live photo dilepas supaya fotonya tetap punya cadangan

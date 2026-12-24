@@ -5,7 +5,7 @@ const root = new URL('../', import.meta.url)
 const dist = new URL('dist/', root)
 
 rmSync(dist, { recursive: true, force: true })
-for (const dir of ['kiosk', 'admin', 'download', 'shared']) {
+for (const dir of ['kiosk', 'admin', 'download', 'galeri', 'shared']) {
   cpSync(new URL(`${dir}/`, root), new URL(`${dir}/`, dist), {
     recursive: true,
     filter: src => !src.endsWith('.stackdump')

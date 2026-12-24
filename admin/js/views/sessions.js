@@ -288,6 +288,21 @@ async function openDetail(sessionId, onDeleted) {
     }
   })
 
+  const hideBtn = !s.gallery ? null : el('button', {
+    class: 'btn btn-outline', type: 'button', text: 'Keluarkan dari galeri',
+    onclick: async () => {
+      hideBtn.disabled = true
+      try {
+        await adminApi('hideFromGallery', { sessionId: s.id })
+        hideBtn.remove()
+        toast('Foto dikeluarkan dari galeri dalam sekitar 1 menit', 'ok')
+      } catch (err) {
+        toast(err.message, 'bad')
+        hideBtn.disabled = false
+      }
+    }
+  })
+
   // penghapusan sebelumnya terhenti di Drive: link sudah mati, file-nya belum semua dibuang
   const halfDeleted = s.status === 'deleting'
   const deleteBtn = el('button', {
@@ -330,7 +345,7 @@ async function openDetail(sessionId, onDeleted) {
         qrBox,
         el('div', { class: 'row' }, copyBtn,
           el('a', { class: 'btn btn-outline', href: link, target: '_blank', rel: 'noopener', icon: 'arrow-square-out', text: 'Buka' })),
-        el('div', { class: 'row' }, deleteBtn),
+        el('div', { class: 'row' }, hideBtn, deleteBtn),
         halfDeleted ? el('p', { class: 'error-text', text: 'Link tamu sudah mati, tapi file di Drive belum semuanya dibuang.' }) : null,
         s.printJobs.length ? el('h3', { class: 'print-only', text: 'Riwayat cetak' }) : null,
         s.printJobs.length ? el('ul', { class: 'mini-list print-only' },

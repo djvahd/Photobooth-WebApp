@@ -62,7 +62,8 @@ function createSession_(body, ctx) {
       finalFileId: '',
       legacyFolderId: '',
       theme: sessionTheme_(body.theme),
-      videos: videoCount ? { expected: videoCount, ids: new Array(photoCount).fill('') } : null
+      videos: videoCount ? { expected: videoCount, ids: new Array(photoCount).fill('') } : null,
+      gallery: body.gallery === true
     })
     return sessionSummary_(row)
   })
@@ -371,6 +372,7 @@ function deleteSession_(body) {
   const cache = CacheService.getScriptCache()
   cache.put('del_' + row.downloadToken, '1', DOWNLOAD_CACHE_TTL)
   cache.remove('dl_' + row.downloadToken)
+  cache.remove('gallery')
 
   try {
     const folder = DriveApp.getFolderById(row.folderId)
@@ -442,6 +444,7 @@ function sessionSummary_(row, jobs) {
     previews: photoIds.map(id => fileUrls_(id).small), // untuk thumbnail bergantian (slideshow) di admin
     legacy: !!row.legacyFolderId,
     event: eventOf_(row),
+    gallery: !!row.gallery,
     prints: {
       queued: list.filter(j => j.status === 'queued' || j.status === 'printing').length,
       done: list.filter(j => j.status === 'done').length,

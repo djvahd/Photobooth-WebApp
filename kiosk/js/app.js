@@ -599,11 +599,20 @@ async function openReview() {
   })
 
   $('review-final').removeAttribute('src')
+  $('review-gallery').hidden = !config.gallery
+  $('gallery-ok').checked = !!session.gallery
   showSaveFailed(false)
   $('decor-btn').hidden = !(session.theme && session.theme.options && session.theme.options.stickers)
   renderReviewLooks(myFlow)
   renderFinal(myFlow)
 }
+
+// tidak tercentang sampai tamu sendiri yang mencentangnya
+$('gallery-ok').addEventListener('change', () => {
+  if (!session) return
+  session.gallery = $('gallery-ok').checked
+  saveDraft(session)
+})
 
 function renderReviewLooks(myFlow) {
   const first = new Image()
@@ -807,6 +816,7 @@ async function queueSession(s, autoPrint) {
     photos: s.photos,
     final: s.final,
     videos: s.videos || [],
+    gallery: !!(autoPrint && s.gallery), // persetujuan hanya berlaku kalau tamu sendiri yang menekan Simpan
     autoPrint,
     created: false,
     uploaded: s.photos.map(() => false),
@@ -915,7 +925,7 @@ function renderStatus(state) {
 // status dari admin, dibawa balasan heartbeat; backend lama tidak mengirimnya
 const AUTO_PRINT_KEY = 'pb.kiosk.autoPrint' // tetap diketahui setelah refresh saat offline
 const LIVE_KEY = 'pb.kiosk.livePhoto'
-const EXTRAS_KEY = 'pb.kiosk.extras' // pengaturan lain: { retentionDays }
+const EXTRAS_KEY = 'pb.kiosk.extras' // pengaturan lain: { retentionDays, gallery }
 let config = { ...readExtras(), autoPrint: localStorage.getItem(AUTO_PRINT_KEY) === '1', livePhoto: localStorage.getItem(LIVE_KEY) === '1' }
 
 function readExtras() {
@@ -945,7 +955,7 @@ async function sendHeartbeat() {
     config = beat.config || {}
     localStorage.setItem(AUTO_PRINT_KEY, config.autoPrint ? '1' : '0')
     localStorage.setItem(LIVE_KEY, config.livePhoto ? '1' : '0')
-    localStorage.setItem(EXTRAS_KEY, JSON.stringify({ retentionDays: config.retentionDays }))
+    localStorage.setItem(EXTRAS_KEY, JSON.stringify({ retentionDays: config.retentionDays, gallery: config.gallery }))
     renderPrintNote()
     storePin(config.pin)
     handleRetryRequest(config.retryUploads).catch(err => console.error('Permintaan coba lagi gagal dijalankan:', err))
@@ -1228,7 +1238,7 @@ async function startPreview() {
     const [found, settings] = await Promise.all([previewTheme(), previewApi('getSettings', {})])
     if (!found) return previewFailed('Tema ini sudah dihapus.')
     latestTheme = found
-    config = { retentionDays: settings.retentionDays, livePhoto: settings.livePhoto, autoPrint: settings.printerEnabled !== false && settings.autoPrint }
+    config = { retentionDays: settings.retentionDays, gallery: settings.gallery, livePhoto: settings.livePhoto, autoPrint: settings.printerEnabled !== false && settings.autoPrint }
   } catch (err) {
     return previewFailed(err.code === 'unauthorized' ? undefined : 'Pratinjau belum bisa dimuat. Periksa internet, lalu muat ulang halaman ini.')
   }

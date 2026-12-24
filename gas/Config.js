@@ -16,7 +16,7 @@ const SHEETS = {
   Sessions: [
     'id', 'createdAt', 'updatedAt', 'status', 'templateId', 'deviceId',
     'downloadToken', 'folderId', 'photoCount', 'photoFileIds', 'finalFileId', 'legacyFolderId',
-    'theme', 'videos'
+    'theme', 'videos', 'gallery'
   ],
   PrintJobs: ['id', 'sessionId', 'copies', 'status', 'error', 'createdAt', 'updatedAt'],
   Devices: ['id', 'name', 'tokenHash', 'createdAt', 'revoked'],
@@ -35,6 +35,7 @@ const COLUMN_TYPES = {
   config: 'json',
   theme: 'json',
   videos: 'json', // { expected, ids }: live photo, satu tempat per foto; kosong = sesi tanpa live photo
+  gallery: 'bool', // tamu setuju fotonya tampil di galeri layar besar
   colors: 'json',
   templateIds: 'json',
   options: 'json'
@@ -57,7 +58,7 @@ const MAX_FRAME_BYTES = 15 * 1024 * 1024
 const SESSION_STATUS = { UPLOADING: 'uploading', COMPLETE: 'complete', DELETING: 'deleting', DELETED: 'deleted' }
 const PRINT_STATUS = ['queued', 'printing', 'done', 'failed', 'cancelled']
 
-const DEFAULT_SETTINGS = { printerEnabled: true, autoPrint: false, autoPrintCopies: 1, kioskPin: null, livePhoto: true, retentionDays: 0, retentionSince: '', alertEmail: '' }
+const DEFAULT_SETTINGS = { printerEnabled: true, autoPrint: false, autoPrintCopies: 1, kioskPin: null, livePhoto: true, retentionDays: 0, retentionSince: '', alertEmail: '', gallery: false, galleryKey: '' }
 
 /* =========================
    ERROR

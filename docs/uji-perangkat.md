@@ -18,6 +18,7 @@ Kerjakan berurutan. Kalau hasilnya berbeda, catat nomor langkah, jam, dan pesan 
 | 7 | Cetak sesi dari langkah 2 lewat **Sesi foto** | Tercetak satu lembar tanpa dialog, tidak terpotong, warnanya wajar. Riwayat mencatatnya selesai |
 | 8 | Di **Pengaturan** nyalakan **Cetak otomatis**, ambil satu sesi, tekan **Simpan** | Tercetak sendiri, tepat satu kali |
 | 9 | Ambil satu sesi, biarkan waktu review habis | Foto tersimpan, tidak tercetak |
+| 9b | Nyalakan **Galeri layar besar**, buka link-nya di TV atau proyektor. Ambil dua sesi, centang **Tampilkan di layar besar** hanya di salah satunya | Hanya foto yang dicentang muncul di layar, paling lama 1 menit setelah terkirim. Matikan galerinya lagi setelah selesai |
 | | **iPhone** | |
 | 10 | Scan QR dengan kamera iPhone, pakai data seluler | Halaman unduh terbuka di Safari dan foto tampil |
 | 11 | Unduh foto berframe dan satu foto satuan | Keduanya tersimpan dan bisa dibuka |

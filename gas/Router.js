@@ -38,6 +38,8 @@ function routes_() {
     getDownload: { auth: 'public', handler: getDownload_ },
     getVideo: { auth: 'public', handler: getVideo_ }, // dibuka dengan token download, sama seperti getDownload
     getPhoto: { auth: 'public', handler: getPhoto_ },
+    getGallery: { auth: 'public', handler: getGallery_ }, // dibuka dengan kunci di link galeri
+    hideFromGallery: { auth: 'admin', handler: hideFromGallery_ },
     listSessions: { auth: 'admin', handler: listSessions_ },
     testAlert: { auth: 'admin', handler: testAlert_ },
     listExpired: { auth: 'admin', handler: listExpired_ },

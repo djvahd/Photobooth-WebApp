@@ -444,6 +444,22 @@ canvas.camera-view {
   gap: 10px;
 }
 
+/* persetujuan galeri layar besar */
+.review-gallery {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 8px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.review-gallery[hidden] { display: none; }
+.review-gallery input { flex: none; width: 28px; height: 28px; accent-color: var(--accent); }
+.review-gallery b { display: block; }
+
 /* "Foto x dari 3": label kecil di kiri atas, hanya selama memotret */
 .camera .screen-head {
   position: absolute;

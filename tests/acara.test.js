@@ -276,6 +276,58 @@ async function main() {
     vm.runInContext('Date = __R', ctx); adminLogin()
   }
 
+  /* ---------- galeri layar besar ---------- */
+  {
+    const theme = name => admin('saveTheme', { name, tagline: '', colors: { accent: '#111111', bg: '#ffffff', ink: '' } }).data.id
+    const ids = { a: theme('Galeri A'), b: theme('Galeri B') }
+    admin('activateTheme', { themeId: ids.a })
+    const set = gallery => admin('saveSettings', { settings: { gallery } }).data
+    const get = key => { store.cache.delete('gallery'); return call('getGallery', { key }) }
+    const fileOf = s => admin('getSession', { sessionId: s.sessionId }).data.final.id
+    const shown = key => get(key).data.photos.map(p => p.id)
+    const yes = newSession({ event: 'Galeri A', gallery: true })
+    const no = newSession({ event: 'Galeri A' })
+    const sly = newSession({ event: 'Galeri A', gallery: 'true' })
+    const other = newSession({ event: 'Galeri B', gallery: true })
+    const old = newSession({ event: 'Galeri A', gallery: true, at: new Date(Date.now() - 2 * DAY) })
+    const part = newSession({ event: 'Galeri A', gallery: true, finish: false })
+
+    const off = admin('getSettings').data
+    check('bawaan mati: tidak ada kunci, dan kunci kosong ditolak', off.gallery === false && off.galleryKey === '' && !get('').ok && err(get('0'.repeat(32))) === 'not_found')
+    check('kiosk tahu galeri mati', call('heartbeat', { deviceToken }).data.config.gallery === false)
+    const { galleryKey } = set(true)
+    check('dinyalakan → hanya sesi lengkap yang disetujui, acara ini, 24 jam terakhir', JSON.stringify(shown(galleryKey)) === JSON.stringify([fileOf(yes)]), shown(galleryKey).length)
+    const raw = JSON.stringify(get(galleryKey))
+    check('isi galeri tidak membawa token, ID sesi, atau foto satuan', [yes, no, sly, other, old, part].every(s => !raw.includes(s.downloadToken) && !raw.includes(s.sessionId)))
+    check('kunci salah ditolak, dan kiosk tidak menerima kuncinya', err(get('f'.repeat(32))) === 'not_found' && !JSON.stringify(call('heartbeat', { deviceToken }).data).includes(galleryKey) && call('heartbeat', { deviceToken }).data.config.gallery === true)
+    check('menyimpan pengaturan lain tidak mengganti link', admin('saveSettings', { settings: { autoPrint: false } }).data.galleryKey === galleryKey && set(true).galleryKey === galleryKey)
+    check('kiosk lama tanpa kolom persetujuan → tidak tampil', admin('getSession', { sessionId: no.sessionId }).data.gallery === false)
+
+    get(galleryKey)
+    check('hanya admin yang bisa mengeluarkan foto', !call('hideFromGallery', { sessionId: yes.sessionId, deviceToken }).ok)
+    call('getGallery', { key: galleryKey }) // masuk cache
+    admin('hideFromGallery', { sessionId: yes.sessionId })
+    check('dikeluarkan admin → langsung hilang, fotonya tetap ada', call('getGallery', { key: galleryKey }).data.photos.length === 0 && call('getDownload', { token: yes.downloadToken }).data.status === 'complete')
+    const again = newSession({ event: 'Galeri A', gallery: true })
+    check('kiosk mengirim ulang sesi → persetujuan tidak berubah', call('createSession', { ...again, photoCount: 2, gallery: false }).ok && shown(galleryKey).length === 1)
+    admin('deleteSession', { sessionId: again.sessionId })
+    check('sesi dihapus → hilang dari galeri', call('getGallery', { key: galleryKey }).data.photos.length === 0)
+    admin('activateTheme', { themeId: ids.b })
+    check('acara berganti → isinya ikut acara baru', JSON.stringify(shown(galleryKey)) === JSON.stringify([fileOf(other)]))
+    call('getGallery', { key: galleryKey })
+    set(false)
+    check('dimatikan → link mati saat itu juga', err(call('getGallery', { key: galleryKey })) === 'not_found')
+    check('dinyalakan lagi → link baru', set(true).galleryKey !== galleryKey && err(get(galleryKey)) === 'not_found')
+    set(false)
+
+    const { pickPage } = await import('../galeri/pages.js')
+    const strip = (id, last = 0) => ({ id, aspect: 0.35, last })
+    check('layar diisi sebanyak yang muat', pickPage(['a', 'b', 'c', 'd', 'e'].map(id => strip(id)), 1.5, 0.05).join() === 'a,b,c')
+    check('foto baru didahulukan, lalu yang paling lama tidak tampil', pickPage([strip('baru'), strip('x', 3), strip('y', 1), strip('z', 2)], 1.1, 0.03).join() === 'baru,y')
+    check('foto yang lebih lebar dari layar tetap tampil sendirian', pickPage([{ id: 'lebar', aspect: 3, last: 0 }, strip('a')], 1.5, 0.05).join() === 'lebar')
+    check('tanpa foto → kosong', pickPage([], 1.5, 0.05).length === 0)
+  }
+
   check('tulisan Sheets selalu di-flush sebelum lock dilepas', store.unsafeReleases === 0)
 }
 

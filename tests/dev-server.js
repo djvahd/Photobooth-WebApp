@@ -20,7 +20,7 @@ const ROOT = path.join(__dirname, '..')
 const PORT = Number(process.env.PORT) || 4173
 const DEV_PASSWORD = 'dev-only'
 const DEV_PAIRING_CODE = '123456'
-const PUBLIC_DIRS = ['kiosk', 'admin', 'download', 'shared', 'percobaan'] // percobaan/ tidak ikut terbit
+const PUBLIC_DIRS = ['kiosk', 'admin', 'download', 'galeri', 'shared', 'percobaan'] // percobaan/ tidak ikut terbit
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json'
@@ -104,6 +104,7 @@ async function api(req, res) {
   if (code) return send(res, 200, TYPES['.json'], JSON.stringify({ ok: false, error: { code, message: `Simulasi error ${code}` } }))
 
   store.cache.set('pair_' + DEV_PAIRING_CODE, '1')
+  store.cache.delete('gallery') // cache tiruan tidak kedaluwarsa sendiri; yang asli 20 detik
   const text = gas.doPost({ postData: { contents } }).text
     // gambar Drive → file di memori server ini
     .replace(/https:\/\/drive\.google\.com\/(?:thumbnail\?|uc\?export=download&)id=(\w+)(?:&sz=w\d+)?/g, `http://${req.headers.host}/__file/$1`)

@@ -12,12 +12,13 @@ export function mount(root) {
   const pinCard = el('section', { class: 'card', hidden: true })
   const retentionBox = el('section', { class: 'card', hidden: true })
   const emailCard = el('section', { class: 'card', hidden: true })
+  const galleryCard = el('section', { class: 'card', hidden: true })
   const notifCard = el('section', { class: 'card' })
   const accountCard = el('section', { class: 'card' })
 
   root.append(
     el('header', { class: 'view-head' }, el('h1', { text: 'Pengaturan' })),
-    el('div', { class: 'settings-grid' }, printCard, liveCard, pinCard, retentionBox, notifCard, emailCard, accountCard)
+    el('div', { class: 'settings-grid' }, printCard, liveCard, pinCard, galleryCard, retentionBox, notifCard, emailCard, accountCard)
   )
 
   async function loadPrint() {
@@ -31,6 +32,7 @@ export function mount(root) {
 
     renderPin(settings.kioskPinSet)
     renderLive(settings.livePhoto)
+    renderGallery(settings)
     renderRetention(settings)
     renderEmail(settings)
 
@@ -114,6 +116,35 @@ export function mount(root) {
       el('h2', { text: 'Live photo' }),
       el('label', { class: 'switch' }, toggle, el('span', { text: 'Rekam live photo' })),
       el('p', { class: 'muted', text: 'Kiosk merekam video pendek tanpa suara selama hitung mundur, dan memberi tahu tamu sebelum mulai. Video dikirim paling akhir, jadi foto dan cetak tidak menunggunya.' }))
+  }
+
+  function renderGallery({ gallery, galleryKey }) {
+    galleryCard.hidden = gallery === undefined // backend lama
+    const link = new URL('../galeri/', location.href).href.split('#')[0] + '#k=' + galleryKey
+    const toggle = el('input', {
+      type: 'checkbox', checked: gallery,
+      onchange: async () => {
+        const wanted = toggle.checked
+        toggle.disabled = true
+        try {
+          renderGallery(await adminApi('saveSettings', { settings: { gallery: wanted } }))
+          toast(wanted ? 'Galeri dinyalakan. Kiosk mulai menanyakan persetujuan dalam sekitar 1 menit.' : 'Galeri dimatikan. Link lamanya tidak bisa dibuka lagi.', 'ok')
+        } catch (err) {
+          toast(err.message, 'bad')
+          renderGallery({ gallery, galleryKey })
+        }
+      }
+    })
+    fill(galleryCard,
+      el('h2', { text: 'Galeri layar besar' }),
+      el('label', { class: 'switch' }, toggle, el('span', { text: 'Nyalakan galeri' })),
+      el('p', { class: 'muted', text: 'Menampilkan foto acara yang sedang aktif di TV atau proyektor. Hanya foto yang disetujui tamu di kiosk, dari 24 jam terakhir. Untuk mengeluarkan satu foto, buka sesinya di Sesi foto.' }),
+      gallery ? el('div', { class: 'row' },
+        el('a', { class: 'btn btn-primary', href: link, target: '_blank', rel: 'noopener', icon: 'arrow-square-out', text: 'Buka galeri' }),
+        el('button', {
+          class: 'btn btn-outline', type: 'button', icon: 'copy', text: 'Salin link',
+          onclick: () => navigator.clipboard.writeText(link).then(() => toast('Link disalin', 'ok'), () => toast('Gagal menyalin link', 'bad'))
+        })) : null)
   }
 
   function renderRetention(settings) {

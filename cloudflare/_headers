@@ -2,3 +2,5 @@
   X-Robots-Tag: noindex
 /download/*
   X-Robots-Tag: noindex
+/galeri/*
+  X-Robots-Tag: noindex

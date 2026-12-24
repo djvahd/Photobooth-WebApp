@@ -5,6 +5,8 @@ Photobooth berbasis browser. File disimpan di **Google Drive**, backend memakai 
 ```
 kiosk/   → halaman photobooth untuk tamu (kamera, preview, QR)
 admin/   → panel admin / Gallery (sesi, antrian print)
+download/ → halaman unduh foto untuk tamu
+galeri/  → galeri layar besar di lokasi acara
 gas/     → kode backend Google Apps Script
 ```
 
@@ -180,7 +182,7 @@ Kalau muncul "Terlalu banyak percobaan", tunggu 5 menit atau jalankan fungsi **b
 | **Frame** | Upload PNG frame → kotak foto terdeteksi otomatis → geser/ubah ukuran → pratinjau → simpan |
 | **Acara** | Rekap per acara (sesi, foto, lembar dicetak, jam tersibuk), daftar sesinya, dan **Unduh semua foto** jadi ZIP per 300 MB langsung dari browser. Acara = nama tema saat tamu berfoto |
 | **Tema acara** | Nama acara, tagline, logo, warna, dan pilihan frame; satu tema aktif untuk kiosk dan halaman unduh; admin punya mode terang/gelap sendiri. **Coba di layar kiosk** membuka tema di tab baru sebelum diaktifkan, tanpa menyentuh kiosk tamu; **Salin** memakai tema lama sebagai awal tema baru |
-| **Pengaturan** | Saklar "Pakai printer", cetak otomatis setiap sesi, saklar live photo, PIN kiosk, batas simpan foto, notifikasi browser, email peringatan, keluar |
+| **Pengaturan** | Saklar "Pakai printer", cetak otomatis setiap sesi, saklar live photo, PIN kiosk, galeri layar besar, batas simpan foto, notifikasi browser, email peringatan, keluar |
 
 Bar status di atas selalu menampilkan kiosk online, upload tertunda, antrean print, dan status printer.
 Masalah (kiosk offline, upload/print gagal, printer dijeda/offline) muncul sebagai **banner merah**,
@@ -198,6 +200,15 @@ Fitur ini butuh izin Google baru (mengirim email atas nama akunmu). **Urutannya 
    `izinkanEmail`, tekan **Run**, lalu setujui izinnya. Kalau dilewati, backend versi baru bisa menolak semua permintaan.
 2. Setelah deploy: buka `Backup.gs`, jalankan `pasangTrigger` (aman diulang).
 3. Isi alamatnya di **Pengaturan → Email peringatan**, simpan, lalu tekan **Kirim email percobaan**.
+
+### Galeri layar besar (mati secara bawaan)
+
+Menampilkan foto acara yang sedang aktif di TV atau proyektor. Nyalakan di **Pengaturan → Galeri layar besar**, lalu
+buka link-nya (`/galeri/#k=…`) di laptop yang tersambung ke layar. Klik sekali untuk layar penuh.
+
+- Hanya foto tamu yang mencentang **Tampilkan di layar besar** dan menekan **Simpan** di kiosk, dari 24 jam terakhir.
+- Mengeluarkan satu foto: **Sesi foto** → buka sesinya → **Keluarkan dari galeri**. Fotonya tidak terhapus.
+- Siapa pun yang punya link bisa melihat isinya. Mematikan galeri mematikan link itu; menyalakannya lagi membuat link baru.
 
 ### Batas simpan foto (mati secara bawaan)
 
@@ -229,7 +240,7 @@ Sesi yang belum lengkap tidak pernah masuk daftar itu.
 
 ## Deploy website (Cloudflare Pages)
 
-`npm run build` menyalin `kiosk/`, `admin/`, `download/`, dan `shared/` ke `dist/`; hanya isi folder itu yang terbit.
+`npm run build` menyalin `kiosk/`, `admin/`, `download/`, `galeri/`, dan `shared/` ke `dist/`; hanya isi folder itu yang terbit.
 Setiap merge ke `main` terbit otomatis. Redirect dan header ada di `cloudflare/`.
 
 Pengaturan projek di dashboard Cloudflare (**Workers & Pages** → `photobooth-webapp`):
