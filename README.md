@@ -80,7 +80,7 @@ Pasang sekali setelah backend dirilis:
 3. Di admin → **Siapkan acara**, langkah **Cadangan data** menampilkan waktu cadangan terakhir.
 
 Memulihkan: buka salinannya, lalu salin isi sheet yang rusak ke **Photobooth Database**. Pengaturan ada di sheet **Pengaturan**;
-PIN kiosk tidak ikut dicadangkan dan perlu dipasang ulang. Untuk berhenti, hapus `cadanganHarian` di menu **Triggers** (ikon jam).
+PIN kiosk dan alamat email peringatan tidak ikut dicadangkan dan perlu diisi ulang. Untuk berhenti, hapus `cadanganHarian` di menu **Triggers** (ikon jam).
 
 ### Tes backend
 
@@ -180,12 +180,24 @@ Kalau muncul "Terlalu banyak percobaan", tunggu 5 menit atau jalankan fungsi **b
 | **Frame** | Upload PNG frame → kotak foto terdeteksi otomatis → geser/ubah ukuran → pratinjau → simpan |
 | **Acara** | Rekap per acara (sesi, foto, lembar dicetak, jam tersibuk), daftar sesinya, dan **Unduh semua foto** jadi ZIP per 300 MB langsung dari browser. Acara = nama tema saat tamu berfoto |
 | **Tema acara** | Nama acara, tagline, logo, warna, dan pilihan frame; satu tema aktif untuk kiosk dan halaman unduh; admin punya mode terang/gelap sendiri. **Coba di layar kiosk** membuka tema di tab baru sebelum diaktifkan, tanpa menyentuh kiosk tamu; **Salin** memakai tema lama sebagai awal tema baru |
-| **Pengaturan** | Saklar "Pakai printer", cetak otomatis setiap sesi, saklar live photo, PIN kiosk, batas simpan foto, notifikasi browser, keluar |
+| **Pengaturan** | Saklar "Pakai printer", cetak otomatis setiap sesi, saklar live photo, PIN kiosk, batas simpan foto, notifikasi browser, email peringatan, keluar |
 
 Bar status di atas selalu menampilkan kiosk online, upload tertunda, antrean print, dan status printer.
 Masalah (kiosk offline, upload/print gagal, printer dijeda/offline) muncul sebagai **banner merah**,
 bunyi, dan notifikasi browser (aktifkan di Pengaturan). Status dan peringatan bisa ditekan untuk membuka halaman terkait.
 Di HP, menunya pindah ke bawah layar; Frame, Tema acara, dan Pengaturan ada di **Lainnya**.
+
+### Email peringatan (mati secara bawaan)
+
+Satu email saat kiosk terputus lebih dari 10 menit, cetakan gagal, atau foto menunggu dicetak padahal laptop printer mati.
+Paling cepat 1 jam sekali dan paling banyak 6 sehari. Alamatnya hanya tersimpan di Script Properties.
+
+Fitur ini butuh izin Google baru (mengirim email atas nama akunmu). **Urutannya penting:**
+
+1. Setelah kode backend masuk dan **sebelum** deploy versi baru: di editor Apps Script buka `Alerts.gs`, pilih fungsi
+   `izinkanEmail`, tekan **Run**, lalu setujui izinnya. Kalau dilewati, backend versi baru bisa menolak semua permintaan.
+2. Setelah deploy: buka `Backup.gs`, jalankan `pasangTrigger` (aman diulang).
+3. Isi alamatnya di **Pengaturan → Email peringatan**, simpan, lalu tekan **Kirim email percobaan**.
 
 ### Batas simpan foto (mati secara bawaan)
 

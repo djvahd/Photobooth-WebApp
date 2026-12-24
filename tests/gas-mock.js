@@ -8,7 +8,7 @@ const crypto = require('crypto')
 const GAS_DIR = path.join(__dirname, '..', 'gas')
 
 /* ---------- mock Google services ---------- */
-const store = { props: {}, cache: new Map(), folders: new Map(), files: new Map(), sheets: new Map(), logs: [], unflushed: false, unsafeReleases: 0, storage: { used: 6 * 1024 ** 3, limit: 15 * 1024 ** 3 } }
+const store = { props: {}, cache: new Map(), folders: new Map(), files: new Map(), sheets: new Map(), logs: [], unflushed: false, unsafeReleases: 0, mails: [], mailDown: false, storage: { used: 6 * 1024 ** 3, limit: 15 * 1024 ** 3 } }
 let idSeq = 0
 const newId = p => `${p}${++idSeq}`
 
@@ -127,6 +127,10 @@ const services = {
     formatDate: (d) => new Date(d.getTime() + 7 * 3600e3).toISOString().slice(0, 10)
   },
   Session: { getScriptTimeZone: () => 'Asia/Jakarta' },
+  MailApp: {
+    sendEmail: (to, subject, body) => { if (store.mailDown) throw new Error('Invalid email: ' + to); store.mails.push({ to, subject, body }) },
+    getRemainingDailyQuota: () => 100 - store.mails.length
+  },
   ScriptApp: {
     newTrigger: fn => ({
       timeBased() {
@@ -158,7 +162,7 @@ const services = {
 
 const ctx = vm.createContext(Object.assign({}, services))
 const gasCode = fs.readdirSync(GAS_DIR).filter(f => f.endsWith('.js')).sort().map(f => fs.readFileSync(path.join(GAS_DIR, f), 'utf8')).join('\n;\n')
-vm.runInContext(gasCode + '\n;globalThis.__gas = { doPost, doGet, setup, migrateLegacySessions, statusMigrasi, buatKodePairing, bukaKunciLogin, laporanFileYatim, laporanMigrasi, pasangTrigger, cadanganHarian }', ctx)
+vm.runInContext(gasCode + '\n;globalThis.__gas = { doPost, doGet, setup, migrateLegacySessions, statusMigrasi, buatKodePairing, bukaKunciLogin, laporanFileYatim, laporanMigrasi, pasangTrigger, cadanganHarian, cekPeringatan, izinkanEmail }', ctx)
 // jam tiruan (hanya dipakai di tes migrasi)
 vm.runInContext('globalThis.__realNow = Date.now; globalThis.__clock = { t: 0 }', ctx)
 const useFakeClock = on => vm.runInContext(on ? 'Date.now = () => __clock.t' : 'Date.now = __realNow', ctx)

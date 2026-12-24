@@ -17,7 +17,8 @@ const BACKUP_PREFIX = 'Cadangan otomatis '
 
 // fungsi yang dijalankan terjadwal → cara memasangnya
 const TRIGGERS = {
-  cadanganHarian: t => t.everyDays(1).atHour(3)
+  cadanganHarian: t => t.everyDays(1).atHour(3),
+  cekPeringatan: t => t.everyMinutes(10)
 }
 
 function pasangTrigger() {
@@ -79,10 +80,11 @@ function backupFile_(backup) {
 }
 
 // Pengaturan tidak ada di spreadsheet, jadi ditulis ke sheet sendiri di salinannya.
-// PIN kiosk dan password admin sengaja tidak ikut; pasang ulang setelah memulihkan.
+// PIN kiosk, alamat email peringatan, dan password admin sengaja tidak ikut; pasang ulang setelah memulihkan.
 function backupSettings_(spreadsheetId) {
   const settings = readSettings_()
   delete settings.kioskPin
+  delete settings.alertEmail
   const rows = Object.keys(settings).map(k => [k, JSON.stringify(settings[k])]).concat([['ACTIVE_THEME', prop_('ACTIVE_THEME') || '']])
   SpreadsheetApp.openById(spreadsheetId).insertSheet('Pengaturan')
     .getRange(1, 1, rows.length, 2).setNumberFormat('@').setValues(rows)

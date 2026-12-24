@@ -11,12 +11,13 @@ export function mount(root) {
   const liveCard = el('section', { class: 'card', hidden: true })
   const pinCard = el('section', { class: 'card', hidden: true })
   const retentionBox = el('section', { class: 'card', hidden: true })
+  const emailCard = el('section', { class: 'card', hidden: true })
   const notifCard = el('section', { class: 'card' })
   const accountCard = el('section', { class: 'card' })
 
   root.append(
     el('header', { class: 'view-head' }, el('h1', { text: 'Pengaturan' })),
-    el('div', { class: 'settings-grid' }, printCard, liveCard, pinCard, retentionBox, notifCard, accountCard)
+    el('div', { class: 'settings-grid' }, printCard, liveCard, pinCard, retentionBox, notifCard, emailCard, accountCard)
   )
 
   async function loadPrint() {
@@ -31,6 +32,7 @@ export function mount(root) {
     renderPin(settings.kioskPinSet)
     renderLive(settings.livePhoto)
     renderRetention(settings)
+    renderEmail(settings)
 
     const auto = el('input', { type: 'checkbox', checked: settings.autoPrint })
     const copies = el('select', { class: 'input input-sm' },
@@ -117,6 +119,42 @@ export function mount(root) {
   function renderRetention(settings) {
     retentionBox.hidden = settings.retentionDays === undefined // backend lama
     if (!retentionBox.hidden) fill(retentionBox, ...retentionCard(settings, renderRetention))
+  }
+
+  function renderEmail({ alertEmail, alertCheckedAt }) {
+    emailCard.hidden = alertEmail === undefined // backend lama
+    const input = el('input', { class: 'input', type: 'email', maxlength: '120', autocomplete: 'email', placeholder: 'nama@contoh.com', 'aria-label': 'Alamat email peringatan', value: alertEmail || '' })
+    const run = async (button, job) => {
+      button.disabled = true
+      try {
+        await job()
+      } catch (err) {
+        toast(err.message, 'bad')
+      } finally {
+        button.disabled = false
+      }
+    }
+    const save = el('button', {
+      class: 'btn btn-primary', type: 'button', text: 'Simpan',
+      onclick: () => run(save, async () => {
+        const saved = await adminApi('saveSettings', { settings: { alertEmail: input.value.trim() } })
+        toast(saved.alertEmail ? 'Alamat email disimpan' : 'Email peringatan dimatikan', 'ok')
+        renderEmail({ alertCheckedAt, ...saved })
+      })
+    })
+    const test = el('button', {
+      class: 'btn btn-outline', type: 'button', text: 'Kirim email percobaan',
+      onclick: () => run(test, async () => {
+        await adminApi('testAlert')
+        toast('Email percobaan dikirim. Cek juga folder spam.', 'ok')
+      })
+    })
+    fill(emailCard,
+      el('h2', { text: 'Email peringatan' }),
+      el('p', { class: 'muted', text: 'Dikirim saat kiosk terputus lebih dari 10 menit, cetakan gagal, atau foto menunggu dicetak padahal laptop printer mati. Paling banyak 6 email sehari. Kosongkan alamatnya untuk mematikan.' }),
+      input,
+      el('div', { class: 'row' }, save, alertEmail ? test : null),
+      alertEmail && !alertCheckedAt ? el('p', { class: 'error-text', text: 'Pemeriksaan otomatis belum jalan. Jalankan pasangTrigger di Apps Script (file Backup.gs), lalu tunggu 10 menit.' }) : null)
   }
 
   function renderPin(isSet) {

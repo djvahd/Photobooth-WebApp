@@ -138,7 +138,9 @@ function readSettings_() {
 }
 
 function getSettings_() {
-  return publicSettings_(readSettings_())
+  // kosong = pemeriksa peringatan belum pernah jalan dalam 1 jam terakhir (trigger belum dipasang)
+  const alertCheckedAt = CacheService.getScriptCache().get('alert_check') || ''
+  return publicSettings_(Object.assign({ alertCheckedAt }, readSettings_()))
 }
 
 // admin hanya perlu tahu apakah PIN kiosk sudah diatur, bukan isinya
@@ -167,7 +169,8 @@ function saveSettings_(body) {
       autoPrint: input.autoPrint === undefined ? old.autoPrint : !!input.autoPrint,
       autoPrintCopies: int_(input.autoPrintCopies, 'Jumlah cetak otomatis', { min: 1, max: 10, def: old.autoPrintCopies }),
       kioskPin: input.kioskPin === undefined ? old.kioskPin : kioskPin_(input.kioskPin),
-      livePhoto: input.livePhoto === undefined ? old.livePhoto : !!input.livePhoto
+      livePhoto: input.livePhoto === undefined ? old.livePhoto : !!input.livePhoto,
+      alertEmail: input.alertEmail === undefined ? old.alertEmail : str_(input.alertEmail, 'Alamat email', { optional: true, max: 120, pattern: EMAIL_PATTERN })
     }, retention_(input, old))
     setProp_('SETTINGS', JSON.stringify(settings))
 

@@ -114,8 +114,8 @@ async function main() {
     const gone = newSession({ event: 'Pesta A/B', at: T(6) })
     admin('deleteSession', { sessionId: gone.sessionId })
     admin('enqueuePrint', { sessionId: a[0].sessionId, copies: 2 })
-    const job = admin('listPrintJobs', {}).data
-    const jobId = (job.items || job)[0].id
+    const jobs = admin('listPrintJobs', {}).data
+    const jobId = jobs[0].id
     const done = admin('updatePrintJob', { jobId, status: 'done' })
     admin('enqueuePrint', { sessionId: a[1].sessionId, copies: 4 }) // belum dicetak
 
@@ -205,6 +205,75 @@ async function main() {
     setDays(0)
     check('batas dimatikan → daftar kosong lagi', admin('listExpired').data.total === 0 && down().expiresAt === '')
     later(0); adminLogin()
+  }
+
+  /* ---------- email peringatan ---------- */
+  {
+    const vm = require('vm')
+    const HOUR = 3600e3
+    let now = Date.now()
+    const start = now
+    ctx.__t = () => now
+    vm.runInContext('Date = class extends __R { constructor(...a) { a.length ? super(...a) : super(__t()) } static now() { return __t() } }', ctx)
+    const wait = ms => { now += ms; if (now - start > HOUR) adminLogin() }
+    const beat = () => call('heartbeat', { deviceToken })
+    const station = () => admin('heartbeat', { info: { printStation: true } })
+    const run = () => { store.mails.length = 0; gas.cekPeringatan(); return store.mails }
+    const ADDRESS = 'operator@contoh.test'
+    const setMail = alertEmail => admin('saveSettings', { settings: { alertEmail } })
+
+    beat(); wait(20 * 60e3)
+    check('alamat kosong → tidak ada email', run().length === 0 && admin('getSettings').data.alertEmail === '')
+    check('alamat aneh atau lebih dari satu ditolak', !setMail('bukan-email').ok && !setMail('a@b.co, c@d.co').ok && !setMail('Nama <a@b.co>').ok)
+    setMail(ADDRESS)
+    admin('listPrintJobs', { limit: 100 }).data.filter(j => j.status === 'queued').forEach(j => admin('updatePrintJob', { jobId: j.id, status: 'cancelled' }))
+    const first = run().slice()
+    check('kiosk diam lebih dari 10 menit → satu email', first.length === 1 && first[0].to === ADDRESS && first[0].body.includes('Kiosk tes'), first[0] && first[0].body)
+    wait(2 * HOUR)
+    check('kejadian yang sama tidak dikirim lagi', run().length === 0)
+    beat()
+    check('kiosk kembali → tidak ada email', run().length === 0)
+    wait(15 * 60e3)
+    check('terputus lagi → email baru', run().length === 1)
+
+    beat()
+    const s = newSession({ event: 'Email', at: new Date(now) })
+    admin('enqueuePrint', { sessionId: s.sessionId, copies: 1 })
+    wait(15 * 60e3); beat()
+    check('belum 1 jam sejak email terakhir → ditahan', run().length === 0)
+    wait(50 * 60e3); beat()
+    const late = run().slice()
+    check('setelah 1 jam, masalah yang masih ada baru dikirim', late.length === 1 && late[0].body.includes('menunggu dicetak'), late[0] && late[0].body)
+    wait(61 * 60e3); beat(); station()
+    const job = admin('listPrintJobs', { limit: 100 }).data.find(j => j.status === 'queued')
+    admin('updatePrintJob', { jobId: job.id, status: 'failed', error: 'x' })
+    const failed = run().slice()
+    check('cetakan gagal → email, tanpa link atau token tamu', failed.length === 1 && failed[0].body.includes('1 cetakan gagal') && !failed[0].body.includes(s.downloadToken) && !failed[0].body.includes('http'))
+    admin('saveSettings', { settings: { printerEnabled: false } })
+    wait(61 * 60e3); beat()
+    check('printer tidak dipakai → masalah cetak diabaikan', run().length === 0)
+
+    let count = 4 // yang sudah terkirim di atas
+    for (let i = 0; i < 12; i++) { beat(); wait(65 * 60e3); count += run().length }
+    check('paling banyak 6 email dalam 24 jam', JSON.parse(store.props.ALERTS).sent.length === 6 && count === 6, count)
+
+    wait(25 * HOUR); adminLogin()
+    check('email percobaan terkirim dan ikut dihitung', admin('testAlert').ok && JSON.parse(store.props.ALERTS).tests.length === 1)
+    store.mailDown = true
+    beat(); wait(20 * 60e3)
+    run()
+    check('gagal kirim → dicoba lagi nanti, dan alamatnya tidak masuk log', !JSON.parse(store.props.ALERTS).seen.length && err(admin('testAlert')) === 'email_failed' && store.logs.length > 0 && !JSON.stringify(store.logs).includes(ADDRESS), store.logs.length)
+    store.mailDown = false
+    wait(61 * 60e3)
+    check('kiriman berikutnya berhasil', run().length === 1)
+    check('alamat tidak dibagikan ke kiosk atau tamu', !JSON.stringify(beat()).includes(ADDRESS) && !JSON.stringify(call('getDownload', { token: s.downloadToken })).includes(ADDRESS))
+    check('halaman Pengaturan tahu pemeriksanya jalan', !!admin('getSettings').data.alertCheckedAt)
+    check('email percobaan hanya untuk admin', err(call('testAlert', { deviceToken })) === 'unauthorized')
+    gas.izinkanEmail()
+    setMail('')
+    beat(); wait(HOUR * 2)
+    check('alamat dikosongkan → berhenti', run().length === 0)
+    vm.runInContext('Date = __R', ctx); adminLogin()
   }
 
   check('tulisan Sheets selalu di-flush sebelum lock dilepas', store.unsafeReleases === 0)

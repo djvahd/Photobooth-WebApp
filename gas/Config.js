@@ -57,7 +57,7 @@ const MAX_FRAME_BYTES = 15 * 1024 * 1024
 const SESSION_STATUS = { UPLOADING: 'uploading', COMPLETE: 'complete', DELETING: 'deleting', DELETED: 'deleted' }
 const PRINT_STATUS = ['queued', 'printing', 'done', 'failed', 'cancelled']
 
-const DEFAULT_SETTINGS = { printerEnabled: true, autoPrint: false, autoPrintCopies: 1, kioskPin: null, livePhoto: true, retentionDays: 0, retentionSince: '' }
+const DEFAULT_SETTINGS = { printerEnabled: true, autoPrint: false, autoPrintCopies: 1, kioskPin: null, livePhoto: true, retentionDays: 0, retentionSince: '', alertEmail: '' }
 
 /* =========================
    ERROR

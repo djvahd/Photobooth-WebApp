@@ -39,6 +39,7 @@ function routes_() {
     getVideo: { auth: 'public', handler: getVideo_ }, // dibuka dengan token download, sama seperti getDownload
     getPhoto: { auth: 'public', handler: getPhoto_ },
     listSessions: { auth: 'admin', handler: listSessions_ },
+    testAlert: { auth: 'admin', handler: testAlert_ },
     listExpired: { auth: 'admin', handler: listExpired_ },
     listEvents: { auth: 'admin', handler: listEvents_ },
     getSession: { auth: 'admin', handler: getSession_ },
