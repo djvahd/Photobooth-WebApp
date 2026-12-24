@@ -19,6 +19,62 @@ export async function olahFoto(img, sisi = 400) {
   }
 }
 
+// sama dengan olahFoto, tapi di worker. → { selesai: Promise, batal() }
+export function olahDiWorker(img, sisi = 400) {
+  const worker = new Worker(new URL('./olah.worker.js', import.meta.url), { type: 'module' })
+  const selesai = (async () => {
+    const skala = Math.min(1, sisi / Math.min(img.naturalWidth, img.naturalHeight))
+    const gambar = await createImageBitmap(img, { resizeWidth: Math.round(img.naturalWidth * skala), resizeHeight: Math.round(img.naturalHeight * skala), resizeQuality: 'high' })
+    const hasil = await new Promise((ok, gagal) => {
+      worker.onerror = e => gagal(new Error(e.message || 'Worker gagal dimuat'))
+      worker.onmessage = e => (e.data.galat ? gagal(new Error(e.data.galat)) : ok(e.data))
+      worker.postMessage(gambar, [gambar])
+    })
+    worker.terminate()
+    return hasil
+  })()
+  return { selesai, batal: () => worker.terminate() }
+}
+
+// Memeriksa letak yang ditemukan pelacak: gambar kamera di letak itu harus mirip fotonya.
+// → fungsi (input, titik) yang memberi korelasi -1..1. Bagian yang memutih karena pantulan tidak ikut dihitung.
+export function pembanding(img) {
+  const N = 24
+  const M = Math.round(N * img.naturalHeight / img.naturalWidth)
+  const kecil = (sumber, w, h) => {
+    const c = new OffscreenCanvas(w, h)
+    const g = c.getContext('2d', { willReadFrequently: true })
+    g.imageSmoothingQuality = 'high'
+    return () => { g.drawImage(sumber, 0, 0, w, h); return g.getImageData(0, 0, w, h).data }
+  }
+  const abu = (d, i) => (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10
+  const foto = kecil(img, N, M)()
+  let kamera = null
+  return (input, titik) => {
+    const [w, h] = [Math.round(input.width / 6), Math.round(input.height / 6)]
+    kamera = kamera || kecil(input, w, h)
+    const d = kamera()
+    const a = []
+    const b = []
+    for (let y = 0; y < M; y++) {
+      for (let x = 0; x < N; x++) {
+        const [px, py] = titik((x + 0.5) / N, (y + 0.5) / M).map(n => Math.floor(n / 6))
+        if (!(px >= 0 && py >= 0 && px < w && py < h)) continue
+        const lihat = abu(d, py * w + px)
+        if (lihat > 235) continue
+        a.push(abu(foto, y * N + x))
+        b.push(lihat)
+      }
+    }
+    if (a.length < N * M * 0.3) return 0
+    const rata = l => l.reduce((s, v) => s + v, 0) / l.length
+    const [ra, rb] = [rata(a), rata(b)]
+    let [ab, aa, bb] = [0, 0, 0]
+    a.forEach((v, i) => { ab += (v - ra) * (b[i] - rb); aa += (v - ra) ** 2; bb += (b[i] - rb) ** 2 })
+    return aa && bb ? ab / Math.sqrt(aa * bb) : 0
+  }
+}
+
 // input: <video> atau <canvas> dengan width/height terisi. onSudut(null | (x, y) → [px, px]) dengan x, y 0..1 dari kiri atas foto
 export async function lacak(input, buffer, onSudut) {
   const [w, h] = [input.width, input.height]
