@@ -29,6 +29,8 @@ export function mount(root) {
         el('dt', { text: 'Terakhir aktif' }), el('dd', { text: k.heartbeat ? timeAgo(k.heartbeat.at) : 'belum pernah' }),
         el('dt', { text: 'Menunggu upload' }), el('dd', { text: `${Number(k.info.pendingUploads) || 0} sesi` }),
         el('dt', { text: 'Gagal upload' }), el('dd', { text: `${Number(k.info.failedUploads) || 0} sesi` }),
+        Number(k.info.pendingVideos) ? el('dt', { text: 'Live photo menyusul' }) : null,
+        Number(k.info.pendingVideos) ? el('dd', { text: `${Number(k.info.pendingVideos)} sesi · jangan tutup kiosk dulu` }) : null,
         k.info.storageLow ? el('dt', { text: 'Penyimpanan' }) : null,
         k.info.storageLow ? el('dd', { class: 'error-text', text: 'Hampir penuh' }) : null,
         k.info.lastError ? el('dt', { text: 'Error terakhir' }) : null,

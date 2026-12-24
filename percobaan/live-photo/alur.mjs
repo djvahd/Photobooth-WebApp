@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { buka } from '../chrome.mjs'
 
 const [kamera, lambat = '4', kbps = '4000', folder] = process.argv.slice(2)
-const BASE = 'http://localhost:4173'
+const BASE = process.env.BASE || 'http://localhost:4173'
 const api = async (action, body = {}) => (await (await fetch(BASE + '/__api', { method: 'POST', body: JSON.stringify({ action, ...body }) })).json())
 const admin = (await api('adminLogin', { password: 'dev-only' })).data.adminToken
 
@@ -19,9 +19,9 @@ async function sesi(livePhoto) {
   }
   const foto = async nama => { if (folder) writeFileSync(join(folder, nama), Buffer.from((await hal.cdp('Page.captureScreenshot', {})).data, 'base64')) }
   try {
-    await tunggu(`location.host === 'localhost:4173' && document.readyState === 'complete'`)
+    await tunggu(`location.host === '${new URL(BASE).host}' && document.readyState === 'complete'`)
     await hal.js(`localStorage.setItem('pb.kiosk.deviceToken', '${deviceToken}'); localStorage.setItem('pb.kiosk.deviceName', 'Ukur'); location.href = '/kiosk/?cam=real'`)
-    await tunggu(`document.body.dataset.screen === 'home' && localStorage.getItem('pb.kiosk.livePhoto') === '${livePhoto ? 1 : 0}'`)
+    await tunggu(`document.body.dataset.screen === 'home' && (localStorage.getItem('pb.kiosk.livePhoto') === '1') === ${livePhoto}`)
     await hal.cdp('Emulation.setCPUThrottlingRate', { rate: Number(lambat) })
     await hal.cdp('Network.enable')
     await hal.cdp('Network.emulateNetworkConditions', { offline: false, latency: 80, downloadThroughput: 2e6, uploadThroughput: Number(kbps) * 125 })
@@ -50,7 +50,7 @@ async function sesi(livePhoto) {
     await hal.js(`document.querySelector('.frame-card')?.click()`)
     await tunggu(`document.getElementById('screen-camera').dataset.mode === 'ready'`)
     await foto(`kamera-${livePhoto}.png`)
-    const catatan = await hal.js(`!document.getElementById('live-note').hidden`)
+    const catatan = await hal.js(`document.getElementById('live-note')?.hidden === false`)
     await hal.js(`requestAnimationFrame(t => { akhir = t; requestAnimationFrame(tick) }); document.getElementById('shoot-btn').click()`)
     await tunggu(`document.body.dataset.screen === 'review' && !document.getElementById('confirm-btn').disabled`)
     const ruang = await hal.js(`navigator.storage.estimate().then(e => e.usageDetails?.indexedDB || e.usage)`)
@@ -74,6 +74,14 @@ async function sesi(livePhoto) {
   }
 }
 
+// SEKALI=1: satu sesi tanpa live photo, untuk uji silang dengan versi lama
+if (process.env.SEKALI) {
+  console.log(await sesi(false))
+  const s = (await api('listSessions', { adminToken: admin })).data.items[0]
+  const d = (await api('getDownload', { token: s.downloadToken })).data
+  console.log({ status: d.status, foto: d.photos.length, kenalLivePhoto: 'videos' in d })
+  process.exit()
+}
 // giliran pertama selalu lebih lambat (pemanasan), jadi dibuang; sesudahnya bergantian
 await sesi(true)
 const hasil = [await sesi(false), await sesi(true), await sesi(true), await sesi(false)]

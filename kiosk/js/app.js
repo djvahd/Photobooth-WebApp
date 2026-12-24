@@ -924,6 +924,7 @@ async function sendHeartbeat() {
         online: navigator.onLine,
         pendingUploads: state.pending,
         failedUploads: state.failed,
+        pendingVideos: state.videos, // sesi yang fotonya sudah terkirim, tinggal live photo
         lastError: state.lastError,
         cameraMissing,
         storageLow: storageLow()

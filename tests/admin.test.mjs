@@ -290,6 +290,10 @@ check('angka berubah → fokus keyboard tetap di status yang sama', bar.children
   toggle().dispatchEvent(new Event('change'))
   check('saklar live photo: menyala secara bawaan, bisa dimatikan', first === true && await until(() => other('getSettings').livePhoto === false))
   other('saveSettings', { settings: { livePhoto: true } })
+  kiosk('heartbeat', { info: { pendingUploads: 0, pendingVideos: 2 } })
+  location.hash = '#/perangkat'
+  window.dispatchEvent(new Event('hashchange'))
+  check('live photo yang menyusul terlihat di Perangkat', await until(() => content.textContent.includes('2 sesi · jangan tutup kiosk dulu')))
 }
 /* ---------- panduan "Siapkan acara" ---------- */
 const steps = () => content.all(n => n.tag === 'li').map(li => ({ text: li.textContent, href: li.all(n => n.tag === 'a')[0].attrs.href }))
