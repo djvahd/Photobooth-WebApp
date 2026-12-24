@@ -567,6 +567,32 @@ check('error tak terduga → "internal" tanpa detail', err(r4) === 'internal' &&
   folder.createFile = function (blob) { file = createFile.call(this, blob); again('deleteSession', { sessionId: late.sessionId }); return file }
   const reply = call('uploadFile', Object.assign({ kind: 'photo', index: 0, data: jpg }, late))
   check('dihapus saat file sedang dikirim → filenya ikut dibuang', reply.data.status === 'complete' && file.trashed && file.sharing === 'PRIVATE:VIEW')
+
+  // pemilik mengosongkan sampah Drive sebelum penghapusannya tuntas
+  const gone = { deviceToken: K, sessionId: 'sesi-dihapus-3', downloadToken: tok() }
+  call('createSession', Object.assign({ photoCount: 1 }, gone))
+  call('uploadFile', Object.assign({ kind: 'final', data: jpg }, gone))
+  const goneRow = () => ss.getSheetByName('Sessions').data.find(r => r[0] === gone.sessionId)
+  store.folders.delete(goneRow()[7])
+  check('folder hilang tapi fotonya masih ada → belum dianggap terhapus', err(again('deleteSession', { sessionId: gone.sessionId })) === 'drive_failed' && goneRow()[3] === 'deleting')
+  const recovering = { deviceToken: K, sessionId: 'sesi-dihapus-4', downloadToken: tok() }
+  call('createSession', Object.assign({ photoCount: 1 }, recovering))
+  call('uploadFile', Object.assign({ kind: 'final', data: jpg }, recovering))
+  const recoveringRow = ss.getSheetByName('Sessions').data.find(r => r[0] === recovering.sessionId)
+  const drive = { folder: ctx.DriveApp.getFolderById, file: ctx.DriveApp.getFileById }
+  let down = true // Drive pulih tepat setelah berkas terakhir gagal dibuka
+  ctx.DriveApp.getFolderById = id => { if (down) throw new Error('Drive sibuk'); return drive.folder(id) }
+  ctx.DriveApp.getFileById = id => { if (down) { down = false; throw new Error('Drive sibuk') } return drive.file(id) }
+  const early = err(again('deleteSession', { sessionId: recovering.sessionId }))
+  ctx.DriveApp.getFolderById = drive.folder
+  ctx.DriveApp.getFileById = drive.file
+  check('Drive pulih di tengah pemeriksaan → foto yang masih publik tidak dianggap terhapus', early === 'drive_failed' && recoveringRow[3] === 'deleting', early)
+  store.files.delete(goneRow()[10])
+  const { getFolderById: openFolder } = ctx.DriveApp
+  ctx.DriveApp.getFolderById = () => { throw new Error('Drive sibuk') }
+  check('Drive mati → belum dianggap terhapus', err(again('deleteSession', { sessionId: gone.sessionId })) === 'drive_failed' && goneRow()[3] === 'deleting')
+  ctx.DriveApp.getFolderById = openFolder
+  check('semua berkasnya sudah tidak ada → penghapusan bisa dituntaskan', again('deleteSession', { sessionId: gone.sessionId }).ok && goneRow()[3] === 'deleted')
 }
 
 /* ---------- live photo ---------- */
