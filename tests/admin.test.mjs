@@ -375,6 +375,42 @@ await press(top(), 'Selesaikan penghapusan')
 await press(top(), 'Hapus sesi')
 check('setuju → sesi terhapus dan hilang dari daftar', await until(() => !top() && sessionCards().length === 0) && !exists())
 
+/* ---------- 6. pekerjaan panjang di dalam dialog ---------- */
+{
+  const { openModal } = await import('../admin/js/ui.js')
+  let running = true
+  const modal = openModal({ title: 'Unduhan', body: new Node('p'), isDirty: () => running, discardText: 'Unduhan masih berjalan.' })
+  modal.tryClose()
+  await sleep(5)
+  const asked = dialogs().length === 2
+  running = false
+  if (modal.settled) modal.settled()
+  check('selesai selagi konfirmasi tutup terbuka → konfirmasinya hilang, hasilnya tetap tampil', asked && await until(() => dialogs().length === 1) && top() === modal.dialog, dialogs().length)
+  dialogs().reverse().forEach(d => d.close())
+  await until(() => !top())
+
+  // login berakhir di tengah membuang foto lama
+  const { retentionCard } = await import('../admin/js/views/expired.js')
+  const realFetch = globalThis.fetch
+  const item = n => ({ id: 'lama-' + n, event: '', createdAt: at, photoCount: 1, thumb: null })
+  let expiredLogin = false
+  globalThis.fetch = async (url, options) => {
+    const { action } = JSON.parse(options.body)
+    if (action === 'listExpired' && !expiredLogin) return { json: async () => ({ ok: true, data: { retentionDays: 30, total: 2, nextAt: null, items: [item(1), item(2)] } }) }
+    if (action === 'deleteSession') { expiredLogin = true; return { json: async () => ({ ok: false, error: { code: 'unauthorized', message: 'Sesi admin berakhir' } }) } }
+    return realFetch(url, options)
+  }
+  const card = new Node('section')
+  card.append(...retentionCard({ retentionDays: 30 }, () => {}).filter(Boolean))
+  button(card, 'Lihat foto yang lewat batas').click()
+  await until(() => top() && button(top(), 'Buang 2 sesi ini'))
+  const list = top()
+  await press(list, 'Buang 2 sesi ini')
+  await press(top(), 'Buang')
+  check('login berakhir saat membuang foto → bisa dilanjutkan, tidak macet di "Membuang…"', await until(() => button(list, 'Coba lagi')), list.textContent)
+  globalThis.fetch = realFetch
+}
+
 stopStatus()
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))
