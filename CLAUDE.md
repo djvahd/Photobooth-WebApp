@@ -19,7 +19,7 @@ Peta kode: `python -m graphify query "<istilah>"` (graph lokal di `graphify-out/
 - `createSession` dan `uploadFile` harus aman diulang. Data di IndexedDB baru boleh dihapus setelah server mengonfirmasi.
 - Request ke GAS memakai `text/plain`; `application/json` memicu preflight yang tidak didukung.
 - Jangan catat atau tampilkan token dan password. Teks dari server/pengguna masuk DOM lewat `textContent`, bukan `innerHTML`.
-- Repo ini publik. Cloudflare Pages hanya menerbitkan folder yang disalin `cloudflare/build.mjs`; redirect ada di `cloudflare/_redirects`. File internal baru di root harus ditambahkan ke `.vercelignore`.
+- Repo ini publik. Cloudflare Pages hanya menerbitkan folder yang disalin `cloudflare/build.mjs`; redirect ada di `cloudflare/_redirects`.
 - Teks UI dan komentar berbahasa Indonesia.
 
 ## Verifikasi
