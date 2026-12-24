@@ -88,6 +88,7 @@ export async function retryFailed() {
     await outbox.save(item)
   }
   attempt = 0
+  videoWait.clear() // live photo yang sedang menunggu jeda ikut dicoba sekarang
   kick(0)
 }
 

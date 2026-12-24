@@ -406,6 +406,15 @@ body.printer-off .print-only { display: none !important; }
   align-content: end;
 }
 
+.live-tile .btn {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
+.detail-photos + h3 {
+  margin-top: 20px;
+}
+
 .day-folder,
 .day-folder > div {
   display: grid;

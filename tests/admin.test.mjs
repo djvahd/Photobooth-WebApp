@@ -294,7 +294,7 @@ check('angka berubah → fokus keyboard tetap di status yang sama', bar.children
   location.hash = '#/perangkat'
   window.dispatchEvent(new Event('hashchange'))
   await refreshBar()
-  check('live photo yang menyusul terlihat di Perangkat', await until(() => content.textContent.includes('2 sesi · jangan tutup kiosk dulu')))
+  check('live photo yang menyusul terlihat di Perangkat', await until(() => content.textContent.includes('2 sesi · jangan tutup kiosk dulu') && content.textContent.includes('Coba upload lagi')))
 }
 /* ---------- panduan "Siapkan acara" ---------- */
 const steps = () => content.all(n => n.tag === 'li').map(li => ({ text: li.textContent, href: li.all(n => n.tag === 'a')[0].attrs.href }))

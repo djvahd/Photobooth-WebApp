@@ -36,7 +36,7 @@ export function mount(root) {
         k.info.lastError ? el('dt', { text: 'Error terakhir' }) : null,
         k.info.lastError ? el('dd', { class: 'error-text', text: String(k.info.lastError) }) : null
       ),
-      Number(k.info.failedUploads) || (Number(k.info.pendingUploads) && k.info.lastError)
+      Number(k.info.failedUploads) || Number(k.info.pendingVideos) || (Number(k.info.pendingUploads) && k.info.lastError)
         ? el('button', { class: 'btn btn-sm btn-outline', type: 'button', icon: 'arrow-clockwise', text: 'Coba upload lagi', onclick: () => retry(k) }) : null,
       el('button', { class: 'btn btn-sm btn-ghost', type: 'button', icon: 'link-break', text: 'Cabut akses', onclick: () => revoke(k) })
     )) : [emptyState('Belum ada kiosk. Klik "Tambah kiosk" untuk menghubungkan perangkat pertama.')]))

@@ -123,6 +123,7 @@ Alur tamu: **Mulai → pilih frame → foto (hitung mundur, otomatis) → review
 - Kalau belum ada template di admin, kiosk memakai frame bawaan `kiosk/assets/frame.png`.
 - Foto **tidak di-mirror**, dan pratinjau kamera sudah dipotong sesuai kotak foto di frame: yang terlihat di layar sama dengan hasil foto.
 - **Review:** *Simpan* menyimpan foto dan ikut cetak otomatis. Waktu habis: foto tersimpan, tidak dicetak otomatis. *Batal* membuang sesi.
+- **Live photo:** video 3 detik tanpa suara direkam selama hitung mundur, dan tamu diberi tahu sebelum mulai. Menyala secara bawaan; matikan di admin > Pengaturan. Videonya dikirim paling akhir dan boleh gagal: foto, QR, dan cetak tidak menunggunya. Butuh Chrome atau Edge yang bisa merekam MP4; kalau tidak, kiosk berjalan tanpa live photo.
 - **Refresh atau crash sebelum Simpan:** dalam 5 menit sesi dilanjutkan; lebih lama dari itu, foto yang sudah lengkap disimpan tanpa dicetak.
 - **Pilih kamera:** semua kamera yang terbaca browser bisa dipakai (webcam USB, kamera HP/tablet, DSLR lewat capture card atau aplikasi webcam).
   Pilihan berlaku untuk perangkat itu saja. Kalau kameranya tidak terpasang, kiosk memakai kamera lain dan memberi tahu admin.
@@ -143,6 +144,7 @@ Dibuka dari QR di kiosk. Menampilkan foto dengan frame + foto satu per satu, mas
 - Kalau foto belum selesai diupload, halaman menampilkan **"Fotomu sedang diproses"** dan mengecek ulang
   setiap 5 detik (maks. 10 menit), lalu terbuka sendiri begitu foto siap.
 - Token ada setelah tanda `#`, jadi tidak terkirim ke server hosting dan tidak tercatat di log.
+- Tamu bisa memilih **Foto biasa** atau **Live photo** kalau sesinya punya video.
 - Memakai tema acara saat sesi itu dibuat, jadi QR acara lama tidak ikut berubah. Tanpa tema: nama dan logo dari `shared/brand.js`.
 
 ---
@@ -160,7 +162,7 @@ Kalau muncul "Terlalu banyak percobaan", tunggu 5 menit atau jalankan fungsi **b
 | **Siapkan acara** | Kesiapan tema, frame, printer, PIN, dan kiosk saat ini, dengan link ke halaman yang mengaturnya |
 | **Frame** | Upload PNG frame → kotak foto terdeteksi otomatis → geser/ubah ukuran → pratinjau → simpan |
 | **Tema acara** | Nama acara, tagline, logo, warna, dan pilihan frame; satu tema aktif untuk kiosk dan halaman unduh; admin punya mode terang/gelap sendiri |
-| **Pengaturan** | Saklar "Pakai printer", cetak otomatis setiap sesi, notifikasi browser, keluar |
+| **Pengaturan** | Saklar "Pakai printer", cetak otomatis setiap sesi, saklar live photo, PIN kiosk, notifikasi browser, keluar |
 
 Bar status di atas selalu menampilkan kiosk online, upload tertunda, antrean print, dan status printer.
 Masalah (kiosk offline, upload/print gagal, printer dijeda/offline) muncul sebagai **banner merah**,
@@ -193,6 +195,6 @@ Pengaturan projek di dashboard Cloudflare (**Workers & Pages** → `photobooth-w
 production branch `main`, build command `npm run build`, build output directory `dist`.
 
 Saat pindah alamat website:
-1. Pastikan **upload tertunda** di admin sudah 0. Foto yang belum terkirim tersimpan di browser untuk alamat lama dan tidak ikut pindah.
+1. Pastikan **upload tertunda** di admin sudah 0 dan tidak ada **Live photo menyusul** di menu Perangkat. Foto yang belum terkirim tersimpan di browser untuk alamat lama dan tidak ikut pindah.
 2. Di alamat baru: pairing ulang kiosk, login admin, dan nyalakan lagi stasiun cetak. Matikan stasiun cetak di alamat lama.
 3. QR yang sudah dibagikan mengarah ke alamat lama dan mati bila situs lama dihapus.

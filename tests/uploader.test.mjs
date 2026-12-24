@@ -380,7 +380,10 @@ await idle()
   await until(async () => (await stored(failing)).videoTries)
   uploader.kick(); await sleep(60); await idle()
   check('tidak langsung diulang setelah gagal', attempts === 1, String(attempts))
-  for (let i = 2; i <= 5; i++) { ahead += 11 * 60000; uploader.kick(); await until(() => attempts === i); await sleep(30) }
+  await uploader.retryFailed()
+  check('petugas menekan Coba upload lagi → video dicoba saat itu juga', await until(() => attempts === 2))
+  await sleep(30)
+  for (let i = 3; i <= 5; i++) { ahead += 11 * 60000; uploader.kick(); await until(() => attempts === i); await sleep(30) }
   check('gagal 5 kali → video dilepas, fotonya sudah lengkap', attempts === 5 && await gone(failing) && info(failing).status === 'complete')
   await idle()
 

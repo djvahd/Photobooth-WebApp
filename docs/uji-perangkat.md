@@ -21,6 +21,7 @@ Kerjakan berurutan. Kalau hasilnya berbeda, catat nomor langkah, jam, dan pesan 
 | | **iPhone** | |
 | 10 | Scan QR dengan kamera iPhone, pakai data seluler | Halaman unduh terbuka di Safari dan foto tampil |
 | 11 | Unduh foto berframe dan satu foto satuan | Keduanya tersimpan dan bisa dibuka |
+| 11b | Ketuk **Live photo**, lalu unduh satu videonya. Ulangi di HP Android | Video bergerak di halaman, dan file unduhannya bisa diputar. Catat pesan yang muncul kalau tidak |
 | | **Layar sentuh** | |
 | 12 | Jalani satu sesi penuh hanya dengan jari, termasuk **Ulangi** dan **Hias foto** kalau tema mengizinkannya | Semua tombol merespons sekali ketuk; halaman tidak ikut membesar atau tergeser |
 | | **Internet diputus** | |

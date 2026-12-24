@@ -864,7 +864,7 @@ async function renderDoneNote(state) {
     : waiting.failed
       ? 'Fotomu belum terkirim dan perlu dibantu petugas. Fotomu aman di kiosk ini dan muncul di link itu setelah terkirim. Simpan link-nya dulu ya.'
     : !navigator.onLine || state.lastError
-      ? 'Koneksi di sini sedang bermasalah, jadi fotomu belum terkirim. Fotomu aman di kiosk ini dan muncul di link itu setelah terkirim. Simpan link-nya dulu ya.'
+      ? 'Pengiriman dari sini sedang terganggu, jadi fotomu belum terkirim. Fotomu aman di kiosk ini dan muncul di link itu setelah terkirim. Simpan link-nya dulu ya.'
       : 'Foto sedang diunggah. Kalau belum muncul, buka lagi link-nya beberapa saat kemudian.'
 }
 
