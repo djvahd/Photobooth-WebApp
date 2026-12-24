@@ -291,6 +291,14 @@ body {
   background: var(--surface-2);
 }
 
+.gif-card img {
+  aspect-ratio: auto;
+}
+
+.gif-card + .tip {
+  margin-top: 12px;
+}
+
 .photo-card a {
   display: flex;
   align-items: center;

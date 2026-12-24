@@ -230,6 +230,7 @@ Belum tercapai 3 pemeriksaan penuh tanpa temuan; berhenti karena batas round 100
 | Email peringatan (mati) | `tests/acara.test.js` |
 | Galeri layar besar dengan persetujuan tamu (mati) | `tests/acara.test.js`, browser |
 | Pilihan bahasa Inggris (mati) | `tests/i18n.test.mjs`, browser |
+| GIF di halaman unduh, hanya untuk sesi tanpa live photo | `tests/gif.test.mjs`, browser |
 
 Keputusan:
 - Batas simpan dihitung dari saat batasnya dinyalakan untuk foto lama, jadi menyalakannya tidak langsung menandai foto acara lalu. Tidak ada yang terbuang tanpa ditekan admin.
@@ -239,6 +240,7 @@ Keputusan:
 - Mengulang foto mengosongkan persetujuan galeri, karena orang di foto baru bisa berbeda.
 - Galeri dinyalakan ulang = link baru, supaya link acara lama tidak bisa dipakai lagi.
 - Unduh semua foto kini lewat ZIP di browser (dipecah per 300 MB). Ini menggantikan keputusan round lama yang mengandalkan folder Drive: fotonya kini diambil lewat backend, jadi tidak terhalang izin gambar Drive.
+- GIF tamu yang dibatalkan di round 71-80 kembali sebagai pengganti: tidak dibuat kalau ada live photo, dan ditahan selama live photo masih ditunggu. Dirakit di HP tamu, jadi backend tidak berubah.
 - Teks bahasa Inggris dipasang dengan mengganti teks yang tampil, bukan menulis ulang tiap layar. Teks tanpa terjemahan tetap tampil dalam bahasa Indonesia.
 
 ## Keputusan

@@ -7,6 +7,7 @@ import { applyTheme, themeLogo } from '../shared/theme.js'
 import { setLang, getLang, locale } from '../shared/i18n.js'
 import { setupLive } from './live.js'
 import { setupShare } from './share.js'
+import { needsGif, photosToGif } from './gif.js'
 
 const $ = id => document.getElementById(id)
 
@@ -20,6 +21,9 @@ const STATES = ['loading', 'processing', 'slow', 'error', 'ready']
 
 let pollTimer = null
 let live = null
+let finalShown = null // selesai saat foto final tampil (atau gagal)
+let gifJob = 0
+let gifUrl = null
 
 function showState(name) {
   STATES.forEach(s => { $('state-' + s).hidden = s !== name })
@@ -95,11 +99,29 @@ async function load(token, startedAt) {
 function waitForLive(data, token, startedAt) {
   const waiting = data.videosPending > 0 && Date.now() - Date.parse(data.createdAt) < LIVE_FRESH_MS && Date.now() - startedAt < MAX_WAIT_MS
   live.update(data.videos || [], waiting) // backend lama tidak mengirim videos
+  if (needsGif(data.photos, data.videos || [], waiting)) showGif(data.photos, token)
   if (!waiting) return
   pollTimer = setTimeout(async () => {
     const next = await api('getDownload', { token }, { timeoutMs: 30000 }).catch(() => null)
     if (readToken() === token) waitForLive(next && next.status === 'complete' ? next : data, token, startedAt)
   }, LIVE_POLL_MS)
+}
+
+// Pengganti live photo. Dirakit di HP tamu; kalau gagal, bagiannya tidak muncul dan foto lain tidak terpengaruh.
+async function showGif(photos, token) {
+  const job = ++gifJob
+  try {
+    await finalShown // jangan berebut koneksi dengan foto final
+    const blob = await photosToGif(token, photos)
+    if (job !== gifJob) return // link sudah berganti selama merakit
+    if (gifUrl) URL.revokeObjectURL(gifUrl)
+    gifUrl = URL.createObjectURL(blob)
+    $('gif-img').src = gifUrl
+    $('gif-download').href = gifUrl
+    $('gif-section').hidden = false
+  } catch (err) {
+    console.warn('GIF tidak bisa dirakit:', err)
+  }
 }
 
 // gambar dari Drive; kalau URL thumbnail gagal, coba URL cadangan sekali
@@ -112,6 +134,8 @@ function driveImage(img, url, file, size, onFail) {
 }
 
 function render(data, token) {
+  gifJob++
+  $('gif-section').hidden = true
   const finalImg = $('final-img')
   finalImg.fetchPriority = 'high'
   finalImg.hidden = false
@@ -135,10 +159,13 @@ function render(data, token) {
   // foto satuan baru dimuat setelah foto final tampil, supaya tidak berebut koneksi
   const startPhotos = []
   let finalSettled = false
+  let finalDone
+  finalShown = new Promise(resolve => { finalDone = resolve })
   const releasePhotos = () => {
     if (finalSettled) return
     finalSettled = true
     startPhotos.forEach(fn => fn())
+    finalDone()
   }
   finalImg.addEventListener('load', releasePhotos, { once: true })
   finalImg.addEventListener('error', releasePhotos, { once: true })
