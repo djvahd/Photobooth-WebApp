@@ -116,6 +116,45 @@ Rencana semula round 66 (PIN pengaturan kiosk), 67 (admin menghapus sesi), dan 6
 | 71 | Admin tidak bisa menghapus sesi atas permintaan tamu. Sekarang link tamu langsung mati (termasuk yang ada di cache), izin publik file dicabut, foldernya masuk sampah Drive, cetakannya dibatalkan, dan kiosk tidak mengirimnya lagi | `tests/gas.test.js`, `tests/uploader.test.mjs`, `tests/admin.test.mjs`, browser |
 | 72 | Pengaturan kiosk dan salin foto di layar pairing terbuka untuk siapa saja; sekarang bisa dikunci PIN yang diatur dari admin dan berlaku saat offline | `tests/pin.test.mjs`, browser |
 
+## Round 73-80 (2026-12-24)
+
+| Round | Masalah | Bukti |
+|---|---|---|
+| 73 | Di HP, 4 dari 6 menu admin berada di luar layar 375 px. Sekarang ada menu bawah: Sesi, Print, Perangkat, dan Lainnya. Jumlah antrean tetap terlihat, dan Print hilang kalau printer dimatikan | `tests/admin.test.mjs`, browser |
+| 74 | Status dan peringatan hanya teks. Sekarang berupa link ke halaman yang mengaturnya, dan fokus keyboard tidak hilang saat status dimuat ulang tiap 15 detik | `tests/admin.test.mjs`, browser |
+| 75 | Foto pertama di Sesi foto baru mulai di 504 px (522 px dengan peringatan). Sekarang 338 px dengan peringatan, tanpa membuang tombol | diukur di browser, 375x812 |
+| 76 | Tidak ada satu tempat untuk memeriksa kesiapan acara. Menu **Siapkan acara** menampilkan keadaan tema, frame, printer, PIN, dan kiosk, masing-masing dengan link ke halamannya | `tests/admin.test.mjs`, browser |
+| 77 | Percobaan live photo, belum masuk alur tamu. Rinciannya di bawah | Chrome headless, `percobaan/live-photo/` |
+| 78 | Percobaan AR foto cetak, belum masuk alur tamu. Rinciannya di bawah | Chrome headless, `percobaan/ar-cetak/` |
+| 79 | Foto bergantian di kartu sesi admin berganti bersamaan di semua kartu, dan foto yang gagal dimuat tidak membuat kartu kosong | `tests/slideshow.test.mjs`, browser |
+| 80 | Pemeriksaan bagian yang berubah: petunjuk printer di panduan salah saat cetak otomatis mati, satu kiosk mati tetap dihitung siap, panduan macet di "Memuat" saat status gagal, ketukan di luar menu Lainnya ikut membuka kartu sesi, dan fokus keyboard hilang di beberapa keadaan. Semua diperbaiki, juga Pengaturan yang bergeser ke samping di layar 320 px | reviewer, qa, `tests/admin.test.mjs`, browser |
+
+**Live photo (77).** Kamera tiruan 1080p, laptop 12 inti, MP4 H.264 tanpa suara, 3 detik per jepretan:
+
+| | Tanpa rekaman | Lebar 540 | Lebar 720 |
+|---|---|---|---|
+| Ukuran | - | sekitar 355 KB | 680-770 KB |
+| Menyelesaikan file, CPU penuh / 1/6 | - | 5 / 23 ms | 10 / 19 ms |
+| Hitung mundur meleset, CPU penuh / 1/6 | 13 / 25 ms | 11 / 21 ms | 10 / 30 ms |
+| Jeda gambar di atas 50 ms | 1 | 0 | 0 |
+
+Hitung mundur dan jepretan tidak tersendat. Usulan: lebar 540, karena di lebar 720 perekam sempat hanya menyimpan 71 dari sekitar 90 gambar. Filenya berupa MP4 terfragmentasi; pemutaran dan penyimpanannya di iPhone belum terbukti.
+
+**AR foto cetak (78).** MindAR 1.2.5, gambar kamera tiruan 1280x720 dengan letak foto yang sudah diketahui, GPU laptop. Bukan HP sungguhan:
+
+| | Hasil |
+|---|---|
+| Unduhan pustaka | 373 KB terkompresi (2,2 MB asli) |
+| Mengolah satu foto menjadi data pengenal | 5,5-8,4 detik di laptop, 14 detik di CPU 1/4 |
+| Data pengenal per sesi | 345-690 KB |
+| Menyiapkan pelacak | 1,4-2,8 detik |
+| Dikenali di cahaya biasa, miring 40 derajat, diputar, atau jauh | 0,2-0,5 detik, meleset 1-9 px (foto tunggal miring: 21 px) |
+| Redup (cahaya 30%) | dikenali 0,2-0,5 detik, meleset 4-20 px |
+| Sangat redup (12%) | tidak pernah dikenali |
+| Pantulan menutup 15% atau 35% foto | dikenali; satu dari empat pengukuran 35% menempel di tempat yang salah (261 px) |
+
+Kesimpulan sementara: layak dilanjutkan ke uji HP (`docs/uji-live-photo-ar.md`). Mengolah foto terlalu lama kalau dikerjakan HP tamu, jadi sebaiknya dikerjakan kiosk saat menganggur dan datanya ikut dikirim. Satu pengukuran di CPU 1/6 dibuang karena skrip ukurnya sendiri membebani CPU. Letak video memakai kotak foto di frame, jadi video per jepretan cukup, tanpa digabung dulu.
+
 Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 
 ## Antrean berikutnya
@@ -123,6 +162,8 @@ Pemeriksaan penuh tanpa temuan berdampak: 0 dari 3 berturut-turut.
 2. Jalankan `laporanFileYatim` dan tentukan apa yang boleh dibuang.
 3. Setelah backend dirilis: jalankan `laporanMigrasi`. Folder lama jangan dihapus sebelum semuanya sama.
 4. Setelah rilis, hapus satu sesi uji di Drive asli (izin file dan sampah hanya teruji di layanan tiruan) sebelum fitur hapus dipakai untuk tamu.
+
+5. Uji live photo dan AR di Android dan iPhone dengan `docs/uji-live-photo-ar.md`, lalu putuskan apakah masuk alur tamu. Kalau ya, backend harus bisa menerima video (`uploadFile` sekarang hanya JPEG dan PNG).
 
 ## Keputusan
 Pemilik (2026-12-22):
@@ -150,4 +191,6 @@ Dipilih saat pengerjaan round 21-30:
 - Pemeriksaan terakhir sebelum mencetak gagal karena internet putus: tetap dicetak.
 
 ## Belum teruji
+Menu bawah admin di HP asli (sentuhan dan area aman iPhone), live photo dan AR di HP, cetakan asli dan webcam asli.
+
 Kamera dan printer asli, disk yang benar-benar penuh, mode offline di Safari/iPad, `laporanFileYatim`, `laporanMigrasi`, dan folder per tanggal di Drive asli, waktu nyata antrean cetak di Google Sheets asli, fitur round 21-40 di Google Apps Script dan Drive asli (termasuk logo transparan), Safari/iPhone, layar sentuh asli, kamera yang dipasang miring (tidak ada rotasi), dua laptop sebagai stasiun cetak.

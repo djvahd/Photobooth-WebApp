@@ -7,3 +7,4 @@ Thumbs.db
 # Peta kode lokal (dibuat ulang dengan: python -m graphify update .)
 graphify-out/
 .claude/settings.local.json
+percobaan/ar-cetak/vendor/

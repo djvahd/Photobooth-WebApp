@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Percobaan AR foto cetak</title>
+  <style>
+    body { font: 16px system-ui; margin: 0; padding: 16px; }
+    label { display: block; margin: 12px 0; }
+    button, select { font: inherit; padding: 12px 16px; }
+    pre { white-space: pre-wrap; }
+    #layar { position: relative; overflow: hidden; margin: 0 -16px; }
+    #kamera { display: block; width: 100%; height: auto; }
+    #live { position: absolute; left: 0; top: 0; transform-origin: 0 0; object-fit: cover; }
+  </style>
+</head>
+<body>
+  <h1>Percobaan AR foto cetak</h1>
+  <div id="pilih">
+    <label>Foto yang dicetak <input id="foto" type="file" accept="image/*"></label>
+    <label>Live photo (MP4) <input id="video" type="file" accept="video/*"></label>
+    <label>Letak video
+      <select id="letak">
+        <option value="0,0,1,1">Seluruh foto</option>
+        <option value="frame">Kotak pertama frame bawaan</option>
+      </select>
+    </label>
+    <button id="mulai" type="button">Buka kamera</button>
+  </div>
+  <div id="layar" hidden>
+    <video id="kamera" autoplay muted playsinline></video>
+    <video id="live" muted loop playsinline hidden></video>
+  </div>
+  <pre id="hasil"></pre>
+
+  <script type="module">
+    import { olahFoto, lacak, matriksCss } from './ar.js'
+    import { BUILTIN_TEMPLATE } from '../../kiosk/js/templates.js'
+
+    const $ = id => document.getElementById(id)
+    const tulis = t => { $('hasil').textContent += t + '\n' }
+    const { config } = BUILTIN_TEMPLATE
+    const s = config.slots[0]
+    $('letak').options[1].value = [s.x / config.width, s.y / config.height, (s.x + s.w) / config.width, (s.y + s.h) / config.height].join()
+
+    $('mulai').onclick = async () => {
+      if (!$('foto').files[0] || !$('video').files[0]) return tulis('Pilih foto dan live photo dulu.')
+      $('mulai').disabled = true
+      try {
+        const live = $('live')
+        live.src = URL.createObjectURL($('video').files[0])
+        await live.play() // iPhone: pemutaran harus dimulai dari ketukan ini
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
+        const kamera = $('kamera')
+        kamera.srcObject = stream
+        await kamera.play()
+        $('layar').hidden = false
+        kamera.width = kamera.videoWidth
+        kamera.height = kamera.videoHeight
+        tulis(`Kamera ${kamera.width}x${kamera.height}`)
+
+        const img = new Image()
+        img.src = URL.createObjectURL($('foto').files[0])
+        await img.decode()
+        const { buffer, ms } = await olahFoto(img)
+        tulis(`Mengolah foto: ${Math.round(ms)} ms, ${Math.round(buffer.byteLength / 1024)} KB`)
+
+        const [x0, y0, x1, y1] = $('letak').value.split(',').map(Number)
+        const t0 = performance.now()
+        let pertama = true
+        live.style.width = '300px'
+        live.style.height = '300px'
+        await lacak(kamera, buffer, titik => {
+          live.hidden = !titik
+          if (!titik) return
+          if (pertama) tulis(`Dikenali setelah ${Math.round(performance.now() - t0)} ms`)
+          pertama = false
+          const skala = kamera.clientWidth / kamera.width
+          const sudut = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => titik(...p).map(n => n * skala))
+          live.style.transform = matriksCss(300, 300, sudut)
+        })
+        tulis(`Pelacak siap ${Math.round(performance.now() - t0)} ms. Arahkan kamera ke foto cetak.`)
+      } catch (err) {
+        tulis(`Gagal: ${err.message}`)
+        $('mulai').disabled = false
+      }
+    }
+  </script>
+</body>
+</html>

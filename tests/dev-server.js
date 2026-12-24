@@ -20,7 +20,7 @@ const ROOT = path.join(__dirname, '..')
 const PORT = Number(process.env.PORT) || 4173
 const DEV_PASSWORD = 'dev-only'
 const DEV_PAIRING_CODE = '123456'
-const PUBLIC_DIRS = ['kiosk', 'admin', 'download', 'shared']
+const PUBLIC_DIRS = ['kiosk', 'admin', 'download', 'shared', 'percobaan'] // percobaan/ tidak ikut terbit
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json'

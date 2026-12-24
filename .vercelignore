@@ -2,6 +2,7 @@
 gas/
 tests/
 docs/
+percobaan/
 node_modules/
 package.json
 package-lock.json

@@ -62,11 +62,11 @@ export function mount(root) {
   })
 
   root.append(
-    el('header', { class: 'view-head' },
+    el('header', { class: 'view-head session-head' },
       el('div', {}, el('h1', { text: 'Sesi foto' }), count),
       el('div', { class: 'view-tools' }, search, stuckBtn,
         el('button', { class: 'btn btn-outline', type: 'button', text: 'Semua foto per tanggal', onclick: () => openDayFolder(items[0] && items[0].createdAt) }),
-        el('button', { class: 'btn btn-outline', type: 'button', icon: 'arrow-clockwise', text: 'Muat ulang', onclick: () => load(true) }))
+        el('button', { class: 'btn btn-outline', type: 'button', icon: 'arrow-clockwise', 'aria-label': 'Muat ulang', onclick: () => load(true) }, el('span', { text: 'Muat ulang' })))
     ),
     grid,
     el('div', { class: 'center' }, more)

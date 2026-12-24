@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Percobaan live photo</title>
+  <style>
+    body { font: 16px system-ui; max-width: 720px; margin: 0 auto; padding: 16px; }
+    video, img { width: 100%; max-height: 50vh; object-fit: contain; background: #ddd; }
+    #hitung { font-size: 3rem; min-height: 4rem; text-align: center; }
+    button, select, a { font: inherit; padding: 10px 14px; }
+    pre { white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Percobaan live photo</h1>
+  <video id="kamera" autoplay muted playsinline></video>
+  <div id="hitung"></div>
+  <select id="lebar" aria-label="Lebar video">
+    <option value="540">Lebar 540</option>
+    <option value="720" selected>Lebar 720</option>
+    <option value="0">Aliran kamera langsung</option>
+    <option value="-1">Tanpa rekaman (pembanding)</option>
+  </select>
+  <button id="mulai" type="button">Mulai</button>
+  <pre id="hasil"></pre>
+  <video id="putar" controls loop muted playsinline hidden></video>
+  <a id="unduh" download="live-photo.mp4" hidden>Unduh MP4</a>
+  <img id="foto" alt="" hidden>
+
+  <script type="module">
+    import { startCamera, capturePhoto } from '../../kiosk/js/camera.js'
+    import { rekam, jenisMp4 } from './rekam.js'
+
+    const $ = id => document.getElementById(id)
+    const kamera = $('kamera')
+    const ASPECT = 3 / 4
+
+    // satu jepretan seperti di kiosk: hitung mundur 3 detik, lalu capturePhoto yang asli
+    window.jepret = async lebar => {
+      const jeda = []
+      let akhir = performance.now()
+      let ukur = true
+      const tick = t => { jeda.push(t - akhir); akhir = t; if (ukur) requestAnimationFrame(tick) }
+      requestAnimationFrame(t => { akhir = t; requestAnimationFrame(tick) })
+
+      const mulai = performance.now()
+      const rekaman = lebar < 0 ? null : rekam(kamera, { aspect: ASPECT, width: lebar || null })
+      const siap = performance.now() - mulai
+      for (let s = 3; s > 0; s--) {
+        $('hitung').textContent = s
+        await new Promise(r => setTimeout(r, 1000))
+      }
+      const telat = performance.now() - mulai - 3000
+      const t0 = performance.now()
+      const foto = capturePhoto(kamera, 1600, 0.88, ASPECT)
+      const jepretMs = performance.now() - t0
+      ukur = false
+      $('hitung').textContent = ''
+      const t1 = performance.now()
+      const blob = rekaman && await rekaman.stop()
+      const tutupMs = performance.now() - t1
+      const urut = jeda.slice().sort((a, b) => a - b)
+      return {
+        foto, blob,
+        angka: {
+          lebar, siapMs: siap, telatMs: telat, jepretMs, tutupMs, kb: blob ? blob.size / 1024 : null,
+          frame: jeda.length, jedaP95: urut[Math.floor(urut.length * 0.95)], jedaMaks: urut.at(-1), jedaDiAtas50: jeda.filter(x => x > 50).length
+        }
+      }
+    }
+
+    $('mulai').onclick = async () => {
+      $('mulai').disabled = true
+      try {
+        const { foto, blob, angka } = await window.jepret(Number($('lebar').value))
+        $('foto').src = foto
+        $('foto').hidden = false
+        $('putar').hidden = $('unduh').hidden = !blob
+        if (blob) $('putar').src = $('unduh').href = URL.createObjectURL(blob)
+        $('hasil').textContent = Object.entries(angka).map(([k, v]) => `${k}: ${typeof v === 'number' ? Math.round(v * 10) / 10 : v}`).join('\n')
+      } catch (err) {
+        $('hasil').textContent = err.message
+      }
+      $('mulai').disabled = false
+    }
+
+    window.siap = startCamera(kamera).then(() => {
+      $('hasil').textContent = `Kamera ${kamera.videoWidth}x${kamera.videoHeight}, perekam: ${jenisMp4() || 'MP4 tidak didukung browser ini'}`
+      return $('hasil').textContent
+    })
+    window.siap.catch(err => { $('hasil').textContent = err.message })
+  </script>
+</body>
+</html>

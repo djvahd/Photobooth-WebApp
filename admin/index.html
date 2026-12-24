@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
   <meta name="robots" content="noindex">
   <title>Admin · Photobooth</title>
@@ -37,12 +37,18 @@
         <span id="brand-name" class="brand-name">Photobooth</span>
       </div>
       <nav class="nav" aria-label="Menu admin">
-        <a href="#/sesi" data-route="sesi"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#images"/></svg>Sesi foto</a>
-        <a href="#/print" data-route="print" class="print-only"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#printer"/></svg>Antrean print <span id="nav-print-count" class="nav-count" hidden></span></a>
+        <a href="#/sesi" data-route="sesi"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#images"/></svg><span>Sesi<span class="nav-long"> foto</span></span></a>
+        <a href="#/print" data-route="print" class="print-only"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#printer"/></svg><span><span class="nav-long">Antrean </span>print</span> <span id="nav-print-count" class="nav-count" hidden></span></a>
         <a href="#/perangkat" data-route="perangkat"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#device-tablet"/></svg>Perangkat</a>
+        <!-- HP: menu ini terbuka dari tombol Lainnya; layar lebar: isinya tampil biasa -->
+        <button id="nav-more-btn" class="nav-more-btn" type="button" aria-expanded="false" aria-controls="nav-more"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#dots-three"/></svg>Lainnya</button>
+        <div id="nav-more" class="nav-more">
+        <a href="#/siapkan" data-route="siapkan"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#confetti"/></svg>Siapkan acara</a>
         <a href="#/frame" data-route="frame"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#frame-corners"/></svg>Frame</a>
         <a href="#/tema" data-route="tema"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#palette"/></svg>Tema acara</a>
         <a href="#/pengaturan" data-route="pengaturan"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#gear-six"/></svg>Pengaturan</a>
+        <button class="btn btn-sm btn-outline mode-toggle" type="button"></button>
+        </div>
       </nav>
       <button class="btn btn-sm btn-outline mode-toggle" type="button"></button>
     </aside>

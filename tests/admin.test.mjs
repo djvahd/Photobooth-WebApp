@@ -77,11 +77,13 @@ globalThis.IntersectionObserver = class { observe() {} disconnect() {} }
 globalThis.setInterval = () => 0 // tanpa polling: tiap langkah dijalankan tes ini
 
 let slowQuery = '' // pencarian sesi yang dijawab lambat
+let statusDown = false // hanya getStatus yang gagal
 let expired = false // server menolak token admin
 globalThis.fetch = async (_, { body: text }) => {
   await sleep(1)
   const { action, query } = JSON.parse(text)
   if (action === 'listSessions' && slowQuery && query === slowQuery) await sleep(600)
+  if (statusDown && action === 'getStatus') throw new Error('putus')
   const reply = expired && action !== 'adminLogin'
     ? JSON.stringify({ ok: false, error: { code: 'unauthorized', message: 'habis' } })
     : gas.doPost({ postData: { contents: text } }).text
@@ -201,6 +203,9 @@ await press(top(), 'Simpan')
 check('tema sudah diubah admin lain → ditanya, belum tertimpa', await until(() => dialogs().length === 2) && themeName() === 'Tema admin lain')
 await press(top(), 'Timpa')
 check('tema ditimpa setelah setuju', await until(() => themeName() === 'Tema saya') && await until(() => !top()))
+check('HP: halaman Tema ada di menu Lainnya, tombolnya ditandai', $('nav-more-btn').classList.contains('is-active'))
+$('nav-more-btn').click()
+check('HP: tombol Lainnya membuka dan menutup menunya', $('nav-more').classList.contains('is-open') && $('nav-more-btn').attrs['aria-expanded'] === 'true' && ($('nav-more-btn').click(), !$('nav-more').classList.contains('is-open')))
 
 /* ---------- 4. sesi yang tertahan ---------- */
 const jpg = 'data:image/jpeg;base64,eA=='
@@ -255,6 +260,65 @@ await sleep(700)
 check('memuat halaman berikutnya tidak membatalkan pencarian yang ditunggu', sessionCards().length === 1 && sessionCards()[0].includes('sesi-tertahan'), `${sessionCards().length} kartu`)
 slowQuery = ''
 
+/* ---------- status dan peringatan ---------- */
+const { startStatus, stopStatus } = await import('../admin/js/status.js')
+const [bar, banner] = [new Node('div'), new Node('div')]
+const linkTo = (box, text) => { const a = box.all(n => n.tag === 'a' && n.textContent.includes(text))[0]; return a && a.attrs.href }
+kiosk('heartbeat', { info: { pendingUploads: 1, failedUploads: 1 } })
+const refreshBar = startStatus(bar, banner)
+await until(() => bar.children.length)
+check('status membuka halaman terkait', linkTo(bar, 'Kiosk online') === '#/perangkat' && linkTo(bar, 'Menunggu upload') === '#/perangkat' && linkTo(bar, 'Antrean print') === '#/print' && linkTo(bar, 'Stasiun cetak') === '#/print', bar.textContent)
+check('peringatan membuka halaman terkait', linkTo(banner, 'gagal diupload') === '#/perangkat', banner.textContent)
+const uploads = bar.children[1]
+await refreshBar()
+check('status yang sama tidak ditulis ulang', bar.children[1] === uploads)
+let focused = null
+Node.prototype.focus = function () { focused = this }
+document.activeElement = uploads
+kiosk('heartbeat', { info: { pendingUploads: 3 } })
+await refreshBar()
+check('angka berubah → fokus keyboard tetap di status yang sama', bar.children[1] !== uploads && focused === bar.children[1] && focused.textContent === 'Menunggu upload: 3' && banner.hidden, bar.textContent)
+/* ---------- panduan "Siapkan acara" ---------- */
+const steps = () => content.all(n => n.tag === 'li').map(li => ({ text: li.textContent, href: li.all(n => n.tag === 'a')[0].attrs.href }))
+const step = title => steps().find(s => s.text.startsWith(title)) || { text: '' }
+other('saveSettings', { settings: { printerEnabled: false } })
+location.hash = '#/siapkan'
+window.dispatchEvent(new Event('hashchange'))
+await until(() => steps().length === 5)
+check('panduan: tema aktif disebut', step('Tema acara').text.includes('"Tema saya" sedang aktif') && step('Tema acara').text.includes('Siap'), JSON.stringify(steps()))
+check('panduan: printer dimatikan bukan pekerjaan yang tersisa', step('Printer').text.includes('Tidak dipakai') && step('Printer').href === '#/pengaturan', step('Printer').text)
+check('panduan: PIN belum dipasang → diarahkan ke Pengaturan', step('PIN kiosk').text.includes('Perlu diatur') && step('PIN kiosk').href === '#/pengaturan')
+check('panduan: kiosk online', step('Kiosk').text.includes('1 kiosk online'), step('Kiosk').text)
+other('saveSettings', { settings: { printerEnabled: true } })
+kiosk('heartbeat', { info: { cameraMissing: 'Webcam USB' } })
+await refreshBar()
+await until(() => step('Printer').text.includes('Stasiun cetak offline'))
+check('panduan ikut berubah saat status berubah', step('Kiosk').text.includes('Bermasalah') && step('Kiosk').text.includes('Webcam USB') && step('Printer').text.includes('Stasiun cetak offline'))
+const { setupSteps } = await import('../admin/js/views/setup.js')
+const old = { settings: { autoPrint: false }, templates: [], themes: { activeId: '', items: [] }, status: { devices: [], admin: null, printQueue: {} } }
+const at = new Date().toISOString()
+const live = (settings, info, devices) => setupSteps({ ...old, settings, status: { devices, admin: { at, info: { printStation: true, ...info } }, printQueue: {} } })
+const printer = (settings, info) => live(settings, info, []).find(s => s.title === 'Printer')
+check('panduan printer: cetak otomatis mati → diarahkan ke Sesi foto atau Pengaturan', printer({ autoPrint: false }).text.includes('dari Sesi foto') && printer({ autoPrint: false }).href === '#/pengaturan')
+check('panduan printer: otomatis, dijeda, dan error', printer({ autoPrint: true, autoPrintCopies: 2 }).text.includes('2 lembar') && printer({}, { paused: true }).state === 'todo' && printer({}, { lastError: 'Kertas habis' }).state === 'bad')
+const mixed = live({}, {}, [{ id: 'a', name: 'Aula', heartbeat: { at, info: {} } }, { id: 'b', name: 'Lobi', heartbeat: null }]).at(-1)
+check('panduan kiosk: satu dari dua offline → belum siap dan namanya disebut', mixed.state === 'todo' && mixed.text.includes('Offline: Lobi'))
+check('panduan jalan dengan backend lama dan akun kosong', setupSteps(old).map(s => s.title).join() === 'Tema acara,Frame,Printer,Kiosk' && setupSteps(old).every(s => s.state === 'todo'))
+statusDown = true
+await refreshBar()
+check('server putus → panduan memberi tahu keadaannya mungkin usang', content.textContent.includes('mungkin sudah berubah') && steps().length === 5)
+window.dispatchEvent(new Event('hashchange'))
+check('getStatus gagal saat membuka panduan → bisa dicoba lagi', await until(() => button(content, 'Coba lagi')))
+statusDown = false
+await press(content, 'Coba lagi')
+check('coba lagi → panduan tampil', await until(() => steps().length === 5))
+location.hash = '#/sesi'
+window.dispatchEvent(new Event('hashchange'))
+await until(() => sessionCards().length)
+const again = content.all(n => n.tag === 'input' && n.type === 'search')[0]
+type(again, 'tertahan')
+await until(() => sessionCards().length === 1)
+
 /* ---------- 5. menghapus sesi ---------- */
 sessionCards() // hasil pencarian terakhir: sesi-tertahan
 content.all(n => n.className === 'session-card')[0].click()
@@ -279,6 +343,7 @@ await press(top(), 'Selesaikan penghapusan')
 await press(top(), 'Hapus sesi')
 check('setuju → sesi terhapus dan hilang dari daftar', await until(() => !top() && sessionCards().length === 0) && !exists())
 
+stopStatus()
 console.log(results.join('\n'))
 const fails = results.filter(r => r.startsWith('FAIL'))
 console.log(`\n${results.length - fails.length}/${results.length} lolos (admin)`)

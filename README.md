@@ -157,13 +157,15 @@ Kalau muncul "Terlalu banyak percobaan", tunggu 5 menit atau jalankan fungsi **b
 | **Sesi foto** | Daftar & pencarian sesi, detail foto, QR/link download untuk tamu, tombol cetak |
 | **Antrean print** | Stasiun cetak, antrean, cetak ulang / batalkan / tandai selesai, riwayat |
 | **Perangkat** | Tambah kiosk (kode pairing 6 digit), status online, upload tertunda, cabut akses |
+| **Siapkan acara** | Kesiapan tema, frame, printer, PIN, dan kiosk saat ini, dengan link ke halaman yang mengaturnya |
 | **Frame** | Upload PNG frame → kotak foto terdeteksi otomatis → geser/ubah ukuran → pratinjau → simpan |
 | **Tema acara** | Nama acara, tagline, logo, warna, dan pilihan frame; satu tema aktif untuk kiosk dan halaman unduh; admin punya mode terang/gelap sendiri |
 | **Pengaturan** | Saklar "Pakai printer", cetak otomatis setiap sesi, notifikasi browser, keluar |
 
 Bar status di atas selalu menampilkan kiosk online, upload tertunda, antrean print, dan status printer.
 Masalah (kiosk offline, upload/print gagal, printer dijeda/offline) muncul sebagai **banner merah**,
-bunyi, dan notifikasi browser (aktifkan di Pengaturan).
+bunyi, dan notifikasi browser (aktifkan di Pengaturan). Status dan peringatan bisa ditekan untuk membuka halaman terkait.
+Di HP, menunya pindah ke bawah layar; Frame, Tema acara, dan Pengaturan ada di **Lainnya**.
 
 ### Stasiun cetak (laptop yang tersambung ke printer)
 
