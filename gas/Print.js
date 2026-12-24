@@ -162,13 +162,13 @@ function saveSettings_(body) {
   return withLock_(() => {
     // field yang tidak dikirim (admin versi lama) tetap memakai nilai tersimpan
     const old = readSettings_()
-    const settings = {
+    const settings = Object.assign({
       printerEnabled: input.printerEnabled === undefined ? old.printerEnabled : !!input.printerEnabled,
       autoPrint: input.autoPrint === undefined ? old.autoPrint : !!input.autoPrint,
       autoPrintCopies: int_(input.autoPrintCopies, 'Jumlah cetak otomatis', { min: 1, max: 10, def: old.autoPrintCopies }),
       kioskPin: input.kioskPin === undefined ? old.kioskPin : kioskPin_(input.kioskPin),
       livePhoto: input.livePhoto === undefined ? old.livePhoto : !!input.livePhoto
-    }
+    }, retention_(input, old))
     setProp_('SETTINGS', JSON.stringify(settings))
 
     let cancelledJobs = 0
@@ -198,5 +198,5 @@ function clearPrintQueue_() {
 // yang perlu diketahui kiosk; getSettings tetap khusus admin
 function kioskConfig_() {
   const settings = readSettings_()
-  return { autoPrint: settings.printerEnabled && settings.autoPrint, theme: activeTheme_(), pin: settings.kioskPin, livePhoto: settings.livePhoto }
+  return { autoPrint: settings.printerEnabled && settings.autoPrint, theme: activeTheme_(), pin: settings.kioskPin, livePhoto: settings.livePhoto, retentionDays: settings.retentionDays }
 }

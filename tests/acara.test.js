@@ -12,7 +12,9 @@ const GB = 1024 ** 3
 
 gas.setup()
 store.props.ADMIN_PASSWORD = 'tes'
-const adminToken = call('adminLogin', { password: 'tes' }).data.adminToken
+let adminToken = ''
+const adminLogin = () => { adminToken = call('adminLogin', { password: 'tes' }).data.adminToken }
+adminLogin()
 const admin = (action, body) => call(action, Object.assign({ adminToken }, body))
 const ss = store.sheets.get(store.props.SPREADSHEET_ID)
 const deviceToken = call('pairDevice', { code: admin('createPairingCode').data.code, name: 'Kiosk tes' }).data.deviceToken
@@ -166,6 +168,43 @@ async function main() {
     const after = await run(files)
     check('sesi yang dihapus di tengah jalan dilewati, bukan gagal', !after.failed.length && after.names.length === files.length - 3)
     check('unduhan dibatalkan → tidak ada ZIP separuh jadi', !(await run(files, { alive: () => false })).parts.length)
+  }
+
+  /* ---------- batas simpan foto ---------- */
+  {
+    const vm = require('vm')
+    const setDays = retentionDays => admin('saveSettings', { settings: { retentionDays } })
+    const later = days => vm.runInContext(`var __R = __R || Date; Date = class extends __R { constructor(...a) { a.length ? super(...a) : super(__R.now() + ${days * DAY}) } static now() { return __R.now() + ${days * DAY} } }`, ctx)
+    const s = newSession({ event: 'Lama' })
+    const pending = newSession({ event: 'Lama', finish: false })
+    const down = () => call('getDownload', { token: s.downloadToken }).data
+    const beat = () => call('heartbeat', { deviceToken }).data.config
+    const kept = () => admin('listSessions', { event: 'Lama' }).data.total
+
+    check('bawaan mati: tamu tidak diberi batas, daftarnya kosong', admin('getSettings').data.retentionDays === 0 && down().expiresAt === '' && beat().retentionDays === 0)
+    later(5000)
+    check('mati → tidak ada yang lewat batas walau bertahun-tahun', admin('listExpired').data.total === 0 && admin('listExpired').data.nextAt === null)
+    later(0)
+    check('batas terlalu pendek atau aneh ditolak', !setDays(3).ok && !setDays(-1).ok && !setDays('x').ok && admin('getSettings').data.retentionDays === 0)
+
+    later(40)
+    adminLogin()
+    check('batas dipasang → sesi lama dihitung dari sekarang, bukan langsung habis', setDays(30).ok && admin('listExpired').data.total === 0)
+    const left = (Date.parse(down().expiresAt) - Date.now()) / DAY
+    check('tamu melihat tanggalnya walau jawabannya dari cache', Math.abs(left - 70) < 0.01 && beat().retentionDays === 30, left)
+    admin('saveSettings', { settings: { autoPrint: false } })
+    check('admin lama menyimpan pengaturan lain → batas tidak berubah', admin('getSettings').data.retentionDays === 30 && Math.abs((Date.parse(down().expiresAt) - Date.now()) / DAY - 70) < 0.01)
+
+    later(69); adminLogin()
+    check('sehari sebelum batas → belum masuk daftar, tanggal berikutnya disebut', admin('listExpired').data.total === 0 && !!admin('listExpired').data.nextAt)
+    later(71); adminLogin()
+    const list = admin('listExpired').data
+    check('lewat batas → masuk daftar, yang belum lengkap tidak', list.items.some(i => i.id === s.sessionId) && !list.items.some(i => i.id === pending.sessionId) && list.items.every(i => i.status === 'complete'))
+    check('membuka daftar tidak menghapus apa pun', kept() === 2 && down().status === 'complete')
+    check('daftar hanya untuk admin', err(call('listExpired', { deviceToken })) === 'unauthorized')
+    setDays(0)
+    check('batas dimatikan → daftar kosong lagi', admin('listExpired').data.total === 0 && down().expiresAt === '')
+    later(0); adminLogin()
   }
 
   check('tulisan Sheets selalu di-flush sebelum lock dilepas', store.unsafeReleases === 0)

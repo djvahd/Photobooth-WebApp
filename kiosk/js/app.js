@@ -834,6 +834,8 @@ function showDone(url) {
   const qr = qrcode(0, 'M')
   qr.addData(url)
   qr.make()
+  $('done-limit').hidden = !config.retentionDays
+  $('done-limit-days').textContent = config.retentionDays || ''
   // SVG dibuat dari URL milik sendiri (bukan input pengguna)
   $('qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 0, scalable: true })
   if (PREVIEW) $('done-note').textContent = 'Ini pratinjau: foto tidak disimpan, jadi QR ini tidak membuka apa pun.'
@@ -913,7 +915,16 @@ function renderStatus(state) {
 // status dari admin, dibawa balasan heartbeat; backend lama tidak mengirimnya
 const AUTO_PRINT_KEY = 'pb.kiosk.autoPrint' // tetap diketahui setelah refresh saat offline
 const LIVE_KEY = 'pb.kiosk.livePhoto'
-let config = { autoPrint: localStorage.getItem(AUTO_PRINT_KEY) === '1', livePhoto: localStorage.getItem(LIVE_KEY) === '1' }
+const EXTRAS_KEY = 'pb.kiosk.extras' // pengaturan lain: { retentionDays }
+let config = { ...readExtras(), autoPrint: localStorage.getItem(AUTO_PRINT_KEY) === '1', livePhoto: localStorage.getItem(LIVE_KEY) === '1' }
+
+function readExtras() {
+  try {
+    return JSON.parse(localStorage.getItem(EXTRAS_KEY)) || {}
+  } catch (err) {
+    return {}
+  }
+}
 
 async function sendHeartbeat() {
   if (!getDevice() || PREVIEW) return
@@ -934,6 +945,7 @@ async function sendHeartbeat() {
     config = beat.config || {}
     localStorage.setItem(AUTO_PRINT_KEY, config.autoPrint ? '1' : '0')
     localStorage.setItem(LIVE_KEY, config.livePhoto ? '1' : '0')
+    localStorage.setItem(EXTRAS_KEY, JSON.stringify({ retentionDays: config.retentionDays }))
     renderPrintNote()
     storePin(config.pin)
     handleRetryRequest(config.retryUploads).catch(err => console.error('Permintaan coba lagi gagal dijalankan:', err))
@@ -1216,7 +1228,7 @@ async function startPreview() {
     const [found, settings] = await Promise.all([previewTheme(), previewApi('getSettings', {})])
     if (!found) return previewFailed('Tema ini sudah dihapus.')
     latestTheme = found
-    config = { livePhoto: settings.livePhoto, autoPrint: settings.printerEnabled !== false && settings.autoPrint }
+    config = { retentionDays: settings.retentionDays, livePhoto: settings.livePhoto, autoPrint: settings.printerEnabled !== false && settings.autoPrint }
   } catch (err) {
     return previewFailed(err.code === 'unauthorized' ? undefined : 'Pratinjau belum bisa dimuat. Periksa internet, lalu muat ulang halaman ini.')
   }

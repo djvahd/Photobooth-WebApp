@@ -518,6 +518,20 @@ body.printer-off .print-only { display: none !important; }
   border: 1px solid var(--line);
 }
 
+/* ===== foto lewat batas ===== */
+.expired-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 45dvh;
+  overflow: auto;
+  display: grid;
+  gap: 8px;
+}
+
+.expired-list li { display: flex; align-items: center; gap: 12px; }
+.expired-list img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; }
+
 /* ===== perangkat ===== */
 .device-list {
   display: grid;

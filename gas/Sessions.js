@@ -225,7 +225,7 @@ function getDownload_(body) {
   const cached = cache.get('dl_' + token)
   if (cached) {
     const saved = JSON.parse(cached)
-    if ((saved.videos || []).filter(Boolean).length >= Number(cache.get('vid_' + token) || 0)) return saved
+    if ((saved.videos || []).filter(Boolean).length >= Number(cache.get('vid_' + token) || 0)) return withExpiry_(saved)
   }
 
   const row = table_('Sessions').findBy('downloadToken', token)
@@ -256,7 +256,12 @@ function getDownload_(body) {
     theme
   }
   cache.put('dl_' + token, JSON.stringify(result), DOWNLOAD_CACHE_TTL)
-  return result
+  return withExpiry_(result)
+}
+
+// tidak ikut di-cache: batasnya bisa baru saja diubah admin
+function withExpiry_(result) {
+  return Object.assign({ expiresAt: expiresAt_(result.createdAt, readSettings_()) }, result)
 }
 
 // Isi satu live photo. Drive menolak video yang dipasang di halaman lain (403), jadi pemutarannya lewat sini;

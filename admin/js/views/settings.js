@@ -3,18 +3,20 @@ import { adminApi, logout } from '../auth.js'
 import { setPrinterOff } from '../printer.js'
 import { el, fill, toast, errorState, confirmDialog } from '../ui.js'
 import { api } from '../../../shared/api.js'
+import { retentionCard } from './expired.js'
 import { PIN_PATTERN, makePin } from '../../../shared/pin.js'
 
 export function mount(root) {
   const printCard = el('section', { class: 'card' }, el('p', { class: 'muted', text: 'Memuat…' }))
   const liveCard = el('section', { class: 'card', hidden: true })
   const pinCard = el('section', { class: 'card', hidden: true })
+  const retentionBox = el('section', { class: 'card', hidden: true })
   const notifCard = el('section', { class: 'card' })
   const accountCard = el('section', { class: 'card' })
 
   root.append(
     el('header', { class: 'view-head' }, el('h1', { text: 'Pengaturan' })),
-    el('div', { class: 'settings-grid' }, printCard, liveCard, pinCard, notifCard, accountCard)
+    el('div', { class: 'settings-grid' }, printCard, liveCard, pinCard, retentionBox, notifCard, accountCard)
   )
 
   async function loadPrint() {
@@ -28,6 +30,7 @@ export function mount(root) {
 
     renderPin(settings.kioskPinSet)
     renderLive(settings.livePhoto)
+    renderRetention(settings)
 
     const auto = el('input', { type: 'checkbox', checked: settings.autoPrint })
     const copies = el('select', { class: 'input input-sm' },
@@ -109,6 +112,11 @@ export function mount(root) {
       el('h2', { text: 'Live photo' }),
       el('label', { class: 'switch' }, toggle, el('span', { text: 'Rekam live photo' })),
       el('p', { class: 'muted', text: 'Kiosk merekam video pendek tanpa suara selama hitung mundur, dan memberi tahu tamu sebelum mulai. Video dikirim paling akhir, jadi foto dan cetak tidak menunggunya.' }))
+  }
+
+  function renderRetention(settings) {
+    retentionBox.hidden = settings.retentionDays === undefined // backend lama
+    if (!retentionBox.hidden) fill(retentionBox, ...retentionCard(settings, renderRetention))
   }
 
   function renderPin(isSet) {

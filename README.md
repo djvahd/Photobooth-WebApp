@@ -180,12 +180,23 @@ Kalau muncul "Terlalu banyak percobaan", tunggu 5 menit atau jalankan fungsi **b
 | **Frame** | Upload PNG frame → kotak foto terdeteksi otomatis → geser/ubah ukuran → pratinjau → simpan |
 | **Acara** | Rekap per acara (sesi, foto, lembar dicetak, jam tersibuk), daftar sesinya, dan **Unduh semua foto** jadi ZIP per 300 MB langsung dari browser. Acara = nama tema saat tamu berfoto |
 | **Tema acara** | Nama acara, tagline, logo, warna, dan pilihan frame; satu tema aktif untuk kiosk dan halaman unduh; admin punya mode terang/gelap sendiri. **Coba di layar kiosk** membuka tema di tab baru sebelum diaktifkan, tanpa menyentuh kiosk tamu; **Salin** memakai tema lama sebagai awal tema baru |
-| **Pengaturan** | Saklar "Pakai printer", cetak otomatis setiap sesi, saklar live photo, PIN kiosk, notifikasi browser, keluar |
+| **Pengaturan** | Saklar "Pakai printer", cetak otomatis setiap sesi, saklar live photo, PIN kiosk, batas simpan foto, notifikasi browser, keluar |
 
 Bar status di atas selalu menampilkan kiosk online, upload tertunda, antrean print, dan status printer.
 Masalah (kiosk offline, upload/print gagal, printer dijeda/offline) muncul sebagai **banner merah**,
 bunyi, dan notifikasi browser (aktifkan di Pengaturan). Status dan peringatan bisa ditekan untuk membuka halaman terkait.
 Di HP, menunya pindah ke bawah layar; Frame, Tema acara, dan Pengaturan ada di **Lainnya**.
+
+### Batas simpan foto (mati secara bawaan)
+
+Dinyalakan di **Pengaturan → Batas simpan foto**. Tidak ada foto yang terhapus sendiri:
+
+1. Halaman unduh menampilkan tanggal batasnya, dan layar QR kiosk menyebut jumlah harinya.
+2. Batas dihitung sejak foto diambil, tapi tidak lebih awal dari hari aturannya dipasang atau diubah.
+3. **Lihat foto yang lewat batas** menampilkan daftarnya. Foto baru dibuang setelah kamu menekan **Buang**:
+   berkasnya masuk sampah Google Drive (30 hari), dan link tamunya langsung mati.
+
+Sesi yang belum lengkap tidak pernah masuk daftar itu.
 
 ### Stasiun cetak (laptop yang tersambung ke printer)
 

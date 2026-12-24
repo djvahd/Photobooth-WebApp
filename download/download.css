@@ -196,6 +196,12 @@ body {
   gap: 10px;
 }
 
+.expires {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
 .tip {
   text-align: center;
   font-size: 0.9rem;

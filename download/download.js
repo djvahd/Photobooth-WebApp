@@ -126,6 +126,10 @@ function render(data, token) {
     $('taken-at').textContent = 'Diambil ' + date.toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' })
   }
 
+  // backend lama tidak mengirimnya; kosong = tidak dibatasi
+  $('expires-at').hidden = !data.expiresAt
+  if (data.expiresAt) $('expires-at').textContent = `Unduh sebelum ${new Date(data.expiresAt).toLocaleDateString('id-ID', { dateStyle: 'long' })}. Setelah itu fotonya bisa dihapus penyelenggara.`
+
   // foto satuan baru dimuat setelah foto final tampil, supaya tidak berebut koneksi
   const startPhotos = []
   let finalSettled = false
