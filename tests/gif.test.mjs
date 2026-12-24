@@ -1,5 +1,5 @@
 // Tes perakit GIF halaman unduh (download/gif.js): hasilnya dibaca ulang oleh pembaca GIF terpisah di berkas ini.
-import { encodeGif, needsGif } from '../download/gif.js'
+import { encodeGif, needsGif, photosToGif } from '../download/gif.js'
 
 const results = []
 const check = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? '  → ' + extra : ''}`)
@@ -81,6 +81,39 @@ const image = (w, h, color) => {
   check('ada live photo, walau cuma satu: tanpa GIF', !needsGif(photos, [null, {}, null], false))
   check('live photo masih ditunggu: GIF ditahan', !needsGif(photos, [], true))
   check('satu foto: tanpa GIF', !needsGif([{}], [], false))
+}
+
+{
+  // foto → GIF, dengan Drive, kanvas, dan pembaca gambar tiruan
+  let calls = []
+  let open = 0
+  let most = 0
+  let driveOk = true
+  globalThis.fetch = async url => {
+    calls.push(String(url))
+    most = Math.max(most, ++open)
+    await new Promise(resolve => setTimeout(resolve, 5))
+    open--
+    if (!driveOk) throw new TypeError('ditolak')
+    return new Response(new Blob(['x'], { type: 'image/jpeg' }))
+  }
+  globalThis.createImageBitmap = async () => ({ width: 8, height: 6, close() {} })
+  globalThis.document = { createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: (x, y, w, h) => image(w, h, () => [9, 9, 9]) }) }) }
+  const photos = ['a', 'b', 'c'].map(id => ({ id }))
+
+  const blob = await photosToGif(photos, () => true)
+  check('tiga foto jadi GIF tiga gambar', decode(new Uint8Array(await blob.arrayBuffer())).frames.length === 3)
+  check('foto diambil satu per satu', most === 1, `${most} sekaligus`)
+
+  calls = []
+  driveOk = false
+  const failed = await photosToGif(photos, () => true).then(() => false, () => true)
+  check('Drive menolak → GIF batal tanpa meminta foto ke backend', failed && calls.length === 1 && calls[0].includes('googleusercontent'), `${calls.length} permintaan`)
+
+  calls = []
+  driveOk = true
+  const dropped = await photosToGif(photos, () => calls.length < 1)
+  check('link berganti → berhenti mengambil foto', dropped === null && calls.length === 1, `${calls.length} permintaan`)
 }
 
 console.log(results.join('\n'))

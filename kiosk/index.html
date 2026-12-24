@@ -13,6 +13,7 @@
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
+  <div id="preloader" class="preloader" aria-hidden="true"><img src="../shared/logo.svg" alt=""><span></span></div>
   <p id="preview-note" class="preview-note" role="status" hidden>Pratinjau tema · foto tidak disimpan. Tutup tab ini kalau sudah selesai.</p>
   <main class="kiosk">
 
@@ -68,9 +69,11 @@
         </div>
         <span></span>
       </header>
-      <div id="frames-loading" class="loading" role="status" hidden>
-        <div class="spinner" aria-hidden="true"></div>
-        <p class="muted">Memuat pilihan frame…</p>
+      <div id="frames-loading" class="frame-grid" hidden>
+        <p class="sr-only" role="status">Memuat pilihan frame…</p>
+        <div class="frame-card is-ghost" aria-hidden="true"><div class="frame-thumb skeleton"></div><span class="skeleton skeleton-line"></span></div>
+        <div class="frame-card is-ghost" aria-hidden="true"><div class="frame-thumb skeleton"></div><span class="skeleton skeleton-line"></span></div>
+        <div class="frame-card is-ghost" aria-hidden="true"><div class="frame-thumb skeleton"></div><span class="skeleton skeleton-line"></span></div>
       </div>
       <div id="frame-grid" class="frame-grid"></div>
       <p id="frames-error" class="error-text center" role="alert" hidden></p>

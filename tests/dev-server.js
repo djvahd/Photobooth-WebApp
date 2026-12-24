@@ -10,6 +10,7 @@
 //   POST /__dev {"offline":true}                  semua panggilan API putus
 //   POST /__dev {"fail":{"uploadFile":"internal"}} action tertentu dibalas error itu
 //   POST /__dev {"delayMs":3000}                  balasan lambat
+//   POST /__dev {"fileDelayMs":5000}              gambar lambat dimuat
 //   POST /__dev {}                                normal kembali
 const http = require('http')
 const fs = require('fs')
@@ -134,6 +135,7 @@ http.createServer(async (req, res) => {
       return send(res, 200, TYPES['.json'], JSON.stringify(chaos))
     }
     if (url.pathname.startsWith('/__file/')) {
+      if (chaos.fileDelayMs) await new Promise(r => setTimeout(r, chaos.fileDelayMs))
       const f = store.files.get(url.pathname.slice(8))
       if (!f || !f.bytes || f.trashed || !String(f.sharing).startsWith('ANYONE')) return send(res, 404, 'text/plain', '404')
       return send(res, 200, f.mime, Buffer.from(f.bytes.map(b => (b + 256) % 256)))

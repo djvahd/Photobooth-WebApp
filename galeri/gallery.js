@@ -1,5 +1,6 @@
 // gallery.js — galeri layar besar: /galeri/#k=<kunci>, link-nya dari admin (Pengaturan).
 // Hanya menampilkan foto yang disetujui tamu di kiosk; penyaringannya di backend (gas/Gallery.js).
+import { hidePreloader } from '../shared/preloader.js'
 import { api } from '../shared/api.js'
 import { applyTheme, themeLogo } from '../shared/theme.js'
 import { pickPage } from './pages.js'
@@ -17,7 +18,10 @@ let photos = []
 let page = []
 let turn = 0
 
-const say = text => { $('message').textContent = text }
+const say = text => {
+  $('message').textContent = text
+  if (text) wall.querySelectorAll('.skeleton').forEach(s => s.remove()) // tidak ada foto yang akan datang sebentar lagi
+}
 
 function readKey() {
   const key = new URLSearchParams(location.hash.slice(1)).get('k')
@@ -97,6 +101,7 @@ function showPage() {
     return { id: p.id, aspect: img.naturalWidth / img.naturalHeight, last: shownAt.get(p.id) || 0 }
   })
   const next = pickPage(ready, wall.clientWidth / wall.clientHeight, 0.02 * innerWidth / wall.clientHeight)
+  if (!next.length && !page.length) return // foto pertama belum ada: bentuk kosongnya tetap tampil
   if (next.length && next.length === page.length && next.every(id => page.includes(id))) return
   page = next
   turn++
@@ -121,5 +126,6 @@ document.addEventListener('click', () => { if (!document.fullscreenElement) docu
 window.addEventListener('hashchange', refresh)
 
 keepAwake()
+hidePreloader()
 loop()
 setInterval(showPage, PAGE_MS)

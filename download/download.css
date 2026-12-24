@@ -73,6 +73,38 @@ body {
   font-size: 1.5rem;
 }
 
+.state,
+#gif-section {
+  animation: enter-up 0.35s ease;
+}
+
+#state-ready .ready-head {
+  animation: enter-fade 0.35s ease; /* fotonya sendiri muncul dari bingkai kosong */
+}
+
+/* bentuk kosong saat halaman baru dibuka */
+.ready-head .skeleton {
+  width: 38%;
+  margin: 0 auto;
+}
+
+.ready-head .skeleton-title {
+  width: 76%;
+  height: 2.1rem;
+}
+
+.skeleton-btn {
+  flex: 1;
+  height: 56px;
+  border-radius: 999px;
+}
+
+.wait-photo {
+  width: 96px;
+  aspect-ratio: 2 / 3;
+  border-radius: 8px;
+}
+
 .spinner {
   width: 48px;
   height: 48px;
@@ -121,6 +153,37 @@ body {
   border-radius: 8px;
   background: var(--surface-2);
   min-height: 160px;
+}
+
+.final-media {
+  max-width: 100%;
+}
+
+/* ukurannya kira-kira sebesar fotonya, supaya tombol di bawahnya tidak melompat jauh */
+.final-media.is-waiting {
+  display: grid;
+  place-items: center;
+  width: min(100%, 46vh);
+  aspect-ratio: 2 / 3;
+  border-radius: 8px;
+}
+
+.final-wait {
+  display: none;
+}
+
+.final-media.is-waiting .final-wait {
+  display: block;
+  margin: 0;
+}
+
+.final-media.is-waiting img {
+  position: absolute; /* belum ikut menentukan ukuran bingkai */
+}
+
+.final-media img,
+.photo-media img {
+  transition: opacity 0.3s;
 }
 
 .final-actions {

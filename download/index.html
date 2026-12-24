@@ -15,6 +15,7 @@
   <script type="module" src="download.js"></script>
 </head>
 <body>
+  <div id="preloader" class="preloader" aria-hidden="true"><img src="../shared/logo.svg" alt=""><span></span></div>
   <main class="page">
     <header class="brand">
       <div id="brand-logo" class="brand-logo" hidden><img id="brand-logo-img" alt=""></div>
@@ -23,14 +24,21 @@
     </header>
 
     <!-- memuat -->
-    <section id="state-loading" class="state card">
-      <div class="spinner" aria-hidden="true"></div>
-      <p class="muted">Memuat fotomu…</p>
+    <section id="state-loading" class="ready">
+      <p class="sr-only" role="status">Memuat fotomu…</p>
+      <div class="ready-head" aria-hidden="true">
+        <span class="skeleton skeleton-line"></span>
+        <span class="skeleton skeleton-title"></span>
+      </div>
+      <div class="final card" aria-hidden="true">
+        <div class="final-media is-waiting"></div>
+        <div class="final-actions"><span class="skeleton skeleton-btn"></span><span class="skeleton skeleton-btn"></span></div>
+      </div>
     </section>
 
     <!-- foto belum selesai diupload -->
     <section id="state-processing" class="state card" hidden>
-      <div class="spinner" aria-hidden="true"></div>
+      <div class="wait-photo is-waiting" aria-hidden="true"></div>
       <h1 id="processing-title">Fotomu sedang dikirim</h1>
       <p id="processing-text" class="muted">Halaman ini menampilkan fotomu begitu siap. Biarkan tetap terbuka ya.</p>
       <p id="processing-detail" class="chip is-warn">Menunggu foto dari photobooth…</p>
@@ -60,7 +68,10 @@
       </div>
 
       <figure class="final card">
-        <img id="final-img" alt="Foto photobooth dengan frame">
+        <div class="final-media is-waiting">
+          <img id="final-img" alt="Foto photobooth dengan frame">
+          <p class="final-wait muted">Memuat fotomu…</p>
+        </div>
         <p id="final-error" class="muted" hidden>Foto tidak bisa ditampilkan di sini. Coba ketuk <b>Download foto</b>, atau muat ulang halaman.</p>
         <div class="final-actions">
           <a id="final-download" class="btn btn-primary btn-lg" href="#" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="../shared/icons.svg#download-simple"/></svg>Download foto</a>

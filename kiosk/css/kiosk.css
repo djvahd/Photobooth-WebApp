@@ -22,6 +22,22 @@ body {
   gap: clamp(12px, 2vh, 24px);
 }
 
+/* tiap layar yang muncul: geser searah alurnya (arahnya dari show() di app.js) */
+.screen {
+  animation: enter-next 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+[data-dir="back"] .screen {
+  animation-name: enter-back;
+}
+
+/* kamera tidak digeser supaya gambarnya tidak tersendat; layar awal bukan bagian dari urutan */
+#screen-pair,
+#screen-home,
+#screen-camera {
+  animation-name: enter-fade;
+}
+
 .screen-center {
   align-items: center;
   justify-content: center;
@@ -229,16 +245,6 @@ body {
 }
 
 /* ===== indikator memuat ===== */
-.loading {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  font-size: 1.15rem;
-}
-
 .spinner {
   width: 56px;
   height: 56px;
@@ -286,6 +292,14 @@ body {
   transition: box-shadow 0.25s ease, transform 0.25s ease, border-color 0.25s ease;
 }
 
+/* muncul bergiliran */
+#frame-grid .frame-card { animation: enter-up 0.35s ease backwards; }
+#frame-grid .frame-card:nth-child(2) { animation-delay: 0.04s; }
+#frame-grid .frame-card:nth-child(3) { animation-delay: 0.08s; }
+#frame-grid .frame-card:nth-child(n + 4) { animation-delay: 0.12s; }
+
+.frame-card.is-ghost { pointer-events: none; }
+
 .frame-card:hover,
 .frame-card:focus-visible,
 .frame-card.is-loading {
@@ -316,6 +330,7 @@ body {
   max-height: 100%;
   border-radius: 4px;
   box-shadow: var(--shadow-sm);
+  transition: opacity 0.3s;
 }
 
 .frame-name {

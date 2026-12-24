@@ -8,6 +8,7 @@ import { setLang, getLang, locale } from '../shared/i18n.js'
 import { setupLive } from './live.js'
 import { setupShare } from './share.js'
 import { needsGif, photosToGif } from './gif.js'
+import { hidePreloader } from '../shared/preloader.js'
 
 const $ = id => document.getElementById(id)
 
@@ -64,6 +65,7 @@ async function load(token, startedAt) {
   try {
     data = await api('getDownload', { token }, { timeoutMs: 30000 })
   } catch (err) {
+    if (readToken() !== token) return
     if (err.network) {
       // koneksi HP bermasalah: coba lagi diam-diam
       showProcessing('offline', 'Mencoba lagi…')
@@ -76,6 +78,7 @@ async function load(token, startedAt) {
     return
   }
 
+  if (readToken() !== token) return // link sudah berganti selama menunggu jawaban
   if (data.theme) showTheme(data.theme)
 
   if (data.status === 'complete') {
@@ -99,7 +102,7 @@ async function load(token, startedAt) {
 function waitForLive(data, token, startedAt) {
   const waiting = data.videosPending > 0 && Date.now() - Date.parse(data.createdAt) < LIVE_FRESH_MS && Date.now() - startedAt < MAX_WAIT_MS
   live.update(data.videos || [], waiting) // backend lama tidak mengirim videos
-  if (needsGif(data.photos, data.videos || [], waiting)) showGif(data.photos, token)
+  if (needsGif(data.photos, data.videos || [], waiting)) showGif(data.photos)
   if (!waiting) return
   pollTimer = setTimeout(async () => {
     const next = await api('getDownload', { token }, { timeoutMs: 30000 }).catch(() => null)
@@ -108,12 +111,13 @@ function waitForLive(data, token, startedAt) {
 }
 
 // Pengganti live photo. Dirakit di HP tamu; kalau gagal, bagiannya tidak muncul dan foto lain tidak terpengaruh.
-async function showGif(photos, token) {
+async function showGif(photos) {
   const job = ++gifJob
+  const alive = () => job === gifJob // false begitu link berganti
   try {
     await finalShown // jangan berebut koneksi dengan foto final
-    const blob = await photosToGif(token, photos)
-    if (job !== gifJob) return // link sudah berganti selama merakit
+    const blob = await photosToGif(photos, alive)
+    if (!alive()) return
     if (gifUrl) URL.revokeObjectURL(gifUrl)
     gifUrl = URL.createObjectURL(blob)
     $('gif-img').src = gifUrl
@@ -125,10 +129,15 @@ async function showGif(photos, token) {
 }
 
 // gambar dari Drive; kalau URL thumbnail gagal, coba URL cadangan sekali
+// selama dimuat, wadahnya (is-waiting) menampilkan bingkai kosong, bukan ikon gambar rusak
 function driveImage(img, url, file, size, onFail) {
+  const box = img.parentElement
+  const settle = () => box.classList.remove('is-waiting')
+  box.classList.add('is-waiting')
   img.src = url
+  img.onload = settle
   img.onerror = () => {
-    img.onerror = onFail || null
+    img.onerror = () => { settle(); if (onFail) onFail() }
     img.src = `https://lh3.googleusercontent.com/d/${encodeURIComponent(file.id)}=w${size}`
   }
 }
@@ -190,7 +199,7 @@ function render(data, token) {
     link.append(icon('download-simple'), ` Foto ${i + 1}`)
 
     const media = document.createElement('div')
-    media.className = 'photo-media'
+    media.className = 'photo-media is-waiting'
     media.append(img)
     card.append(media, link)
     grid.append(card)
@@ -249,6 +258,7 @@ $('lang-btn').addEventListener('click', () => {
 })
 
 function start() {
+  gifJob++ // GIF dari link sebelumnya berhenti dirakit
   showLang()
   const token = readToken()
   if (!token) {
@@ -265,3 +275,4 @@ window.addEventListener('hashchange', start)
 
 setupBranding()
 start()
+hidePreloader()

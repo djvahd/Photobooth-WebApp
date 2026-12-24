@@ -1,10 +1,10 @@
 // views/devices.js — kiosk terdaftar, status online, tambah kiosk (pairing), cabut akses.
 import { adminApi } from '../auth.js'
 import { onStatus, summarize } from '../status.js'
-import { el, fill, toast, openModal, badge, timeAgo, emptyState, confirmDialog } from '../ui.js'
+import { el, fill, toast, openModal, badge, timeAgo, emptyState, confirmDialog, skeletons } from '../ui.js'
 
 export function mount(root) {
-  const list = el('div', { class: 'device-list' }, emptyState('Memuat…'))
+  const list = el('div', { class: 'device-list fade-swap' }, skeletons(3, { lines: 4 }))
   const station = el('section', { class: 'card print-only' })
 
   root.append(
