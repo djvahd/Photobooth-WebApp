@@ -317,6 +317,10 @@ function listSessions_(body) {
   let rows = sessions.columns('id', 'status').filter(r => r.status !== SESSION_STATUS.DELETED)
   if (status) rows = rows.filter(r => r.status === status)
   if (query) rows = rows.filter(r => r.id.toLowerCase().indexOf(query) !== -1)
+  if (typeof body.event === 'string') { // '' = sesi tanpa tema
+    const wanted = new Set(sessions.columns('theme', 'theme').filter(r => eventOf_(r) === body.event).map(r => r._row))
+    rows = rows.filter(r => wanted.has(r._row))
+  }
   rows.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
 
   const page = rows.slice(offset, offset + limit)
@@ -432,6 +436,7 @@ function sessionSummary_(row, jobs) {
     thumb: fileUrls_(row.finalFileId || photoIds[0]),
     previews: photoIds.map(id => fileUrls_(id).small), // untuk thumbnail bergantian (slideshow) di admin
     legacy: !!row.legacyFolderId,
+    event: eventOf_(row),
     prints: {
       queued: list.filter(j => j.status === 'queued' || j.status === 'printing').length,
       done: list.filter(j => j.status === 'done').length,

@@ -3,6 +3,7 @@ import { adminApi } from '../auth.js'
 import { el, fill, toast, openModal, confirmDialog, badge, fmtDate, timeAgo, emptyState, errorState } from '../ui.js'
 import { onStatus } from '../status.js'
 import { STATUS_LABEL as PRINT_STATUS } from './print.js'
+import { eventLabel } from './events.js'
 import qrcode from '../../../shared/vendor/qrcode.mjs'
 import { slideshow } from '../../../shared/slideshow.js'
 import { loadLiveVideo } from '../../../shared/live-video.js'
@@ -43,6 +44,9 @@ async function loadDeviceNames() {
 export function mount(root) {
   let stuckOnly = false
   let query = ''
+  // dari halaman Acara: #/sesi/acara=<nama>; null = semua acara, '' = sesi tanpa tema
+  const asked = location.hash.match(/^#\/sesi\/acara=(.*)$/)
+  let event = asked ? decodeURIComponent(asked[1]) : null
   let items = []
   let total = 0
   let searchTimer = null
@@ -62,10 +66,29 @@ export function mount(root) {
     }
   })
 
+  const ALL = '-'
+  const eventSelect = el('select', {
+    class: 'input', 'aria-label': 'Acara', hidden: true,
+    onchange: () => {
+      event = eventSelect.value === ALL ? null : eventSelect.value.slice(1)
+      load(true)
+    }
+  })
+  // backend lama tidak mengenal acara: pilihannya tidak tampil, semua sesi terlihat seperti biasa
+  adminApi('listEvents').then(events => {
+    const names = events.map(e => e.name)
+    if (event !== null && !names.includes(event)) names.push(event)
+    eventSelect.replaceChildren(
+      el('option', { value: ALL, text: 'Semua acara' }),
+      ...names.map(name => el('option', { value: '=' + name, text: eventLabel(name) })))
+    eventSelect.value = event === null ? ALL : '=' + event
+    eventSelect.hidden = names.length < 2 && event === null
+  }).catch(() => {})
+
   root.append(
     el('header', { class: 'view-head session-head' },
       el('div', {}, el('h1', { text: 'Sesi foto' }), count),
-      el('div', { class: 'view-tools' }, search, stuckBtn,
+      el('div', { class: 'view-tools' }, search, eventSelect, stuckBtn,
         el('button', { class: 'btn btn-outline', type: 'button', text: 'Semua foto per tanggal', onclick: () => openDayFolder(items[0] && items[0].createdAt) }),
         el('button', { class: 'btn btn-outline', type: 'button', icon: 'arrow-clockwise', 'aria-label': 'Muat ulang', onclick: () => load(true) }, el('span', { text: 'Muat ulang' })))
     ),
@@ -93,9 +116,10 @@ export function mount(root) {
     // nama kiosk hanya pelengkap: menyusul belakangan, dan kalau gagal ID-nya yang tampil
     if (reset) loadDeviceNames().then(() => { if (stuckOnly && !loading) render() }).catch(() => {})
     try {
+      const filter = event === null ? { query } : { query, event }
       const result = await adminApi('listSessions', stuckOnly
-        ? { query, status: 'uploading', limit: STUCK_LIMIT }
-        : { query, limit: PAGE_SIZE, offset: reset ? 0 : items.length })
+        ? { ...filter, status: 'uploading', limit: STUCK_LIMIT }
+        : { ...filter, limit: PAGE_SIZE, offset: reset ? 0 : items.length })
       if (mine !== request) return
       // sesi baru menggeser urutan di server, jadi halaman berikutnya bisa berisi sesi yang sudah tampil
       const shown = new Set(reset ? [] : items.map(s => s.id))
@@ -119,7 +143,7 @@ export function mount(root) {
     count.textContent = `${total} sesi${partial ? ` · hanya ${STUCK_LIMIT} sesi terbaru yang diperiksa` : ''}`
     more.hidden = items.length >= total
     if (!items.length) {
-      grid.replaceChildren(emptyState(query ? 'Tidak ada sesi yang cocok.' : stuckOnly ? (partial ? 'Tidak ada yang tertahan di antara sesi terbaru.' : 'Semua sesi sudah lengkap.') : 'Belum ada sesi foto.'))
+      grid.replaceChildren(emptyState(query || event !== null && !stuckOnly ? 'Tidak ada sesi yang cocok.' : stuckOnly ? (partial ? 'Tidak ada yang tertahan di antara sesi terbaru.' : 'Semua sesi sudah lengkap.') : 'Belum ada sesi foto.'))
       return
     }
     grid.replaceChildren(...items.map(card))

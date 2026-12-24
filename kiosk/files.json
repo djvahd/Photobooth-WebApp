@@ -32,5 +32,6 @@
   "../shared/pin.js",
   "../shared/theme.js",
   "../shared/tokens.css",
-  "../shared/vendor/qrcode.mjs"
+  "../shared/vendor/qrcode.mjs",
+  "../shared/zip.js"
 ]

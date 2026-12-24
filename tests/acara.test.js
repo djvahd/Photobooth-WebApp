@@ -102,6 +102,72 @@ async function main() {
     check('sesi terhapus tidak bisa diambil lagi', err(get()) === err(call('getDownload', { token: s.downloadToken })) && !get().ok, err(get()))
   }
 
+  /* ---------- sesi per acara, rekap, dan unduh semua ---------- */
+  {
+    const base = Date.parse('2026-01-01T12:10:00Z') + Math.floor((Date.now() - Date.parse('2026-01-01T12:10:00Z')) / DAY - 1) * DAY // kemarin 19.10 WIB
+    const T = minutes => new Date(base + minutes * 60e3)
+    const a = [newSession({ event: 'Pesta A/B', at: T(0) }), newSession({ event: 'Pesta A/B', at: T(20), photos: 3 }), newSession({ event: 'Pesta A/B', at: T(120) })]
+    newSession({ event: 'Pesta A/B', at: T(130), finish: false })
+    newSession({ event: null, at: T(5), photos: 1 })
+    const gone = newSession({ event: 'Pesta A/B', at: T(6) })
+    admin('deleteSession', { sessionId: gone.sessionId })
+    admin('enqueuePrint', { sessionId: a[0].sessionId, copies: 2 })
+    const job = admin('listPrintJobs', {}).data
+    const jobId = (job.items || job)[0].id
+    const done = admin('updatePrintJob', { jobId, status: 'done' })
+    admin('enqueuePrint', { sessionId: a[1].sessionId, copies: 4 }) // belum dicetak
+
+    const events = admin('listEvents').data
+    const party = events.find(e => e.name === 'Pesta A/B')
+    check('rekap: sesi, foto, dan yang belum lengkap; sesi terhapus tidak dihitung', party.sessions === 4 && party.photos === 9 && party.uploading === 1, JSON.stringify(party))
+    check('rekap: hanya lembar yang selesai dicetak', party.prints === 2, `${party.prints} ${err(done)}`)
+    check('rekap: jam tersibuk dan rentang waktu', party.busiest.sessions === 2 && party.busiest.at === T(-10).toISOString() && party.firstAt === T(0).toISOString() && party.lastAt === T(130).toISOString(), JSON.stringify(party.busiest))
+    check('sesi tanpa tema jadi kelompok sendiri', events.find(e => e.name === '').sessions === 1)
+
+    const list = body => admin('listSessions', { limit: 100, ...body }).data
+    check('daftar sesi bisa disaring per acara, termasuk tanpa tema',
+      list({ event: 'Pesta A/B' }).total === 4 && list({ event: 'Pesta A/B' }).items.every(s => s.event === 'Pesta A/B') && list({ event: '' }).total === 1 && list({ event: 'lain' }).total === 0)
+    check('admin lama tanpa saringan → semua sesi', list().total === events.reduce((n, e) => n + e.sessions, 0))
+    check('rekap hanya untuk admin', err(call('listEvents', { deviceToken })) === 'unauthorized')
+
+    // unduhan dari halaman admin, dengan backend yang sesekali putus
+    let calls = 0
+    let down = () => false
+    globalThis.localStorage = { getItem: () => adminToken, setItem() {}, removeItem() {} }
+    globalThis.fetch = async (url, { body }) => {
+      calls++
+      if (down()) throw new TypeError('putus')
+      return new Response(JSON.stringify(call(JSON.parse(body).action, JSON.parse(body))))
+    }
+    const { eventSessions, filesOf, zipFiles } = await import('../admin/js/event-zip.js')
+    const files = filesOf(await eventSessions('Pesta A/B'))
+    check('semua foto asli dan hasil yang sudah sampai masuk daftar', files.length === 2 + 3 + 2 + 2 + 3 && files.filter(f => f.path.endsWith('/hasil')).length === 3, files.map(f => f.path).join(' | '))
+    const names = async blob => [...Buffer.from(await blob.arrayBuffer()).toString('latin1').matchAll(/PK\x01\x02.{42}([^\0]*?\.jpg)/gs)].map(m => m[1])
+    const run = async (list, options) => {
+      const parts = []
+      const failed = await zipFiles(list, { retryMs: [0], onPart: (blob, n) => parts.push({ blob, n }), ...options })
+      return { failed, parts, names: (await Promise.all(parts.map(p => names(p.blob)))).flat() }
+    }
+    const one = await run(files)
+    check('satu ZIP berisi semua berkas tanpa nama ganda', one.parts.length === 1 && new Set(one.names).size === files.length && !one.failed.length, one.names.length)
+    const split = await run(files, { partBytes: 200 })
+    check('dibagi jadi beberapa bagian tanpa ada yang hilang', split.parts.length > 2 && split.parts.every((p, i) => p.n === i + 1) && new Set(split.names).size === files.length)
+    calls = 0
+    down = () => calls % 5 === 0
+    const shaky = await run(files, { retryMs: [0, 0, 0] })
+    check('koneksi sesekali putus → dicoba lagi', !shaky.failed.length && shaky.names.length === files.length)
+    down = () => true
+    calls = 0
+    const dead = await run(files)
+    check('server putus → berhenti mencoba dan semuanya bisa diambil ulang', dead.failed.length === files.length && !dead.parts.length && calls < files.length * 2, calls)
+    down = () => false
+    check('ambil yang gagal → lengkap', (await run(dead.failed)).names.length === files.length)
+    admin('deleteSession', { sessionId: a[0].sessionId })
+    const after = await run(files)
+    check('sesi yang dihapus di tengah jalan dilewati, bukan gagal', !after.failed.length && after.names.length === files.length - 3)
+    check('unduhan dibatalkan → tidak ada ZIP separuh jadi', !(await run(files, { alive: () => false })).parts.length)
+  }
+
   check('tulisan Sheets selalu di-flush sebelum lock dilepas', store.unsafeReleases === 0)
 }
 
