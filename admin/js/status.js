@@ -47,6 +47,23 @@ function isFresh(heartbeat, maxAgeMs) {
   return !!heartbeat && Date.now() - new Date(heartbeat.at).getTime() < maxAgeMs
 }
 
+const GB = 1024 ** 3
+const STORAGE_LOW = GB          // sekitar 250 sesi
+const STORAGE_CRITICAL = GB / 5
+const SESSION_BYTES = 4 * 1024 * 1024 // perkiraan: 3 foto, hasil akhir, dan live photo
+
+const fmtBytes = n => (n >= GB ? `${(n / GB).toFixed(1).replace('.', ',')} GB` : `${Math.round(n / 1024 / 1024)} MB`)
+
+// ruang Google Drive; null = backend lama, akun tanpa batas, atau tidak terbaca
+export function driveSpace(storage) {
+  if (!storage || !storage.limit) return null
+  const free = Math.max(0, storage.limit - storage.used)
+  return {
+    level: free < STORAGE_CRITICAL ? 'bad' : free < STORAGE_LOW ? 'low' : 'ok',
+    text: `Sisa ${fmtBytes(free)} dari ${fmtBytes(storage.limit)}, cukup untuk sekitar ${Math.floor(free / SESSION_BYTES)} sesi.`
+  }
+}
+
 // ringkasan yang dipakai bar status & halaman lain
 export function summarize(status) {
   const kiosks = status.devices.map(d => ({
@@ -70,7 +87,8 @@ export function summarize(status) {
       lastSeen: admin ? admin.at : null
     },
     printerOff: status.printerEnabled === false,
-    printQueue: status.printQueue
+    printQueue: status.printQueue,
+    drive: driveSpace(status.storage)
   }
 }
 
@@ -120,6 +138,7 @@ function render(bar, banner, status) {
   s.kiosks.filter(k => k.online && k.info.storageLow).forEach(k => {
     alerts.push({ key: 'storage-' + k.id, text: `Penyimpanan kiosk "${k.name}" hampir penuh, foto berikutnya bisa gagal disimpan. Kosongkan ruang di perangkat itu.` })
   })
+  if (s.drive && s.drive.level !== 'ok') alerts.push({ key: 'drive-storage', text: `Google Drive hampir penuh. ${s.drive.text} Kalau penuh, foto tertahan di kiosk.` })
   if (status.themeFramesMissing) alerts.push({ key: 'theme-frames', text: 'Semua frame pilihan tema aktif sudah dihapus atau dinonaktifkan. Kiosk memakai frame lain — atur di menu Tema acara.' })
   if (s.failedUploads) alerts.push({ key: 'upload-failed', text: `${s.failedUploads} sesi gagal diupload dari kiosk — cek menu Perangkat.` })
   if (!s.printerOff && s.printQueue.failed) alerts.push({ key: 'print-failed', text: `${s.printQueue.failed} job print gagal — buka Antrean print untuk cetak ulang.` })
@@ -134,6 +153,7 @@ function render(bar, banner, status) {
 
 function alertPage(key) {
   if (key === 'theme-frames') return '#/tema'
+  if (key === 'drive-storage') return '#/siapkan'
   return key === 'print-failed' || key.startsWith('station-') ? '#/print' : '#/perangkat'
 }
 

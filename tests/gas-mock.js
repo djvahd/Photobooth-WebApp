@@ -8,7 +8,7 @@ const crypto = require('crypto')
 const GAS_DIR = path.join(__dirname, '..', 'gas')
 
 /* ---------- mock Google services ---------- */
-const store = { props: {}, cache: new Map(), folders: new Map(), files: new Map(), sheets: new Map(), logs: [], unflushed: false, unsafeReleases: 0 }
+const store = { props: {}, cache: new Map(), folders: new Map(), files: new Map(), sheets: new Map(), logs: [], unflushed: false, unsafeReleases: 0, storage: { used: 6 * 1024 ** 3, limit: 15 * 1024 ** 3 } }
 let idSeq = 0
 const newId = p => `${p}${++idSeq}`
 
@@ -96,7 +96,16 @@ function makeSpreadsheet(name) {
     deleteSheet(s) { this.sheets = this.sheets.filter(x => x !== s) }
   }
   store.sheets.set(ss.id, ss)
-  store.files.set(ss.id, { id: ss.id, moveTo(f) { this.parent = f.id }, parent: driveRoot.id })
+  store.files.set(ss.id, {
+    id: ss.id, name, trashed: false, moveTo(f) { this.parent = f.id }, parent: driveRoot.id,
+    getId() { return this.id }, getName() { return this.name }, isTrashed() { return this.trashed }, setTrashed(t) { this.trashed = t; return this },
+    makeCopy(copyName, folder) {
+      const copy = makeSpreadsheet(copyName)
+      copy.sheets = ss.sheets.map(s => { const c = makeSheet(s.name); c.data.push(...s.data.map(r => r.slice())); return c })
+      store.files.get(copy.id).parent = folder.id
+      return store.files.get(copy.id)
+    }
+  })
   return ss
 }
 
@@ -119,13 +128,22 @@ const services = {
   },
   Session: { getScriptTimeZone: () => 'Asia/Jakarta' },
   ScriptApp: {
-    newTrigger: fn => ({ timeBased: () => ({ after: ms => ({ create: () => { const t = { fn, ms, getHandlerFunction: () => fn }; triggers.push(t); return t } }) }) }),
+    newTrigger: fn => ({
+      timeBased() {
+        const t = { fn, getHandlerFunction: () => fn }
+        const builder = { create: () => { triggers.push(t); return t } }
+        for (const k of ['after', 'everyDays', 'atHour', 'everyMinutes']) builder[k] = n => { t[k === 'after' ? 'ms' : k] = n; return builder }
+        return builder
+      }
+    }),
     getProjectTriggers: () => triggers.slice(),
     deleteTrigger: t => { triggers.splice(triggers.indexOf(t), 1) }
   },
   DriveApp: {
     Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK', PRIVATE: 'PRIVATE' }, Permission: { VIEW: 'VIEW' },
     createFolder: n => makeFolder(n, driveRoot),
+    getStorageUsed: () => { if (store.storage.fail) throw new Error('Drive bermasalah'); return store.storage.used },
+    getStorageLimit: () => store.storage.limit,
     getFolderById: id => { const f = store.folders.get(id); if (!f) throw new Error('No folder ' + id); return f },
     getFileById: id => { const f = store.files.get(id); if (!f) throw new Error('No file ' + id); return f }
   },
@@ -140,7 +158,7 @@ const services = {
 
 const ctx = vm.createContext(Object.assign({}, services))
 const gasCode = fs.readdirSync(GAS_DIR).filter(f => f.endsWith('.js')).sort().map(f => fs.readFileSync(path.join(GAS_DIR, f), 'utf8')).join('\n;\n')
-vm.runInContext(gasCode + '\n;globalThis.__gas = { doPost, doGet, setup, migrateLegacySessions, statusMigrasi, buatKodePairing, bukaKunciLogin, laporanFileYatim, laporanMigrasi }', ctx)
+vm.runInContext(gasCode + '\n;globalThis.__gas = { doPost, doGet, setup, migrateLegacySessions, statusMigrasi, buatKodePairing, bukaKunciLogin, laporanFileYatim, laporanMigrasi, pasangTrigger, cadanganHarian }', ctx)
 // jam tiruan (hanya dipakai di tes migrasi)
 vm.runInContext('globalThis.__realNow = Date.now; globalThis.__clock = { t: 0 }', ctx)
 const useFakeClock = on => vm.runInContext(on ? 'Date.now = () => __clock.t' : 'Date.now = __realNow', ctx)

@@ -302,7 +302,7 @@ const step = title => steps().find(s => s.text.startsWith(title)) || { text: '' 
 other('saveSettings', { settings: { printerEnabled: false } })
 location.hash = '#/siapkan'
 window.dispatchEvent(new Event('hashchange'))
-await until(() => steps().length === 5)
+await until(() => steps().length === 7)
 check('panduan: tema aktif disebut', step('Tema acara').text.includes('"Tema saya" sedang aktif') && step('Tema acara').text.includes('Siap'), JSON.stringify(steps()))
 check('panduan: printer dimatikan bukan pekerjaan yang tersisa', step('Printer').text.includes('Tidak dipakai') && step('Printer').href === '#/pengaturan', step('Printer').text)
 check('panduan: PIN belum dipasang → diarahkan ke Pengaturan', step('PIN kiosk').text.includes('Perlu diatur') && step('PIN kiosk').href === '#/pengaturan')
@@ -324,12 +324,12 @@ check('panduan kiosk: satu dari dua offline → belum siap dan namanya disebut',
 check('panduan jalan dengan backend lama dan akun kosong', setupSteps(old).map(s => s.title).join() === 'Tema acara,Frame,Printer,Kiosk' && setupSteps(old).every(s => s.state === 'todo'))
 statusDown = true
 await refreshBar()
-check('server putus → panduan memberi tahu keadaannya mungkin usang', content.textContent.includes('mungkin sudah berubah') && steps().length === 5)
+check('server putus → panduan memberi tahu keadaannya mungkin usang', content.textContent.includes('mungkin sudah berubah') && steps().length === 7)
 window.dispatchEvent(new Event('hashchange'))
 check('getStatus gagal saat membuka panduan → bisa dicoba lagi', await until(() => button(content, 'Coba lagi')))
 statusDown = false
 await press(content, 'Coba lagi')
-check('coba lagi → panduan tampil', await until(() => steps().length === 5))
+check('coba lagi → panduan tampil', await until(() => steps().length === 7))
 location.hash = '#/sesi'
 window.dispatchEvent(new Event('hashchange'))
 await until(() => sessionCards().length)

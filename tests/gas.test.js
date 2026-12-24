@@ -601,7 +601,7 @@ check('error tak terduga → "internal" tanpa detail', err(r4) === 'internal' &&
   check('isi live photo utuh, dan hanya lewat token', call('getVideo', { token: s.downloadToken, index: 1 }).data.dataUrl === mp4 && err(call('getVideo', { token: tok(), index: 1 })) === 'not_found' && err(call('getVideo', { token: s.downloadToken, index: 5 })) === 'not_found')
   check('detail admin menyebut live photo', admin('getSession', { sessionId: s.sessionId }).data.videos.every(Boolean))
 
-  const bad = (data, index = 0) => err(make('sesi-live-' + tok().replace(/\W/g, 'x').slice(0, 8), { videoCount: 1 }).put('video', index, data))
+  const bad = (data, index = 0) => err(make('sesi-live-' + tok().replace(/[\W_]/g, 'x').slice(0, 8), { videoCount: 1 }).put('video', index, data))
   check('bukan MP4 utuh → ditolak', [jpg, mp4.replace('video/mp4', 'image/jpeg'), mp4Url(Buffer.concat(mp4Parts).subarray(0, 300)), mp4Url(mp4Parts[0], mp4Parts[1]), mp4Url(...mp4Parts.slice(1)), 'data:video/mp4;base64,' + jpg.split(',')[1]].every(d => bad(d) === 'invalid_input'))
   check('live photo terlalu besar → ditolak', bad('data:video/mp4;base64,' + Buffer.alloc(4 * 1024 * 1024 + 1).toString('base64')) === 'too_large')
   check('live photo untuk foto yang tidak ada → ditolak', bad(mp4, 2) === 'invalid_input')

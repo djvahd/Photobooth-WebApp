@@ -69,6 +69,19 @@ Setelah selesai, jalankan **laporanMigrasi** di file yang sama untuk membandingk
 Di editor Apps Script: buka **Orphans.gs** → pilih fungsi **laporanFileYatim** → ▶ **Run** → lihat Execution log.
 Hanya laporan, tidak ada yang dihapus. Kalau log menulis *"Belum selesai"*, klik **Run** lagi.
 
+### Cadangan harian
+
+Setiap malam sekitar jam 03.00, data sesi, tema, frame, antrean, dan pengaturan disalin ke `Photobooth/Cadangan` di Drive.
+Yang disimpan 7 salinan terakhir; salinan lebih lama yang dibuat fitur ini masuk sampah Drive. Foto tidak ikut disalin.
+
+Pasang sekali setelah backend dirilis:
+1. `npm run gas:open` → buka **Backup.gs** → pilih fungsi **pasangTrigger** → ▶ **Run** (Allow kalau diminta izin).
+2. Coba langsung: pilih fungsi **cadanganHarian** → ▶ **Run**, lalu buka folder `Photobooth/Cadangan`.
+3. Di admin → **Siapkan acara**, langkah **Cadangan data** menampilkan waktu cadangan terakhir.
+
+Memulihkan: buka salinannya, lalu salin isi sheet yang rusak ke **Photobooth Database**. Pengaturan ada di sheet **Pengaturan**;
+PIN kiosk tidak ikut dicadangkan dan perlu dipasang ulang. Untuk berhenti, hapus `cadanganHarian` di menu **Triggers** (ikon jam).
+
 ### Tes backend
 
 ```bash
@@ -159,7 +172,7 @@ Kalau muncul "Terlalu banyak percobaan", tunggu 5 menit atau jalankan fungsi **b
 | **Sesi foto** | Daftar & pencarian sesi, detail foto, QR/link download untuk tamu, tombol cetak |
 | **Antrean print** | Stasiun cetak, antrean, cetak ulang / batalkan / tandai selesai, riwayat |
 | **Perangkat** | Tambah kiosk (kode pairing 6 digit), status online, upload tertunda, cabut akses |
-| **Siapkan acara** | Kesiapan tema, frame, printer, PIN, dan kiosk saat ini, dengan link ke halaman yang mengaturnya |
+| **Siapkan acara** | Kesiapan tema, frame, printer, PIN, kiosk, ruang Google Drive, dan cadangan data saat ini, dengan link ke halaman yang mengaturnya |
 | **Frame** | Upload PNG frame → kotak foto terdeteksi otomatis → geser/ubah ukuran → pratinjau → simpan |
 | **Tema acara** | Nama acara, tagline, logo, warna, dan pilihan frame; satu tema aktif untuk kiosk dan halaman unduh; admin punya mode terang/gelap sendiri |
 | **Pengaturan** | Saklar "Pakai printer", cetak otomatis setiap sesi, saklar live photo, PIN kiosk, notifikasi browser, keluar |
