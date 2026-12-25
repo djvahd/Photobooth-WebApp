@@ -1,10 +1,11 @@
 // views/devices.js — kiosk terdaftar, status online, tambah kiosk (pairing), cabut akses.
 import { adminApi } from '../auth.js'
 import { onStatus, summarize } from '../status.js'
-import { el, fill, toast, openModal, badge, timeAgo, emptyState, confirmDialog, skeletons } from '../ui.js'
+import { el, fill, toast, openModal, badge, timeAgo, emptyState, confirmDialog, errorState, skeletons } from '../ui.js'
 
 export function mount(root) {
-  const list = el('div', { class: 'device-list fade-swap' }, skeletons(3, { lines: 4 }))
+  const loading = () => skeletons(3, { lines: 4 })
+  const list = el('div', { class: 'device-list fade-swap' }, loading())
   const station = el('section', { class: 'card print-only' })
 
   root.append(
@@ -105,7 +106,17 @@ export function mount(root) {
     }
   }
 
-  const off = onStatus(render)
+  // gagal sebelum ada data: pesan dan tombol, bukan bentuk kosong terus. Data yang sudah tampil dibiarkan.
+  function failed() {
+    if (!list.querySelector('.skeleton-card')) return
+    list.replaceChildren(errorState(new Error('Status perangkat belum bisa dimuat. Halaman ini mencoba lagi sendiri.'), () => {
+      list.replaceChildren(...loading())
+      if (refreshStatus) refreshStatus()
+    }))
+    fill(station, el('p', { class: 'muted', text: 'Status stasiun cetak belum bisa dimuat.' }))
+  }
+
+  const off = onStatus(render, failed)
   return { destroy: off }
 }
 

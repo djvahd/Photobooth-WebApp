@@ -345,6 +345,20 @@ body {
   display: none;
 }
 
+.photo-media.is-broken img,
+.photo-error {
+  display: none;
+}
+
+.photo-media.is-broken:not(:has(video)) .photo-error {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  margin: 0;
+  padding: 12px;
+  text-align: center;
+}
+
 .photo-card img,
 .photo-card video {
   display: block;

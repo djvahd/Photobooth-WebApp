@@ -130,6 +130,7 @@ const WORDS = {
   'Fotomu sudah jadi': 'Your photos are ready',
   'Simpan kenanganmu': 'Keep the memory',
   'Foto photobooth dengan frame': 'Photobooth picture with its frame',
+  'Foto tidak bisa ditampilkan di sini.': 'The photo can’t be shown here.',
   'Foto tidak bisa ditampilkan di sini. Coba ketuk': 'The photo can’t be shown here. Try tapping',
   'Download foto': 'Download photo',
   ', atau muat ulang halaman.': ', or reload this page.',

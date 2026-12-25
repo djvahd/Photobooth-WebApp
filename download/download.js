@@ -188,7 +188,7 @@ function render(data, token) {
     const img = document.createElement('img')
     img.alt = `Foto ${i + 1}`
     img.loading = 'lazy'
-    const load = () => driveImage(img, file.thumb, file, 600)
+    const load = () => driveImage(img, file.thumb, file, 600, () => media.classList.add('is-broken'))
     if (finalSettled) load()
     else startPhotos.push(load)
 
@@ -200,7 +200,10 @@ function render(data, token) {
 
     const media = document.createElement('div')
     media.className = 'photo-media is-waiting'
-    media.append(img)
+    const broken = document.createElement('p')
+    broken.className = 'photo-error muted small'
+    broken.textContent = 'Foto tidak bisa ditampilkan di sini.'
+    media.append(img, broken) // img tetap yang pertama (live.js)
     card.append(media, link)
     grid.append(card)
     return { media, link, file }

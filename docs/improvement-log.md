@@ -245,6 +245,17 @@ Keputusan:
 - Skeleton dan transisi dibuat dengan CSS bersama di `shared/tokens.css`. Kamera hanya pudar, tidak digeser. Preloader hilang sendiri setelah 6 detik kalau skripnya gagal jalan.
 - Teks bahasa Inggris dipasang dengan mengganti teks yang tampil, bukan menulis ulang tiap layar. Teks tanpa terjemahan tetap tampil dalam bahasa Indonesia.
 
+## Perbaikan setelah pemeriksaan PR #36 (2026-12-25, tanpa round)
+
+| Masalah | Bukti |
+|---|---|
+| Perangkat dan galeri terus berupa bentuk kosong kalau dibuka saat koneksi gagal | browser |
+| Ketuk ganda "Mulai" menekan tombol di layar berikutnya (kiosk mengabaikan ketukan 400 ms setelah pindah layar) | browser |
+| Sesi foto meredup tiap 20 detik saat menyegarkan sendiri | browser |
+| Galeri menulis "Belum ada foto" padahal gambarnya gagal dimuat | browser |
+| Foto satuan yang gagal dimuat tampil sebagai ikon rusak | browser |
+| Pratinjau tema kosong saat server lambat; "Memuat…" tertinggal di Antrean print | browser |
+
 ## Keputusan
 Pemilik (2026-12-22):
 - Simpan: foto disimpan dan ikut cetak otomatis. Waktu review habis: disimpan tanpa cetak otomatis. Batal: sesi dibuang.
