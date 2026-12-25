@@ -1,6 +1,5 @@
 // app.js — alur kiosk:
 //   (pairing) → Awal → Pilih frame → Kamera → Review/Ulangi → QR → Awal
-import { hidePreloader } from '../../shared/preloader.js'
 import { CONFIG } from './config.js'
 import { icon } from '../../shared/icon.js'
 import { api } from '../../shared/api.js'
@@ -63,7 +62,6 @@ function show(name) {
   if (name !== currentScreen) document.body.dataset.dir = SCREENS.indexOf(name) < SCREENS.indexOf(currentScreen) ? 'back' : 'next' // arah geser di CSS
   SCREENS.forEach(s => { $('screen-' + s).hidden = s !== name })
   currentScreen = name
-  hidePreloader()
   document.body.dataset.screen = name
 }
 

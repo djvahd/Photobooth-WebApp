@@ -31,7 +31,6 @@
   "../shared/logo.svg",
   "../shared/mp4.js",
   "../shared/pin.js",
-  "../shared/preloader.js",
   "../shared/theme.js",
   "../shared/tokens.css",
   "../shared/vendor/qrcode.mjs",

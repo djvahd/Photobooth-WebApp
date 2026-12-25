@@ -1,6 +1,5 @@
 // gallery.js — galeri layar besar: /galeri/#k=<kunci>, link-nya dari admin (Pengaturan).
 // Hanya menampilkan foto yang disetujui tamu di kiosk; penyaringannya di backend (gas/Gallery.js).
-import { hidePreloader } from '../shared/preloader.js'
 import { api } from '../shared/api.js'
 import { applyTheme, themeLogo } from '../shared/theme.js'
 import { pickPage } from './pages.js'
@@ -127,6 +126,5 @@ document.addEventListener('click', () => { if (!document.fullscreenElement) docu
 window.addEventListener('hashchange', refresh)
 
 keepAwake()
-hidePreloader()
 loop()
 setInterval(showPage, PAGE_MS)

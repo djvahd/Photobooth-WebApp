@@ -232,7 +232,8 @@ h3 {
   white-space: nowrap;
 }
 
-/* layar pembuka; menghilang sendiri setelah 6 detik kalau skripnya gagal jalan */
+/* layar pembuka, sepenuhnya CSS supaya tetap hilang kalau skripnya gagal jalan:
+   0-3 dtk memuat, 3-5 dtk diam, 5-5,5 dtk isinya pudar, 5,5-6 dtk latarnya pudar */
 .preloader {
   position: fixed;
   inset: 0;
@@ -243,17 +244,13 @@ h3 {
   justify-content: center;
   gap: 24px;
   background: var(--bg);
-  animation: preloader-out 0.35s ease 6s forwards;
-}
-
-.preloader.is-done {
-  pointer-events: none;
-  animation-delay: 0s;
+  animation: preloader-out 0.5s ease 5.5s forwards;
 }
 
 .preloader img {
   width: 88px;
   height: 88px;
+  animation: preloader-out 0.5s ease 5s forwards;
 }
 
 .preloader span {
@@ -263,14 +260,16 @@ h3 {
   overflow: hidden;
   border-radius: 999px;
   background: var(--accent-tint);
+  animation: preloader-out 0.5s ease 5s forwards;
 }
 
 .preloader span::after {
   content: '';
   position: absolute;
-  inset: 0 60% 0 0;
+  inset: 0;
   border-radius: inherit;
   background: var(--accent);
+  animation: preloader-bar 3s ease-in-out backwards;
 }
 
 /* bentuk kosong selama isinya dimuat: .skeleton berdiri sendiri, .is-waiting pada wadah gambar */
@@ -302,11 +301,7 @@ h3 {
   }
 
   .preloader img {
-    animation: breathe 1.4s ease-in-out infinite;
-  }
-
-  .preloader span::after {
-    animation: preloader-bar 1.1s ease-in-out infinite;
+    animation: breathe 1.5s ease-in-out 2, preloader-out 0.5s ease 5s forwards;
   }
 }
 
@@ -325,7 +320,7 @@ dialog[open]::backdrop {
 
 @keyframes shimmer { to { background-position: 0 0; } }
 @keyframes breathe { 50% { transform: scale(1.06); opacity: 0.8; } }
-@keyframes preloader-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes preloader-bar { from { transform: translateX(-100%); } }
 @keyframes preloader-out { to { opacity: 0; visibility: hidden; } }
 @keyframes enter-fade { from { opacity: 0; } }
 @keyframes enter-up { from { opacity: 0; transform: translateY(12px); } }
