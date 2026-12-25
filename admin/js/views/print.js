@@ -70,7 +70,7 @@ export function mount(root) {
     } catch (err) {
       if (err.code === 'unauthorized') return
       queueBox.replaceChildren(errorState(err, load))
-      historyBox.querySelectorAll('.skeleton-card').forEach(s => s.remove()) // riwayatnya ikut gagal
+      if (historyBox.querySelector('.skeleton-card')) historyBox.replaceChildren(el('p', { class: 'muted', text: 'Riwayat belum bisa dimuat.' }))
     }
   }
 

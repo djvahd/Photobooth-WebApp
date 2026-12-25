@@ -109,11 +109,12 @@ export function mount(root) {
   let loading = false
   let partial = false // saringan hanya memeriksa sebagian sesi (batas server, atau backend lama)
 
-  async function load(reset) {
+  // quiet: penyegaran berkala, jadi daftarnya tidak diredupkan dan gambarnya tidak berkedip
+  async function load(reset, quiet = false) {
     if (!reset && loading) return // daftar baru sedang ditunggu; halaman berikutnya menyusul setelah itu
     const mine = ++request
     loading = true
-    if (reset) grid.setAttribute('aria-busy', 'true') // daftar lama diredupkan sampai yang baru datang
+    if (reset && !quiet) grid.setAttribute('aria-busy', 'true') // daftar lama diredupkan sampai yang baru datang
     // nama kiosk hanya pelengkap: menyusul belakangan, dan kalau gagal ID-nya yang tampil
     if (reset) loadDeviceNames().then(() => { if (stuckOnly && !loading) render() }).catch(() => {})
     try {
@@ -131,7 +132,7 @@ export function mount(root) {
         items = items.filter(s => s.status === 'uploading') // backend lama mengabaikan status
         total = items.length
       }
-      render()
+      render(quiet)
     } catch (err) {
       if (err.code === 'unauthorized' || mine !== request) return
       grid.replaceChildren(errorState(err, () => load(true)))
@@ -143,14 +144,14 @@ export function mount(root) {
     }
   }
 
-  function render() {
+  function render(quiet = false) {
     count.textContent = `${total} sesi${partial ? ` · hanya ${STUCK_LIMIT} sesi terbaru yang diperiksa` : ''}`
     more.hidden = items.length >= total
     if (!items.length) {
       grid.replaceChildren(emptyState(query || event !== null && !stuckOnly ? 'Tidak ada sesi yang cocok.' : stuckOnly ? (partial ? 'Tidak ada yang tertahan di antara sesi terbaru.' : 'Semua sesi sudah lengkap.') : 'Belum ada sesi foto.'))
       return
     }
-    grid.replaceChildren(...items.map(card))
+    grid.replaceChildren(...items.map(s => card(s, quiet)))
   }
 
   // 2+ foto → bergantian seperti GIF; 1 foto / belum ada foto → gambar biasa
@@ -160,10 +161,10 @@ export function mount(root) {
     return el('span', { class: 'muted', text: 'Belum ada foto' })
   }
 
-  function card(s) {
+  function card(s, quiet) {
     const [label, kind] = statusBadge(s)
     return el('button', { class: 'session-card', type: 'button', onclick: () => openDetail(s.id, () => load(true)) },
-      s.thumb || (s.previews && s.previews.length)
+      !quiet && (s.thumb || (s.previews && s.previews.length))
         ? shimmer(el('div', { class: 'session-thumb' }, thumbnail(s)))
         : el('div', { class: 'session-thumb' }, thumbnail(s)),
       el('div', { class: 'session-meta' },
@@ -188,7 +189,7 @@ export function mount(root) {
   load(true)
   // muat ulang berkala hanya saat melihat halaman pertama tanpa pencarian
   const timer = setInterval(() => {
-    if (!loading && !query && !stuckOnly && items.length <= PAGE_SIZE && !document.querySelector('dialog[open]')) load(true)
+    if (!loading && !query && !stuckOnly && items.length <= PAGE_SIZE && !document.querySelector('dialog[open]')) load(true, true)
   }, REFRESH_MS)
 
   const offStatus = onStatus(status => {

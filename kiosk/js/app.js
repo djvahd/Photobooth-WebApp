@@ -31,6 +31,7 @@ import qrcode from '../../shared/vendor/qrcode.mjs'
 
 const $ = id => document.getElementById(id)
 
+const TAP_GUARD_MS = 400 // ketukan kedua dari ketuk ganda tidak boleh mengenai layar berikutnya
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 const SCREENS = ['pair', 'home', 'frames', 'camera', 'review', 'done']
@@ -38,6 +39,7 @@ const video = $('video')
 const stage = video.parentElement
 
 let currentScreen = null
+let shownAt = -TAP_GUARD_MS
 let screenTimers = []   // dibersihkan setiap pindah layar
 let flowId = 0          // naik setiap pindah layar, untuk membatalkan alur async yang basi
 
@@ -57,6 +59,7 @@ function show(name) {
   cancelRecording()
   if ($('discard-dialog').open) $('discard-dialog').close()
   if ($('decor-dialog').open) $('decor-dialog').close()
+  if (name !== currentScreen) shownAt = performance.now()
   if (name !== currentScreen) document.body.dataset.dir = SCREENS.indexOf(name) < SCREENS.indexOf(currentScreen) ? 'back' : 'next' // arah geser di CSS
   SCREENS.forEach(s => { $('screen-' + s).hidden = s !== name })
   currentScreen = name
@@ -85,6 +88,12 @@ function countdownText(el, seconds, onDone) {
   }
   after(1000, tick)
 }
+
+document.addEventListener('click', e => {
+  if (!e.isTrusted || performance.now() - shownAt >= TAP_GUARD_MS) return
+  e.preventDefault()
+  e.stopPropagation()
+}, true)
 
 document.addEventListener('click', e => {
   const target = e.target.closest('[data-action="home"]')
@@ -1258,6 +1267,8 @@ function previewFailed(text = 'Pratinjau perlu login admin di browser ini. Masuk
 }
 
 async function startPreview() {
+  const note = $('preview-note').textContent
+  $('preview-note').textContent = 'Memuat pratinjau…'
   $('preview-note').hidden = false
   clearDraft()
   try {
@@ -1268,6 +1279,7 @@ async function startPreview() {
   } catch (err) {
     return previewFailed(err.code === 'unauthorized' ? undefined : 'Pratinjau belum bisa dimuat. Periksa internet, lalu muat ulang halaman ini.')
   }
+  $('preview-note').textContent = note
   renderPrintNote()
   goHome()
 }
